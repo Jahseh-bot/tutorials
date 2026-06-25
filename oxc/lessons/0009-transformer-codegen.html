@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 9 课 · transformer + codegen</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0008-semantic-walk.html">第 8 课</a> · 第 9 课 · <a href="0010-minifier.html">第 10 课</a></nav>
+<p class="meta">第 9 课 · 10 分钟</p>
+
+<h1>transformer + codegen</h1>
+<p class="lede">transformer 是把"现代 JS / TS / JSX"翻译成"老 JS"的工作。codegen 是把翻译完的 AST 重新打印成源码。这一课你看完就懂 Rolldown 输出 dist 里那段代码是从哪来的。</p>
+
+<h2>transformer 干什么</h2>
+<p>三件主要的事:</p>
+<ol>
+<li><strong>TypeScript 擦除</strong>:把类型注解、interface、type alias、enum 全删掉(或转成运行时)</li>
+<li><strong>JSX 编译</strong>:把 <code>&lt;Foo /&gt;</code> 编译成 <code>jsx(Foo, ...)</code> 或 <code>React.createElement(Foo, ...)</code></li>
+<li><strong>语法降级</strong>:ES2024 的 <code>??</</code> / 可选链 / private fields / 顶层 await 转成 ES2017 等目标</li>
+</ol>
+
+<p>看一段 TypeScript 输入 → 输出:</p>
+
+<pre><code>// 输入
+interface User { id: number; name: string }
+function greet(u: User): string {
+  return `hello, ${u.name}`;
+}
+
+// 输出(目标 ES2017)
+function greet(u) {
+  return `hello, ${u.name}`;
+}</code></pre>
+
+<p>类型擦除。运行时不需要类型。</p>
+
+<h2>transformer 的实现思路</h2>
+<p>看 <code>crates/oxc_transformer/src/lib.rs</code>:</p>
+
+<pre><code>pub struct Transformer&lt;'a&gt; {
+    ctx: TransformCtx&lt;'a&gt;,
+    // 多个具体的 transform pass
+    typescript: TypeScriptTransform,
+    jsx: JsxTransform,
+    es2015: ES2015Transform,
+    // ...
+}
+
+impl&lt;'a&gt; Transformer&lt;'a&gt; {
+    pub fn new(allocator: &amp;'a Allocator, options: TransformOptions) -&gt; Self { ... }
+
+    pub fn build(&amp;mut self, program: &amp;mut Program&lt;'a&gt;) {
+        // 按顺序跑各 pass,每个 pass 是一个 VisitMut
+        for pass in &amp;mut self.passes {
+            pass.visit_program(program);
+        }
+    }
+}</code></pre>
+
+<p><strong>白话翻译</strong>:</p>
+<ul>
+<li>Transformer 是一组"transform pass"的组合器</li>
+<li>每个 pass 实现 <code>VisitMut</code>(上一课讲过),遍历 AST 时改节点</li>
+<li>Pass 之间按固定顺序跑:TypeScript pass 先(删类型),然后 JSX(编译),然后降级</li>
+</ul>
+
+<h2>TS enum 的特殊处理</h2>
+<p>TypeScript 的 enum 不能直接擦除——它是运行时结构。oxc 会把它翻译成 JS 对象:</p>
+
+<pre><code>// 输入
+enum Color { Red, Green, Blue }
+
+// 输出
+var Color;
+(function (Color) {
+  Color[Color["Red"] = 0] = "Red";
+  Color[Color["Green"] = 1] = "Green";
+  Color[Color["Blue"] = 2] = "Blue";
+})(Color || (Color = {}));</code></pre>
+
+<p>这是 TypeScript 编译器自己的策略,oxc 跟随——保证运行时行为字节级一致。</p>
+
+<h2>JSX 两种模式</h2>
+
+<h3>经典模式(classic)</h3>
+<pre><code>&lt;Foo bar={x} /&gt;
+// 编译成:
+React.createElement(Foo, { bar: x });</code></pre>
+<p>需要 <code>import React from "react"</code>。老项目。</p>
+
+<h3>自动模式(automatic,默认)</h3>
+<pre><code>&lt;Foo bar={x} /&gt;
+// 编译成:
+import { jsx } from "react/jsx-runtime";
+jsx(Foo, { bar: x });</code></pre>
+<p>不需要 import React。React 17+ 官方推荐。oxc 默认走这个。</p>
+
+<h2>codegen:AST 变回源码</h2>
+<p>transform 完,AST 已经"目标形态"了。codegen(<code>crates/oxc_codegen/src/lib.rs</code>)把它打印成字符串。</p>
+
+<pre><code>pub struct CodeGenerator&lt;'a&gt; {
+    program: Program&lt;'a&gt;,
+    options: CodegenOptions,
+    // ...
+}
+
+impl&lt;'a&gt; CodeGenerator&lt;'a&gt; {
+    pub fn new(program: Program&lt;'a&gt;).with_options(options) -&gt; Self { ... }
+    pub fn build(&amp;self) -&gt; String {
+        // 递归打印每个节点
+        self.program.print()
+    }
+}</code></pre>
+
+<p>每个 AST 节点实现 <code>Gen</code> trait(自动生成),方法叫 <code>gen</code>,负责把自己打印出来。例如:</p>
+
+<pre><code>// 简化
+impl Gen for BinaryExpression {
+    fn gen(&amp;self, p: &amp;mut Codegen) {
+        p.print(self.left);     // 递归打左边
+        p.print_str(" ");       // 空格
+        p.print_str(self.operator.as_str());
+        p.print_str(" ");
+        p.print(self.right);    // 递归打右边
+    }
+}</code></pre>
+
+<p>这就是为什么 oxc 输出的代码 <strong>好看</strong>(正常缩进、换行)——不是 minifier 模式,而是开发模式。</p>
+
+<h2>sourcemap 怎么生成</h2>
+<p>codegen 顺手生成 sourcemap:每个输出的字符/行,记录它来自源码的哪个 span:</p>
+
+<pre><code>let codegen = CodeGenerator::new(program)
+    .with_options(CodegenOptions { source_map_path: ... });
+let (js, map) = codegen.build_with_source_map();
+// js 是产物,map 是 .map 文件</code></pre>
+
+<p>map 文件内容是 VLQ 编码的 base64,和 Chrome DevTools 协议对齐——直接能用。</p>
+
+<h2>整体 pipeline</h2>
+<p>Rolldown 里一次构建走:</p>
+<pre><code>parse → semantic → transformer (TS/JSX/降级) → minifier(可选) → codegen + sourcemap</code></pre>
+
+<p>每一步独立可替换——你可以只用 oxc-parser,不用 transformer;可以 transformer 但不 minify。这是 oxc 的模块化设计带来的灵活性。</p>
+
+<div class="task">
+<p><strong>做这件事,跟着走 15 分钟:</strong></p>
+<ol>
+<li>在 <code>crates/oxc_transformer/src/</code> 看目录结构:<code>typescript/</code>、<code>jsx/</code>、<code>es2015/</code> 等</li>
+<li>打开 <code>crates/oxc_transformer/src/typescript/enum.rs</code>(如果存在),看 enum 怎么转</li>
+<li>打开 <code>crates/oxc_transformer/src/jsx/mod.rs</code>,看 jsx 入口</li>
+<li>在 <code>crates/oxc_codegen/src/</code> 看 <code>gen.rs</code> 里的 <code>BinaryExpression</code> 实现</li>
+<li>(可选)写一个 Rust 小程序:<pre><code>// 解析 TS,跑 transformer,打印输出
+// 用 oxc 提供的小例子,看 codegen 输出</code></pre></li>
+</ol>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>transformer 是<strong>一组 pass</strong>(VisitMut),按顺序跑:TS → JSX → 降级。</li>
+<li>codegen 是<strong>AST → 字符串</strong>,每个节点实现 <code>Gen</code> trait。</li>
+<li>Pipeline 可拆:你可以只 parse,可以 parse+codegen(等于代码美化器),可以全套。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage/transformer/overview.html">oxc Transformer 文档</a>。这一节配合 <a href="https://github.com/oxc-project/oxc/tree/main/crates/oxc_transformer">oxc_transformer 源码</a>读。</p>
+
+<h2>下一课</h2>
+<p>第 10 课:minifier——DCE、常量折叠、mangling。还在 Alpha,但你该知道它做什么。</p>
+
+<footer>
+<a href="0008-semantic-walk.html">← 第 8 课</a> · <a href="0010-minifier.html">第 10 课 →</a>
+</footer>
+
+</body>
+</html>

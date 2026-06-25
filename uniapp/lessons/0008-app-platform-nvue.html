@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L8 · App 端 vue / nvue / 原生模块</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0008 · 知识+技能 · 预计 14 分钟</p>
+
+<h1>App 端:vue / nvue / 原生模块</h1>
+<p class="lede">App 端是 uniapp 三种渲染模型并存的地方:webview、weex 原生、UTS 真原生。理解这三层,就知道什么时候该用什么。</p>
+
+<h2>1. 三种页面,三种命运</h2>
+
+<table>
+  <tr><th>文件后缀</th><th>渲染层</th><th>引擎</th><th>能力上限</th></tr>
+  <tr><td><code>.vue</code></td><td>webview</td><td>系统 WebView</td><td>= 浏览器 / = H5</td></tr>
+  <tr><td><code>.nvue</code></td><td>原生</td><td>weex</td><td>= 原生 UI,无 DOM,样式受限</td></tr>
+  <tr><td><code>.uvue</code>(uni-app x)</td><td>原生</td><td>Skia/原生</td><td>≈ Flutter,全能力</td></tr>
+</table>
+
+<p>你大多数时间写的是 <code>.vue</code>(webview)。<code>.nvue</code> 是性能救场。<code>.uvue</code> 是 2025 年后的新一代,生态在长,目前只在新项目用。</p>
+
+<h2>2. vue 模式(App 端 webview):你最熟的那套</h2>
+
+<p>App 端 <code>.vue</code> 页面 = 塞在 webview 里的 H5。优势:跟 H5 同源代码,开发快。劣势:</p>
+
+<ul>
+  <li>长列表卡(>500 行就开始掉帧)</li>
+  <li>复杂手势不跟手(原生已经在动,webview 还在 paint)</li>
+  <li>无法用真原生 UI 组件(系统 Alert、NavigationBar 之类)</li>
+</ul>
+
+<p>电商/内容/工具类普通业务,vue 模式完全够用。卡了再考虑 nvue。</p>
+
+<h2>3. nvue:weex 原生渲染</h2>
+
+<p><code>.nvue</code> 文件用 weex 引擎渲染,标签是<strong>原生组件</strong>(<code>&lt;div&gt;</code> 不是 div,是原生 View),样式系统完全不同。</p>
+
+<table>
+  <tr><th>特性</th><th>vue</th><th>nvue</th></tr>
+  <tr><td>布局</td><td>任意 CSS</td><td>必须 flex(默认 column,且不能改)</td></tr>
+  <tr><td>单位</td><td>rpx、px、%</td><td>px 为主(无 rpx)</td></tr>
+  <tr><td>文字</td><td>任意</td><td>必须 &lt;text&gt; 包裹</td></tr>
+  <tr><td>动画</td><td>CSS transition</td><td>用 <code>bindingx</code> 或 <code>animation</code> API</td></tr>
+  <tr><td>DOM 操作</td><td>可以</td><td>不能</td></tr>
+</table>
+
+<pre><code>&lt;!-- nvue 页面:首页随便写,样式必须 flex --&gt;
+&lt;template&gt;
+  &lt;div class="container"&gt;
+    &lt;text class="title"&gt;{{ title }}&lt;/text&gt;
+    &lt;list&gt;                    &lt;!-- nvue 专属列表组件 --&gt;
+      &lt;cell v-for="item in list" :key="item.id"&gt;
+        &lt;text&gt;{{ item.name }}&lt;/text&gt;
+      &lt;/cell&gt;
+    &lt;/list&gt;
+  &lt;/div&gt;
+&lt;/template&gt;
+&lt;style&gt;
+.container { flex: 1; background-color: #fff; }
+.title { font-size: 32px; color: #333; }
+&lt;/style&gt;</code></pre>
+
+<blockquote><span class="warn">⚠</span> 同一个项目里 vue 和 nvue 可以混用——根据页面性质选用。nvue 限制很多但性能是真的,做长列表/复杂手势的页面用 nvue,其他用 vue。</blockquote>
+
+<h2>4. plus.* API:5+Runtime 暴露给 JS 的原生能力</h2>
+
+<p>uniapp 包装了大部分原生能力到 <code>uni.*</code>,但有些 5+ 专属的还在 <code>plus.*</code> 下,App 端专用:</p>
+
+<pre><code>// #ifdef APP-PLUS
+const info = uni.getSystemInfoSync()  // uni 包装
+const realPath = plus.io.convertLocalFileSystemURL('_doc/a.txt')  // 5+ 原生
+const imei = plus.device.imei  // 设备号(注意权限)
+// #endif</code></pre>
+
+<p>常见 plus.*:</p>
+<ul>
+  <li><code>plus.runtime</code> — 应用信息(版本、渠道)</li>
+  <li><code>plus.device</code> — 设备信息(IMEI、IMSI、模型)</li>
+  <li><code>plus.screen</code> — 屏幕、亮度、方向</li>
+  <li><code>plus.io</code> — 本地文件系统</li>
+  <li><code>plus.push</code> — 推送(老接口,新项目用 unipush)</li>
+  <li><code>plus.gallery</code> — 系统相册</li>
+</ul>
+
+<h2>5. 原生插件:用 Native 写的能力</h2>
+
+<p>uniapp 能力不够时,接<strong>原生插件</strong>:</p>
+
+<ul>
+  <li><strong>uni_modules 规范</strong>的原生插件:装上即用,如高德/百度地图、腾讯 IM</li>
+  <li><strong>uni.requireNativePlugin</strong>:JS 调原生入口</li>
+  <li><strong>自己写原生模块</strong>:Android Studio / Xcode + Java/Kotlin/Swift/OC</li>
+</ul>
+
+<pre><code>// 调用原生插件
+const mqtt = uni.requireNativePlugin('mqtt-client')
+mqtt.connect({
+  host: 'broker.emqx.io',
+  port: 8083,
+  ssl: false
+}, (res: any) =&gt; {
+  console.log('connect', res)
+})</code></pre>
+
+<h2>6. 权限与配置</h2>
+
+<p>App 端用相机、麦克风、位置、存储、通讯录……所有权限都要先在 <code>manifest.json</code> 声明:</p>
+
+<pre><code>{
+  "app-plus": {
+    "distribute": {
+      "android": {
+        "permissions": [
+          "&lt;uses-permission android:name=\"android.permission.CAMERA\"/&gt;",
+          "&lt;uses-permission android:name=\"android.permission.RECORD_AUDIO\"/&gt;",
+          "&lt;uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/&gt;"
+        ]
+      },
+      "ios": {
+        "privacyDescription": {
+          "NSCameraUsageDescription": "用于拍摄头像",
+          "NSLocationWhenInUseUsageDescription": "用于附近推荐"
+        }
+      }
+    }
+  }
+}</code></pre>
+
+<p>运行时再 <code>uni.authorize</code> 弹窗让用户授权。这两步缺一不可,没声明 → 上架被拒;没运行时授权 → 用户拒绝就崩。</p>
+
+<h2>7. 打包与发布</h2>
+
+<ul>
+  <li><strong>云打包</strong>:HBuilderX 一键打,免配原生环境</li>
+  <li><strong>本地离线打包</strong>:Android Studio / Xcode 装原生壳,套 webview——可以深度定制但门槛高</li>
+  <li><strong>uni-app x</strong>:打的是真原生包,体积小性能好,但 UTS 语言有学习成本</li>
+</ul>
+
+<blockquote>新手先用云打包,生产性能瓶颈出现再考虑离线包/uni-app x。</blockquote>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>App 端 <code>.vue</code> 页面底层是什么?</li>
+  <li>什么时候该用 nvue?</li>
+  <li>nvue 能用普通 CSS 吗?</li>
+  <li><code>plus.io.convertLocalFileSystemURL</code> 和 <code>uni.getFileSystemManager</code> 是一回事吗?</li>
+  <li>App 端要访问相机,只配 manifest 就行吗?</li>
+</ol>
+<p class="answer">1. webview,跟 H5 同源;2. 长列表(&gt;500 行)、复杂手势、必须用原生 UI 组件;3. 不能,只能 flex,部分属性不支持;4. 不是,plus.* 是 5+Runtime 原生层,uni.* 是上层包装,功能有重叠但 plus.* 更底层、平台性更强;5. 不行,还要运行时 <code>uni.authorize</code> 弹窗授权,且每次系统级权限变更后要重新检查。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>App 端性能问题、长列表卡顿、原生插件选型、上架被拒——这些是把代码变成 App 才遇到的。描述清楚场景、贴出关键代码,我帮你拆解。</div>
+
+<p class="nav"><a href="0007-h5-platform-pitfalls.html">← L7 H5 端</a> · 下一节:<a href="0009-state-network-storage.html">L9 状态、网络、持久化</a></p>
+
+</body></html>

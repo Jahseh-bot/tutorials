@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L3 · 页面、路由、pages.json、生命周期</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0003 · 知识+技能 · 预计 12 分钟</p>
+
+<h1>页面、路由、pages.json、生命周期</h1>
+<p class="lede">uniapp 的"页面"是路由的最小单位。本节结束时,你要能口头默写 <code>pages.json</code> 的结构、说出 5 个页面生命周期钩子的触发顺序、正确选择 5 种跳转方式。</p>
+
+<h2>1. 路由模型:页面栈,不是 URL</h2>
+
+<p>uniapp 的路由概念跟浏览器不同——它是一个<strong>页面栈</strong>:</p>
+
+<ul>
+  <li>小程序有"最多 10 层页面栈"的硬限制(原生规定,uniapp 继承)。</li>
+  <li><code>navigateTo</code> 是<strong>压栈</strong>;<code>redirectTo</code> 是<strong>替换当前</strong>;<code>reLaunch</code> 是<strong>清空再开</strong>;<code>switchTab</code> 是<strong>切到 tabBar 页</strong>(不走栈,类似浏览器切换 SPA 路由)。</li>
+  <li>H5 端这个模型是模拟出来的,底层还是 history 模式(详见 L7)。</li>
+</ul>
+
+<table>
+  <tr><th>API</th><th>行为</th><th>常见场景</th></tr>
+  <tr><td><code>navigateTo</code></td><td>压栈,保留上一页</td><td>列表 → 详情</td></tr>
+  <tr><td><code>redirectTo</code></td><td>替换,不留痕</td><td>登录成功 → 首页(不留登录页)</td></tr>
+  <tr><td><code>reLaunch</code></td><td>清栈,开新</td><td>未登录拦截后回登录页</td></tr>
+  <tr><td><code>switchTab</code></td><td>跳 tabBar</td><td>任意页跳到"我的"</td></tr>
+  <tr><td><code>navigateBack</code></td><td>出栈</td><td>返回上一页(等同物理返回键)</td></tr>
+</table>
+
+<pre><code>// 传参只能用 query string
+uni.navigateTo({
+  url: '/pages/detail/detail?id=42&from=list',
+})
+
+// 在目标页 onLoad 取
+const query = ref&lt;{ id: string; from: string }&gt;({ id: '', from: '' })
+onLoad((q: any) =&gt; { query.value = q })</code></pre>
+
+<blockquote><span class="warn">⚠</span> 复杂对象要 <code>JSON.stringify</code> 自己处理,uniapp 不会帮你。另一个常见坑:<code>navigateBack</code> 时拿不到上一页实例,需要用 <code>getCurrentPages()</code> 拿栈顶到栈底数组。</blockquote>
+
+<h2>2. pages.json:路由的"总账"</h2>
+
+<pre><code>{
+  "pages": [
+    { "path": "pages/index/index", "style": { "navigationBarTitleText": "首页" } },
+    { "path": "pages/detail/detail", "style": { "navigationStyle": "custom" } }
+  ],
+  "tabBar": {
+    "color": "#999", "selectedColor": "#b04a2e",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/tab/home.png", "selectedIconPath": "static/tab/home-a.png" },
+      { "pagePath": "pages/me/me", "text": "我的", "iconPath": "static/tab/me.png", "selectedIconPath": "static/tab/me-a.png" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "默认标题",
+    "navigationBarBackgroundColor": "#b04a2e",
+    "backgroundColor": "#f5f5f5"
+  },
+  "easycom": { "autoscan": true, "custom": { "^uni-(.*)": "@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue" } }
+}</code></pre>
+
+<p><strong>速记</strong>:<code>pages</code> 数组里第一项是<strong>首页</strong>。<code>easycom</code> 段配置组件自动注册(L4 展开)。</p>
+
+<h2>3. 生命周期:双层模型</h2>
+
+<p>uniapp 页面有<strong>两套生命周期</strong>并存,触发顺序很重要:</p>
+
+<table>
+  <tr><th>uniapp 应用级</th><th>Vue 实例级</th><th>页面级</th></tr>
+  <tr><td><code>onLaunch</code>(App.vue,启动一次)</td><td><code>onBeforeMount</code></td><td><code>onLoad</code>(仅一次,拿 query)</td></tr>
+  <tr><td><code>onShow</code>(App.vue,前台)</td><td><code>onMounted</code></td><td><code>onShow</code>(每次显示)</td></tr>
+  <tr><td><code>onHide</code>(App.vue,后台)</td><td><code>onBeforeUnmount</code></td><td><code>onReady</code>(渲染完,仅一次)</td></tr>
+  <tr><td></td><td><code>onUnmounted</code></td><td><code>onHide</code>(每次隐藏)</td></tr>
+  <tr><td></td><td></td><td><code>onUnload</code>(销毁,仅一次)</td></tr>
+  <tr><td></td><td></td><td><code>onPullDownRefresh</code></td></tr>
+  <tr><td></td><td></td><td><code>onReachBottom</code></td></tr>
+  <tr><td></td><td></td><td><code>onShareAppMessage</code>(MP)</td></tr>
+</table>
+
+<blockquote><strong>常见错误</strong>:把 <code>onLoad</code> 理解成 <code>created</code>——错。<code>onLoad</code> 仅在小程序有完整定义,在 H5 上是 <code>onMounted</code> 的包装,在 App 端行为有微妙差异。<strong>能写在 <code>setup</code> 里的就写在 <code>setup</code> 里</strong>,只在小程序专属场景(下拉刷新、转发)用页面钩子。</blockquote>
+
+<h2>4. 文件路由 vs 配置路由</h2>
+
+<p>uniapp 官方路由模型是<strong>配置式</strong>(写在 <code>pages.json</code> 里)。<code>vitesse-uni-app</code> 默认用了 <code>vite-plugin-uni-pages</code>,开启<strong>文件路由</strong>——<code>src/pages/foo/bar.vue</code> 自动成为 <code>/pages/foo/bar</code>。</p>
+
+<p><strong>选哪个</strong>:小项目文件路由爽,大项目用配置路由更清晰(谁是谁一目了然,IDE 跳转准)。</p>
+
+<h2>5. 全局样式与单位</h2>
+
+<p><code>rpx</code> 是 uniapp 的响应式单位:以 750rpx 为设计稿基准,自动转 vw/rem。设计师按 750 出图,前端 <code>width: 200rpx</code> 即可。</p>
+
+<p>全局变量写在 <code>uni.scss</code>,组件里 <code>@import "@/uni.scss";</code> 用。L10 UI 库会讲主题定制怎么用这个文件。</p>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>从列表页进详情页,返回后列表页需要"保留滚动位置",用 <code>navigateTo</code> 还是 <code>redirectTo</code>?</li>
+  <li>登录成功跳首页,但不希望按返回键又回到登录页,用哪个 API?</li>
+  <li>tabBar 页面之间切换,该用 <code>navigateTo</code> 还是 <code>switchTab</code>?</li>
+  <li><code>onLoad</code> 和 <code>onShow</code> 在触发时机上的核心区别是什么?</li>
+</ol>
+<p class="answer">1. <code>navigateTo</code>(保留栈,详情页出栈后列表页的 onShow 触发,状态保留);2. <code>redirectTo</code> 或登录入口前用 <code>reLaunch</code>;3. <code>switchTab</code>(<code>navigateTo</code> 跳 tabBar 页会失败);4. <code>onLoad</code> 仅在页面创建时一次,接收 query 参数;<code>onShow</code> 每次页面显示都触发(从子页返回、切前台都会)。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>跳 tabBar 报错、传参接不到、返回后状态丢了——这些是 90% 的"页面问题"。遇到时把完整代码和报错贴出来,我帮你定位。</div>
+
+<p class="nav"><a href="0002-scaffold-and-dev-workflow.html">← L2 脚手架</a> · 下一节:<a href="0004-components-and-uni-api-namespace.html">L4 组件与 uni.* 命名空间</a></p>
+
+</body></html>

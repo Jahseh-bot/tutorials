@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0010 · shadcn/ui 原理与初始化 (copy-paste 模型 / Radix / 第一个 Button)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0010 · shadcn/ui</div>
+  <h1>shadcn/ui 原理与初始化:不是组件库,是注册中心</h1>
+  <div class="sub">Radix 提供无样式行为 + 你拥有源码 + Tailwind 提供样式 = 完整的"组件随你改"</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>误解澄清:shadcn/ui 到底是什么</li>
+    <li>Radix Primitives:无样式 + 无障碍的"行为层"</li>
+    <li>copy-paste 模型 vs npm 组件库</li>
+    <li>初始化:<code>npx shadcn@latest init</code> 与 components.json</li>
+    <li>第一个组件:<code>add button</code></li>
+    <li>完整 Button 源码解读:cn + cva + Radix Slot</li>
+    <li>Slot 的 asChild 模式:让 Link 变 Button</li>
+    <li>FOUC 完整方案:inline script</li>
+    <li>主题持久化:ThemeProvider + useTheme</li>
+    <li>下一步要 add 的组件</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0009 我们手写了 Button —— 能用,但缺三件事:<strong>无障碍焦点管理</strong>(Dialog 里需要 trap focus)、<strong>Slot asChild</strong>(让 <code>&lt;Link&gt;</code> 渲染成按钮)、<strong>FOUC 根治</strong>(Lesson 0009 提过没收)。这一课用 shadcn/ui 一次解决。Shelf 从此有了一个"可以随时取用"的组件库 —— 而且源代码全在你手里。</p>
+</blockquote>
+
+<h2>1. 误解澄清:shadcn/ui 到底是什么</h2>
+
+<p>第一次听说 shadcn/ui 时,最常见的反应是:<strong>"它是 Material UI / Ant Design / Chakra UI 的对手吗?"</strong>。答案是<strong>完全不是一类东西</strong>。</p>
+
+<div class="compare">
+  <div>
+    <h4>传统组件库</h4>
+    <pre><code><span class="cmt">// npm install @mui/material</span>
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@mui/material'</span>;
+&lt;Button variant=<span class="str">"contained"</span>&gt;保存&lt;/Button&gt;</code></pre>
+    <ul>
+      <li>代码在 node_modules 里</li>
+      <li>改样式 = 写 theme override / sx prop</li>
+      <li>升级版本 = 你的样式可能炸</li>
+      <li>卸载 = 删 node_modules</li>
+    </ul>
+  </div>
+  <div>
+    <h4>shadcn/ui</h4>
+    <pre><code><span class="cmt">// npx shadcn@latest add button</span>
+<span class="cmt">// → 你的 src/components/ui/button.tsx</span>
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+&lt;Button variant=<span class="str">"primary"</span>&gt;保存&lt;/Button&gt;</code></pre>
+    <ul>
+      <li>代码在你的 repo 里</li>
+      <li>改样式 = 直接改源文件</li>
+      <li>升级 = <code>npx shadcn@latest add button</code>(diff 让你看)</li>
+      <li>"卸载" = 删那个文件</li>
+    </ul>
+  </div>
+</div>
+
+<p><strong>shadcn/ui 是注册中心(registry),不是库</strong>。<a href="https://ui.shadcn.com/docs">ui.shadcn.com</a> 上几十个组件,每个都可以"下载"到你的项目里。下载完它就是你的代码,想怎么改怎么改。</p>
+
+<blockquote class="callout">
+  <p>作者 shadcn 本人原话:<em>"This is NOT a component library. It's a collection of re-usable components that you can copy and paste into your apps."</em></p>
+</blockquote>
+
+<p>这意味着:</p>
+<ul>
+  <li>你不需要等作者发版本 —— 想加一个 variant,直接改源文件</li>
+  <li>你不需要 fork —— 主分支本身就是 fork 的母体</li>
+  <li>你不需要学它的 API —— 每个组件都基于 Radix + Tailwind,你看一眼就知道怎么回事</li>
+</ul>
+
+<h2>2. Radix Primitives:无样式 + 无障碍的"行为层"</h2>
+
+<p>shadcn/ui 组件的两个原料:</p>
+<ul>
+  <li><strong>Radix Primitives</strong>(<a href="https://www.radix-ui.com/primitives">radix-ui.com/primitives</a>):无样式 + 无障碍的行为组件</li>
+  <li><strong>Tailwind CSS</strong>:你 Lesson 0008-0009 学的样式方案</li>
+</ul>
+
+<h3>2.1 Radix 是什么</h3>
+
+<p>Radix 提供"组件该做什么",但不规定"长什么样"。例如:</p>
+
+<pre><code><span class="cmt">// @radix-ui/react-dialog 提供的:</span>
+- Dialog.Root       <span class="cmt">// 打开 / 关闭状态管理</span>
+- Dialog.Trigger    <span class="cmt">// 触发按钮</span>
+- Dialog.Portal     <span class="cmt">// 渲染到 body(我们 Lesson 0005 学的 createPortal)</span>
+- Dialog.Overlay    <span class="cmt">// 背景遮罩</span>
+- Dialog.Content    <span class="cmt">// 主内容</span>
+- Dialog.Title      <span class="cmt">// 标题(a11y)</span>
+- Dialog.Description<span class="cmt">// 描述(a11y)</span>
+- Dialog.Close      <span class="cmt">// 关闭按钮</span>
+
+<span class="cmt">// 它帮你做了:</span>
+- ESC 关闭
+- 点击遮罩关闭
+- focus trap(焦点不跑到外面)
+- 打开时锁 body 滚动
+- aria-modal / aria-labelledby / aria-describedby 全部正确
+- 屏幕阅读器朗读友好</code></pre>
+
+<p>这些"组件该有的行为",自己写一遍要 200-400 行,还要反复测键盘导航、屏幕阅读器兼容性。Radix 帮你做了,样式 0 行。</p>
+
+<h3>2.2 shadcn/ui 把 Radix 套上 Tailwind</h3>
+
+<pre><code><span class="cmt">// shadcn/ui dialog.tsx 长这样(简化)</span>
+&lt;Dialog.Portal&gt;
+  &lt;Dialog.Overlay className=<span class="str">"fixed inset-0 bg-black/50"</span> /&gt;
+  &lt;Dialog.Content className=
+    <span class="str">"fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2
+     rounded-lg bg-card p-6 shadow-lg"</span>
+  &gt;
+    &lt;Dialog.Title className=<span class="str">"text-lg font-semibold"</span>&gt;{title}&lt;/Dialog.Title&gt;
+    {children}
+  &lt;/Dialog.Content&gt;
+&lt;/Dialog.Portal&gt;</code></pre>
+
+<p>Radix 管行为(打开 / 关闭 / 焦点 / ARIA),Tailwind 管样子。你不用二选一。</p>
+
+<h3>2.3 为什么不用 Headless UI / Ark UI</h3>
+
+<table>
+  <tr><th>库</th><th>设计哲学</th><th>适用</th></tr>
+  <tr><td><strong>Radix</strong></td><td>无样式 + 无障碍,组件粒度细(Dialog / Popover / Tabs ...)</td><td>shadcn/ui 默认方案</td></tr>
+  <tr><td>Headless UI</td><td>无样式,Tailwind Labs 官方</td><td>不想用 Radix</td></tr>
+  <tr><td>Ark UI</td><td>无样式 + 状态机模型(Zag.js)</td><td>需要复杂状态可视化时</td></tr>
+  <tr><td>Reach UI</td><td>无样式 + 无障碍</td><td>已基本停维护</td></tr>
+</table>
+
+<p>Shelf 跟着 shadcn 用 Radix。Lesson 0011 实战时每个组件都会看到 Radix 的痕迹。</p>
+
+<h2>3. copy-paste 模型 vs npm 组件库</h2>
+
+<p>你可能在想:"我就为了一个 Button,值得换整个工作流吗?"值不值得,看你的场景:</p>
+
+<table>
+  <tr><th>场景</th><th>npm 组件库</th><th>shadcn/ui</th></tr>
+  <tr><td>3 天要交付的 admin 后台</td><td>✓ 更快</td><td>需要更多配置</td></tr>
+  <tr><td>长期维护的产品</td><td>升级时容易炸</td><td>✓ 你拥有代码</td></tr>
+  <tr><td>bundle 极致优化</td><td>难(整包或大块按需)</td><td>✓ 只下载用到的</td></tr>
+  <tr><td>设计系统深度定制</td><td>要写 theme override</td><td>✓ 直接改源</td></tr>
+  <tr><td>团队设计能力弱</td><td>✓ Material/Ant 兜底</td><td>需要自己出设计</td></tr>
+</table>
+
+<p>Shelf 是"个人项目 + 长期维护",shadcn 模式契合。</p>
+
+<h3>3.1 bundle size 对比</h3>
+
+<p>MUI Button 全部依赖(react + emotion + 系统)约 <strong>~80KB gzipped</strong>。shadcn Button(Radix Slot)约 <strong>~2KB</strong>。规模越大差距越明显 —— 一个含 20 个组件的 dashboard,MUI ~300KB,shadcn ~30KB。</p>
+
+<h3>3.2 真正的"依赖"清单</h3>
+
+<p>每个 shadcn 组件会拉的实际依赖(<code>add</code> 时 CLI 自动加):</p>
+
+<table>
+  <tr><th>shadcn 组件</th><th>实际依赖</th></tr>
+  <tr><td>Button</td><td><code>@radix-ui/react-slot</code></td></tr>
+  <tr><td>Dialog</td><td><code>@radix-ui/react-dialog</code></td></tr>
+  <tr><td>Dropdown Menu</td><td><code>@radix-ui/react-dropdown-menu</code></td></tr>
+  <tr><td>Form</td><td><code>react-hook-form</code> + <code>@hookform/resolvers</code> + <code>zod</code></td></tr>
+  <tr><td>Toast (Sonner)</td><td><code>sonner</code></td></tr>
+  <tr><td>Command</td><td><code>cmdk</code></td></tr>
+</table>
+
+<p>每个组件都是 <strong>最小的依赖</strong>。不想要 Form 的 RHF?不 add 就没依赖。</p>
+
+<h2>4. 初始化:<code>npx shadcn@latest init</code></h2>
+
+<h3>4.1 命令</h3>
+
+<pre><code>npx shadcn@latest init</code></pre>
+
+<p>CLI 会问你几个问题(也可以一次回答完):</p>
+
+<table>
+  <tr><th>问题</th><th>推荐选</th><th>理由</th></tr>
+  <tr><td>Which style would you like to use?</td><td>New York</td><td>视觉更现代;Default 更朴素</td></tr>
+  <tr><th>Which color would you like to use as base color?</td><td>zinc</td><td>中性灰,我们的设计 token 基础</td></tr>
+  <tr><th>Do you want to use CSS variables for colors?</td><td>yes</td><td>Lesson 0009 的 semantic token 思路</td></tr>
+</table>
+
+<h3>4.2 CLI 做了什么</h3>
+
+<ol>
+  <li>创建 <code>components.json</code>(配置)</li>
+  <li>如果 <code>src/lib/utils.ts</code> 不存在,创建(cn 函数)</li>
+  <li>把 <code>app.css</code> 改造成 shadcn 兼容的形态(semantic token + dark mode)</li>
+  <li>把 <code>tsconfig.json</code> 加上 path alias(如果没有:<code>"@/*": ["./src/*"]</code>)</li>
+  <li>可能改 <code>tailwind.config</code>(v4 不再需要)</li>
+</ol>
+
+<h3>4.3 components.json 长什么样</h3>
+
+<pre><code>{
+  <span class="str">"$schema"</span>: <span class="str">"https://ui.shadcn.com/schema.json"</span>,
+  <span class="str">"style"</span>: <span class="str">"new-york"</span>,
+  <span class="str">"rsc"</span>: <span class="kw">false</span>,
+  <span class="str">"tsx"</span>: <span class="kw">true</span>,
+  <span class="str">"tailwind"</span>: {
+    <span class="str">"config"</span>: <span class="str">""</span>,
+    <span class="str">"css"</span>: <span class="str">"src/styles/app.css"</span>,
+    <span class="str">"baseColor"</span>: <span class="str">"zinc"</span>,
+    <span class="str">"cssVariables"</span>: <span class="kw">true</span>,
+    <span class="str">"prefix"</span>: <span class="str">""</span>
+  },
+  <span class="str">"aliases"</span>: {
+    <span class="str">"components"</span>: <span class="str">"@/components"</span>,
+    <span class="str">"utils"</span>: <span class="str">"@/lib/utils"</span>,
+    <span class="str">"ui"</span>: <span class="str">"@/components/ui"</span>,
+    <span class="str">"lib"</span>: <span class="str">"@/lib"</span>,
+    <span class="str">"hooks"</span>: <span class="str">"@/hooks"</span>
+  },
+  <span class="str">"iconLibrary"</span>: <span class="str">"lucide"</span>
+}</code></pre>
+
+<p>CLI 之后所有 <code>add</code> 命令读这个文件,知道东西往哪放、用什么别名。</p>
+
+<h3>4.4 CLI 可能修改的 app.css</h3>
+
+<p>Lesson 0009 的 semantic token 已经配好,CLI 会 <strong>合并</strong> 而不是覆盖。如果冲突,优先信 Lesson 0009 的(因为是基于 design intent 写的)。常见的合并点是:</p>
+
+<ul>
+  <li>追加更多 semantic token(<code>--color-accent</code>、<code>--color-accent-foreground</code>、<code>--color-ring</code> 等)</li>
+  <li>在 <code>@layer base</code> 加全局样式</li>
+  <li>可能加字体相关 token</li>
+</ul>
+
+<blockquote class="callout warn">
+  <p><strong>不要在 init 之前手写太多</strong>。理想顺序:Lesson 0009 的 css 留个能跑的最小版 → init → 在 init 后的 css 上叠加 design intent。init 会以它自己认为"该有的样子"覆盖一部分。</p>
+</blockquote>
+
+<h3>4.5 可能踩的坑:TypeScript path alias</h3>
+
+<p>Vite 项目需要 <code>vite.config.ts</code> 也有 alias:</p>
+
+<pre><code><span class="cmt">// vite.config.ts</span>
+<span class="kw">import</span> path <span class="kw">from</span> <span class="str">'node:path'</span>;
+<span class="kw">import</span> { defineConfig } <span class="kw">from</span> <span class="str">'vite'</span>;
+
+<span class="kw">export default</span> <span class="fn">defineConfig</span>({
+  resolve: {
+    alias: { <span class="str">'@'</span>: path.<span class="fn">resolve</span>(__dirname, <span class="str">'./src'</span>) },
+  },
+});</code></pre>
+
+<p>CLI 通常会加,但 v4 的 Vite 插件模式下偶有遗漏。</p>
+
+<h2>5. 第一个组件:<code>add button</code></h2>
+
+<pre><code>npx shadcn@latest add button</code></pre>
+
+<p>发生了什么:</p>
+<ol>
+  <li>CLI 拉取 shadcn registry 里的 button 组件源码</li>
+  <li>替换路径别名(<code>@/lib/utils</code> 等)</li>
+  <li>写入 <code>src/components/ui/button.tsx</code></li>
+  <li>自动 <code>npm install @radix-ui/react-slot</code>(依赖)</li>
+  <li>提示:<em>"The following files were affected..."</em></li>
+</ol>
+
+<blockquote class="callout tip">
+  <p><strong>批量加</strong>:<code>npx shadcn@latest add button card dialog input label</code> 一次加多个。空格分隔。</p>
+</blockquote>
+
+<h2>6. 完整 Button 源码解读</h2>
+
+<p>看一下"成品" Button 长什么样,对比 Lesson 0009 写的裸版:</p>
+
+<pre><code><span class="cmt">// src/components/ui/button.tsx(shadcn 版本)</span>
+<span class="kw">import</span> * <span class="kw">as</span> React <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { Slot } <span class="kw">from</span> <span class="str">'@radix-ui/react-slot'</span>;
+<span class="kw">import</span> { cva, type VariantProps } <span class="kw">from</span> <span class="str">'class-variance-authority'</span>;
+<span class="kw">import</span> { cn } <span class="kw">from</span> <span class="str">'@/lib/utils'</span>;
+
+<span class="kw">const</span> <span class="fn">buttonVariants</span> = <span class="fn">cva</span>(
+  <span class="str">"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm
+   font-medium transition-colors
+   focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring
+   disabled:pointer-events-none disabled:opacity-50"</span>,
+  {
+    variants: {
+      variant: {
+        default:     <span class="str">"bg-primary text-primary-foreground shadow hover:bg-primary/90"</span>,
+        destructive: <span class="str">"bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"</span>,
+        outline:     <span class="str">"border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground"</span>,
+        secondary:   <span class="str">"bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80"</span>,
+        ghost:       <span class="str">"hover:bg-accent hover:text-accent-foreground"</span>,
+        link:        <span class="str">"text-primary underline-offset-4 hover:underline"</span>,
+      },
+      size: {
+        default: <span class="str">"h-9 px-4 py-2"</span>,
+        sm:      <span class="str">"h-8 rounded-md px-3 text-xs"</span>,
+        lg:      <span class="str">"h-10 rounded-md px-8"</span>,
+        icon:    <span class="str">"size-9"</span>,
+      },
+    },
+    defaultVariants: {
+      variant: <span class="str">'default'</span>,
+      size: <span class="str">'default'</span>,
+    },
+  }
+);
+
+<span class="kw">export interface</span> <span class="ty">ButtonProps</span>
+  <span class="kw">extends</span> React.ButtonHTMLAttributes&lt;HTMLButtonElement&gt;,
+    VariantProps&lt;<span class="kw">typeof</span> buttonVariants&gt; {
+  <span class="hl">asChild?</span>: <span class="kw">boolean</span>;
+}
+
+<span class="kw">const</span> Button = React.<span class="fn">forwardRef</span>&lt;HTMLButtonElement, ButtonProps&gt;(
+  ({ className, variant, size, asChild = <span class="kw">false</span>, ...props }, ref) =&gt; {
+    <span class="hl">const</span> Comp = asChild ? Slot : <span class="str">'button'</span>;
+    <span class="kw">return</span> (
+      &lt;Comp
+        className={<span class="fn">cn</span>(<span class="fn">buttonVariants</span>({ variant, size, className }))}
+        ref={ref}
+        {...props}
+      /&gt;
+    );
+  }
+);
+Button.displayName = <span class="str">'Button'</span>;
+
+<span class="kw">export</span> { Button, buttonVariants };</code></pre>
+
+<p>和 Lesson 0009 的版本比,差异点:</p>
+
+<table>
+  <tr><th>差异</th><th>Lesson 0009</th><th>shadcn</th></tr>
+  <tr><td>组件名</td><td>Button</td><td>Button(同)</td></tr>
+  <tr><td>变体名</td><td><code>primary</code></td><td><code>default</code></td><td>
+  <tr><td>asChild</td><td>无</td><td><strong>有</strong>(关键)</td></tr>
+  <tr><td>依赖</td><td>无</td><td><code>@radix-ui/react-slot</code></td></tr>
+  <tr><td>export 形式</td><td>named Button</td><td>named Button + buttonVariants</td></tr>
+</table>
+
+<p>关键升级是 <strong>asChild + Slot</strong>,下一节讲。</p>
+
+<h2>7. Slot 的 asChild 模式:让 Link 变 Button</h2>
+
+<h3>7.1 问题</h3>
+
+<p>LibraryPage 顶部的"新增书"按钮,点击要导航到 <code>/books/new</code>。如果用 React Router 的 <code>&lt;Link&gt;</code>,需要它有按钮样式。如果用 <code>&lt;button&gt;</code>,没法触发 SPA 路由跳转(虽然可以 <code>useNavigate</code>,但 prefetch 没了)。</p>
+
+<p>传统写法二选一:</p>
+
+<pre><code><span class="cmt">// 方案 A:link 包 button(不合法)</span>
+&lt;Link to=<span class="str">"/books/new"</span>&gt;&lt;Button&gt;+ 新增书&lt;/Button&gt;&lt;/Link&gt;  <span class="cmt">// 嵌套 + 两次按钮样式</span>
+
+<span class="cmt">// 方案 B:onClick 跳转</span>
+&lt;Button onClick={() =&gt; <span class="fn">navigate</span>(<span class="str">'/books/new'</span>)}&gt;+ 新增书&lt;/Button&gt;  <span class="cmt">// 失去 prefetch / 失去右键"在新标签打开"</span></code></pre>
+
+<h3>7.2 Slot 解法</h3>
+
+<p>Radix <code>Slot</code> 是一个特殊组件:<strong>它会把 props / className / ref 全部"传"给它的第一个子元素</strong>。</p>
+
+<pre><code>&lt;Button <span class="hl">asChild</span>&gt;
+  &lt;Link to=<span class="str">"/books/new"</span>&gt;+ 新增书&lt;/Link&gt;
+&lt;/Button&gt;</code></pre>
+
+<p>渲染出来的 DOM:</p>
+
+<pre><code>&lt;a href=<span class="str">"/books/new"</span> class=<span class="str">"inline-flex items-center ... bg-primary ..."</span>&gt;
+  + 新增书
+&lt;/a&gt;</code></pre>
+
+<p><strong>只有一个元素</strong>,它是 <code>&lt;a&gt;</code>(Link 渲染出来的),但带了按钮的所有 class。原生右键"在新标签打开"、React Router 的 prefetch、键盘导航全部还在。</p>
+
+<h3>7.3 Slot 的实现原理(可选)</h3>
+
+<pre><code><span class="cmt">// Radix Slot 简化版</span>
+<span class="kw">function</span> <span class="fn">Slot</span>({ children, ...slotProps }: any) {
+  <span class="kw">if</span> (React.isValidElement(children)) {
+    <span class="kw">return</span> React.<span class="fn">cloneElement</span>(children, {
+      ...<span class="fn">mergeProps</span>(slotProps, children.props),  <span class="cmt">// 合并 props</span>
+    });
+  }
+  <span class="kw">return null</span>;
+}</code></pre>
+
+<p>核心:<code>cloneElement</code> + <code>mergeProps</code>(合并 className / event handler)。</p>
+
+<h3>7.4 用 Slot 的代价</h3>
+
+<p>只有一条:<strong>className 合并要正确</strong>。Slot 用自己的 <code>mergeProps</code>,如果你传一个 event handler,Slot 的会先调用,然后是子元素的 —— 顺序固定。<strong>不要依赖事件顺序</strong>。</p>
+
+<h2>8. FOUC 完整方案:inline script</h2>
+
+<p>回想 Lesson 0009 的问题:React 挂载前 <code>&lt;html&gt;</code> 没 <code>dark</code> class,亮色先渲染,挂载后变暗色,闪一下。</p>
+
+<h3>8.1 修改 index.html</h3>
+
+<pre><code><span class="cmt">&lt;!-- index.html --&gt;</span>
+&lt;!doctype html&gt;
+&lt;html lang=<span class="str">"zh-CN"</span>&gt;
+  &lt;head&gt;
+    &lt;meta charset=<span class="str">"UTF-8"</span> /&gt;
+    &lt;link rel=<span class="str">"icon"</span> type=<span class="str">"image/svg+xml"</span> href=<span class="str">"/favicon.svg"</span> /&gt;
+    &lt;meta name=<span class="str">"viewport"</span> content=<span class="str">"width=device-width, initial-scale=1.0"</span> /&gt;
+
+    <span class="hl">&lt;script&gt;</span>
+      <span class="cmt">// 在 React 加载前同步决定 dark class</span>
+      (<span class="kw">function</span> () {
+        <span class="kw">try</span> {
+          <span class="kw">const</span> theme = localStorage.getItem(<span class="str">'vite-ui-theme'</span>);
+          <span class="kw">const</span> systemDark = window.<span class="fn">matchMedia</span>(<span class="str">'(prefers-color-scheme: dark)'</span>).matches;
+          <span class="kw">const</span> isDark = theme === <span class="str">'dark'</span>
+            || ((!theme || theme === <span class="str">'system'</span>) &amp;&amp; systemDark);
+          <span class="kw">if</span> (isDark) document.documentElement.classList.<span class="fn">add</span>(<span class="str">'dark'</span>);
+        } <span class="kw">catch</span> (_) {}
+      })();
+    <span class="hl">&lt;/script&gt;</span>
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;div id=<span class="str">"root"</span>&gt;&lt;/div&gt;
+    &lt;script type=<span class="str">"module"</span> src=<span class="str">"/src/main.tsx"</span>&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<p>几个关键:</p>
+<ul>
+  <li>脚本必须 <strong>同步</strong> 且在 <code>&lt;head&gt;</code> 里(模块脚本是异步的,没用)</li>
+  <li>用 IIFE 包裹,不污染全局</li>
+  <li><code>try/catch</code>:localStorage 在隐私模式可能被禁用</li>
+  <li>key 名 <code>vite-ui-theme</code> 与 ThemeProvider 里的 <code>storageKey</code> 默认值一致</li>
+</ul>
+
+<h2>9. 主题持久化:ThemeProvider + useTheme</h2>
+
+<p>Lesson 0009 写在 Zustand 里。本节课把它做成"shadcn 风格"的独立组件 + hook,更轻量,也避免和 Zustand 紧耦合:</p>
+
+<h3>9.1 ThemeProvider</h3>
+
+<pre><code><span class="cmt">// src/components/theme/theme-provider.tsx</span>
+<span class="kw">import</span> { createContext, useContext, useEffect, useState } <span class="kw">from</span> <span class="str">'react'</span>;
+
+<span class="kw">type</span> <span class="ty">Theme</span> = <span class="str">'dark'</span> | <span class="str">'light'</span> | <span class="str">'system'</span>;
+
+<span class="kw">type</span> <span class="ty">ThemeProviderProps</span> = {
+  children: React.ReactNode;
+  defaultTheme?: Theme;
+  storageKey?: string;
+};
+
+<span class="kw">type</span> <span class="ty">ThemeProviderState</span> = {
+  theme: Theme;
+  setTheme: (theme: Theme) =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">const</span> initialState: ThemeProviderState = {
+  theme: <span class="str">'system'</span>,
+  setTheme: () =&gt; <span class="kw">null</span>,
+};
+
+<span class="kw">const</span> ThemeProviderContext = <span class="fn">createContext</span>&lt;ThemeProviderState&gt;(initialState);
+
+<span class="kw">export function</span> <span class="fn">ThemeProvider</span>({
+  children,
+  defaultTheme = <span class="str">'system'</span>,
+  storageKey = <span class="str">'vite-ui-theme'</span>,
+  ...props
+}: ThemeProviderProps) {
+  <span class="kw">const</span> [theme, setThemeState] = <span class="fn">useState</span>&lt;Theme&gt;(
+    () =&gt; (localStorage.<span class="fn">getItem</span>(storageKey) <span class="kw">as</span> Theme) || defaultTheme
+  );
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> root = window.document.documentElement;
+    root.classList.<span class="fn">remove</span>(<span class="str">'light'</span>, <span class="str">'dark'</span>);
+
+    <span class="kw">if</span> (theme === <span class="str">'system'</span>) {
+      <span class="kw">const</span> systemTheme = window.<span class="fn">matchMedia</span>(<span class="str">'(prefers-color-scheme: dark)'</span>).matches
+        ? <span class="str">'dark'</span>
+        : <span class="str">'light'</span>;
+      root.classList.<span class="fn">add</span>(systemTheme);
+      <span class="kw">return</span>;
+    }
+    root.classList.<span class="fn">add</span>(theme);
+  }, [theme]);
+
+  <span class="kw">const</span> value = {
+    theme,
+    setTheme: (theme: Theme) =&gt; {
+      localStorage.<span class="fn">setItem</span>(storageKey, theme);
+      <span class="fn">setThemeState</span>(theme);
+    },
+  };
+
+  <span class="kw">return</span> (
+    &lt;ThemeProviderContext.Provider {...props} value={value}&gt;
+      {children}
+    &lt;/ThemeProviderContext.Provider&gt;
+  );
+}
+
+<span class="kw">export const</span> <span class="fn">useTheme</span> = () =&gt; {
+  <span class="kw">const</span> context = <span class="fn">useContext</span>(ThemeProviderContext);
+  <span class="kw">if</span> (!context) <span class="kw">throw new</span> <span class="ty">Error</span>(<span class="str">'useTheme must be used within a ThemeProvider'</span>);
+  <span class="kw">return</span> context;
+};</code></pre>
+
+<h3>9.2 挂到 main.tsx</h3>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+&lt;ThemeProvider defaultTheme=<span class="str">"system"</span> storageKey=<span class="str">"vite-ui-theme"</span>&gt;
+  &lt;RouterProvider router={router} /&gt;
+&lt;/ThemeProvider&gt;</code></pre>
+
+<h3>9.3 useTheme 用法</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">ThemeToggle</span>() {
+  <span class="kw">const</span> { theme, setTheme } = <span class="fn">useTheme</span>();
+
+  <span class="kw">const</span> next: Record&lt;Theme, Theme&gt; = {
+    light: <span class="str">'dark'</span>,
+    dark: <span class="str">'system'</span>,
+    system: <span class="str">'light'</span>,
+  };
+
+  <span class="kw">return</span> (
+    &lt;Button
+      variant=<span class="str">"ghost"</span>
+      size=<span class="str">"icon"</span>
+      onClick={() =&gt; <span class="fn">setTheme</span>(next[theme])}
+      aria-label=<span class="str">"切换主题"</span>
+    &gt;
+      ☀️ / 🌙 / 💻
+    &lt;/Button&gt;
+  );
+}</code></pre>
+
+<h3>9.4 和 Lesson 0009 Zustand 版的取舍</h3>
+
+<table>
+  <tr><th>维度</th><th>Lesson 0009(Zustand)</th><th>Lesson 0010(独立 Context)</th></tr>
+  <tr><td>跨标签同步</td><td>✓ 通过 persist + storage 事件</td><td>✗ 需要手动加</td></tr>
+  <tr><td>主题之外的 settings</td><td>✓ 顺带做</td><td>✗ 只管主题</td></tr>
+  <tr><td>依赖</td><td>需要 Zustand</td><td>零依赖</td></tr>
+  <tr><td>跨组件触发</th><td>store action 复用</td><td>✓ useTheme hook 简单</td></tr>
+  <tr><td>推荐场景</td><td>主题只是 settings 的一部分</td><td>主题是独立的开关</td></tr>
+</table>
+
+<p>Shelf 选 Lesson 0010 的独立 Context,因为 theme 和 Zustand 的业务数据(books / reading)没什么关系,独立干净。</p>
+
+<blockquote class="callout warn">
+  <p><strong>如果未来要跨标签同步</strong>:在 <code>useEffect</code> 里加一个 <code>window.addEventListener('storage', ...)</code> 监听 <code>'vite-ui-theme'</code> key 变化即可,不影响主流程。</p>
+</blockquote>
+
+<h2>10. 下一步要 add 的组件</h2>
+
+<p>Lesson 0011 会挨个实战,先把要装的列清楚:</p>
+
+<pre><code>npx shadcn@latest add button card dialog input label \
+  textarea select dropdown-menu tabs toast sonner \
+  form command skeleton separator badge avatar</code></pre>
+
+<p>按 Shelf 页面需求分组:</p>
+
+<table>
+  <tr><th>页面</th><th>需要的组件</th></tr>
+  <tr><td>BookCard / 列表</td><td><code>Card</code>、<code>Badge</code>、<code>Avatar</code>、<code>Button</code></td></tr>
+  <tr><td>BookEdit 表单</td><td><code>Form</code>、<code>Input</code>、<code>Label</code>、<code>Textarea</code>、<code>Select</code>、<code>Dialog</code></td></tr>
+  <tr><td>Reading 进度</td><td><code>Progress</code>(如有)、<code>Tabs</code>、<code>DropdownMenu</code></td></tr>
+  <tr><td>命令面板</td><td><code>Command</code> + ⌘K 触发</td></tr>
+  <tr><td>全局反馈</td><td><code>Sonner</code>(toast)</td></tr>
+  <tr><td>骨架</td><td><code>Skeleton</code>(加载占位)</td></tr>
+</table>
+
+<h2>11. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 试图"撤回" shadcn 组件,改用自家写的</strong></p>
+  <p>如果你写了一个 Button 然后又想"统一用 shadcn 的",改就是了 —— 它就在 <code>src/components/ui/button.tsx</code>。<strong>不要</strong>让两个 Button 长期共存,"等迁移完再删旧版"。两套风格会让代码库永远不一致。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. <code>add</code> 组件时不读依赖</strong></p>
+  <p>CLI 会改 <code>package.json</code>,但它不会跑 <code>npm install</code>(多数情况下会,但偶有遗漏)。add 完看一眼 <code>package.json</code>,没装就手动装。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>3. 把 <code>asChild</code> 用到没有 Radix Slot 的地方</strong></p>
+  <p>asChild 依赖 <code>@radix-ui/react-slot</code>。如果哪天你写一个不用 Radix 的小组件想用 asChild 模式,可以单独装 Slot,但绝大多数情况没必要。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 把 <code>components/ui/</code> 当成"自己的组件"目录</strong></p>
+  <p>这个目录是 <strong>shadcn 管的</strong>(你能改,但你应该把它视为"框架生成的")。你的业务组件放 <code>src/features/&lt;feature&gt;/components/</code>,复用 utility 放 <code>src/components/</code>(非 ui 子目录)。</p>
+</blockquote>
+
+<h2>12. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · shadcn/ui 是组件库吗?它和 Material UI / Ant Design 的本质区别是什么?</summary>
+  <p>不是库,是 <strong>注册中心(registry)</strong>。Material/Ant 是 npm 包,代码在 <code>node_modules</code>,升级由作者控制。shadcn 把组件源码 <code>add</code> 进你的项目,你拥有代码,可以随时改、删、覆盖。本质区别是 <strong>"所有权"</strong>:前者借,后者送。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · shadcn 组件里 Radix 和 Tailwind 各负责什么?为什么这个分工合理?</summary>
+  <p>Radix 负责 <strong>行为 + 无障碍</strong>(打开关闭、focus trap、键盘导航、ARIA),Tailwind 负责 <strong>样式</strong>(布局、颜色、响应式)。Radix 团队是"无障碍专家",自己写 Dialog 要测几千个测试用例。Tailwind 是"样式专家",自己设计 Token 系统。分工让两端都做自己最擅长的事。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · <code>&lt;Button asChild&gt;&lt;Link to="/foo"&gt;Go&lt;/Link&gt;&lt;/Button&gt;</code> 渲染出什么 DOM?为什么不是嵌套?</summary>
+  <p>渲染出 <code>&lt;a href="/foo" class="...button classes..."&gt;Go&lt;/a&gt;</code>,只有 <strong>一个</strong>元素。Slot 把 Button 的 props / className / ref <code>cloneElement</code> 到 Link 的第一个子元素上,Button 本身不渲染任何 DOM。这样 Link 的 prefetch、右键"在新标签打开"、键盘导航全部保留,同时外观是按钮。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · FOUC 根因是什么?为什么 React useEffect 来不及?inline script 的关键约束是什么?</summary>
+  <p>根因:React 挂载前的 HTML 渲染用的是当时 <code>&lt;html&gt;</code> 上的 class 列表 —— 没有 <code>dark</code>,所以按亮色渲染。React 挂载后 ThemeProvider 的 useEffect 加上 <code>dark</code>,触发重绘,用户看到闪烁。React useEffect 在挂载后才跑,慢了一步。<br><br>
+  inline script 的关键约束:<strong>同步</strong>(不能 <code>async</code> / 不能是 module)、<strong>在 <code>&lt;head&gt;</code> 里</strong>(在 <code>&lt;body&gt;</code> 太晚)、<strong>不依赖任何已加载的 JS</strong>(读 localStorage / matchMedia 这类 Web API 即可)。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · ThemeProvider 里的 <code>storageKey</code> 改了名字,FOUC 还会发生吗?为什么?</summary>
+  <p>会发生,而且永远会 —— 因为 inline script 读的是 <code>'vite-ui-theme'</code>(写在 <code>index.html</code> 里的硬编码),如果 storageKey 改成 <code>'shelf-theme'</code>,ThemeProvider 写到 localStorage 用新 key,但 inline script 还是读旧 key,永远找不到,永远按亮色渲染首屏。<strong>storageKey 改名 = inline script 也要同步改</strong>。</p>
+</details>
+
+<h2>13. 完成清单</h2>
+
+<ul class="checklist">
+  <li>确认 Vite alias(<code>@/*</code> → <code>./src/*</code>)在 <code>vite.config.ts</code> 和 <code>tsconfig.json</code> 都配好</li>
+  <li>运行 <code>npx shadcn@latest init</code>,选 zinc / New York / CSS variables</li>
+  <li>diff <code>app.css</code>,合并 Lesson 0009 的 brand color 与 init 加进来的 semantic token</li>
+  <li>运行 <code>npx shadcn@latest add button</code></li>
+  <li>对比 Lesson 0009 的 Button 与官方版,记录差异</li>
+  <li>把 <code>LibraryPage</code> 的新增书按钮改成 <code>&lt;Button asChild&gt;&lt;Link&gt;</code></li>
+  <li>写 <code>ThemeProvider</code> + <code>useTheme</code>,挂在 <code>&lt;App&gt;</code> 上</li>
+  <li>写 <code>ThemeToggle</code> 按钮,运行时切换 light / dark / system</li>
+  <li>把 inline script 加进 <code>index.html</code> 的 <code>&lt;head&gt;</code>,刷新看 FOUC 是否消失</li>
+  <li>切到 dark 模式,刷新,确认 <strong>首屏不闪</strong></li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0011 把 shadcn 组件库的常用件挨个过一遍 —— Card / Input / Dialog / Form / Command / Toast,在 Shelf 的真实场景里用起来。会重点讲 Form(Lesson 0013 React 19 Actions 之前的过渡方案)和 Command(⌘K 命令面板)。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0009-tailwind-advanced.html">Lesson 0009 · Tailwind 进阶</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0011-shadcn-practice.html">Lesson 0011 · shadcn/ui 实战 →</a>
+  </p>
+  <p>引用:<a href="https://ui.shadcn.com/docs">shadcn/ui 官方文档</a> · <a href="https://ui.shadcn.com/docs/components">组件列表</a> · <a href="https://www.radix-ui.com/primitives">Radix Primitives</a> · <a href="https://www.radix-ui.com/primitives/docs/utilities/slot">Radix Slot</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0011-shadcn-practice.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0011(shadcn 实战:Card / Form / Dialog / Command / Sonner 在 Shelf 里的真实用法)</li>
+    <li><strong>"我想看 Radix Dialog 源码"</strong> —— 拆开 Radix 看 Dialog 怎么实现 focus trap 与 ESC 关闭</li>
+    <li><strong>"我想看 components.json 完整 schema"</strong> —— 把 registry schema 全部字段列清楚,支持自定义 registry</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

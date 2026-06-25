@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 课：复杂度下沉 — 好 API 与坏 API 的真正区别</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1.2rem 1.4rem;border-radius:4px;overflow-x:auto;font-size:.85rem;line-height:1.5;margin:1.2rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 4 课 · Phase 1 地基</div>
+  <h1>复杂度下沉<br>好 API 与坏 API 的真正区别</h1>
+  <div class="subtitle">React 的 useState 为什么被所有人爱？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>你一定用过这种库：</p>
+<ul>
+  <li>文档 80 页，光是"配置"就要写 30 行。</li>
+  <li>用错一个参数，整个应用崩了，且报错信息完全看不懂。</li>
+  <li>"看起来应该用 A 实际上应该用 B 加上 C 的某个模式"。</li>
+</ul>
+<p>你也一定用过这种库：</p>
+<ul>
+  <li>3 行代码搞定一个完整功能。</li>
+  <li>所有"边界情况"你都不用想。</li>
+  <li>学完一次，再也回不去了。</li>
+</ul>
+<p>这两者的本质差异是<em>复杂度被推给了谁</em>。</p>
+
+<p class="pull">好的 API = <em>把复杂度藏在内部</em>，<br>把<em>简单</em>留给调用方。</p>
+
+<h2>一、一个具象的对比</h2>
+
+<p>同样"实现一个可订阅的状态值"，看看两种设计：</p>
+
+<h3>浅 API：useObservable</h3>
+<pre><code>// 调用方需要知道 7 件事：
+const value = useObservable(
+  observable,
+  {
+    initialValue: undefined,    // 1. 初始值
+    equals: Object.is,          // 2. 比较函数
+    onError: console.error,     // 3. 错误处理
+    onStale: () =&gt; {},         // 4. 过期回调
+    transform: (v) =&gt; v,       // 5. 转换
+    deps: [],                   // 6. 依赖数组
+    scheduler: defaultScheduler // 7. 调度器
+  }
+);</code></pre>
+
+<p>调用方被推了 7 个决策。不熟悉的人会写错，写错了还要理解内部实现才知道错在哪。</p>
+
+<h3>深 API：useState</h3>
+<pre><code>// 调用方只需要知道 1 件事：
+const [value, setValue] = useState(0);</code></pre>
+
+<p>闭包陷阱、并发模式、批更新、严格模式——React 内部处理了所有这些。调用方永远不需要懂。</p>
+
+<h2>二、复杂度下沉的三个层次</h2>
+
+<p>"把复杂度藏在内部"具体怎么做？三个层次：</p>
+
+<div class="callout">
+<div class="callout-label">层次 1：藏默认值</div>
+<p>如果 80% 的调用方用同一个值，把它做成默认参数。例：<code>fetch(url, { method: 'GET', credentials: 'same-origin' })</code>——调用方 90% 的场景不用写。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">层次 2：藏组合逻辑</div>
+<p>如果调用方经常需要"A + B + C 一起做"，封装成一个函数。例：<code>useState</code> = <code>useRef</code> + <code>useEffect</code> + 触发器 + 比较 + 调度。React 把它们打包成一个调用。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">层次 3：藏边缘情况</div>
+<p>如果调用方经常需要处理"空、错、慢、超时"——你应该在模块内部全部处理完，调用方拿到的就是"成功 / 失败"二元结果。例：所有 Sentry/Sentry-like 的 hook 都把"上报"藏了，调用方只看到"埋点"。</p>
+</div>
+
+<h2>三、什么时候不下沉？</h2>
+
+<p>反过来想：什么时候复杂度应该留在调用方？</p>
+
+<ul>
+  <li><strong>业务差异巨大时</strong>：把"订单优惠"藏掉反而绑死业务——这时让上层控制。</li>
+  <li><strong>下沉成本远高于价值时</strong>：一个一年用 3 次的 API 不值得做深度抽象。</li>
+  <li><strong>下沉会破坏灵活性时</strong>：底层工具库刻意保持浅，让上层自由组合（lodash、ramda 的设计哲学）。</li>
+</ul>
+
+<p>一个判断问题：<em>这个复杂度是"我（模块作者）能替你做的"还是"只有你（调用方）知道答案的"</em>？</p>
+<ul>
+  <li>前者 → 下沉。</li>
+  <li>后者 → 不下沉，保持 API 灵活。</li>
+</ul>
+
+<h2>四、复杂度下沉的回报曲线</h2>
+
+<p>下沉需要前期投入（设计、实现、测试），但回报是<em>调用方每次使用都省时间</em>：</p>
+
+<ul>
+  <li>1 个调用方：5 分钟的省时间 × 1 = 5 分钟。投入产出<em>不划算</em>。</li>
+  <li>10 个调用方：5 分钟 × 10 = 50 分钟。开始划算。</li>
+  <li>100 个调用方：5 分钟 × 100 = 500 分钟 = 8 小时。<em>绝对要下沉</em>。</li>
+</ul>
+
+<p>所以"什么时候下沉"的真实答案是：<strong>看调用方数量</strong>。这跟"用几次"无关，跟"几个人用"强相关。这就是为什么<em>组件库 / 工具库是复杂度下沉的主战场</em>，而业务页面不必下沉。</p>
+
+<h2>五、记忆检查</h2>
+
+<div class="quiz">
+<div class="quiz-q">问题 1：深模块的本质是？</div>
+<label class="quiz-opt">A. 内部代码很多</label>
+<label class="quiz-opt">B. 接口简单但功能强大</label>
+<label class="quiz-opt">C. 用最新技术写</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。深模块的核心是"以小博大"——对外暴露的接口面积小，对内承担的功能多。React 的 <code>useState</code> 就是典范。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：复杂度下沉的关键判断是？</div>
+<label class="quiz-opt">A. 看用了几次</label>
+<label class="quiz-opt">B. 看有多少个调用方</label>
+<label class="quiz-opt">C. 看技术复杂度</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。下沉的价值是"每个调用方都省时间"，所以调用方越多越值得下沉。这就是为什么组件库和工具库是主要战场。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：什么时候不应该下沉复杂度？</div>
+<label class="quiz-opt">A. 业务差异大时</label>
+<label class="quiz-opt">B. 调用方多时</label>
+<label class="quiz-opt">C. 写测试时</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。业务差异大时下沉反而绑死业务，调用方比模块作者更知道业务细节。</p>
+</details>
+</div>
+
+<h2>六、今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>挑出你项目里<strong>最常被 import 的 3 个工具/组件</strong>。</li>
+  <li>对每个问："调用方要传多少参数？这些参数里有没有 80% 场景相同的值？"</li>
+  <li>如果答案是"有"——把它做成默认参数。改动量：10 行代码，回报：未来每个调用方少写 5 行。</li>
+  <li>如果答案是"没有"——它们可能是"本来就是工具库式的浅模块"，保留就好。</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">今天的小动作是给现有代码"做下沉"。明天我们学一个工具——ADR——把这种"我做的设计决策"记录下来，让团队不再争论同样的问题。</p>
+</div>
+
+<h2>七、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《A Philosophy of Software Design》</strong> 第 6 章 "Pull complexity downwards"。这是复杂度下沉的"原始论文"，8 页讲透了三个层次。</p>
+<p>进阶：<em>Joshua Bloch《Effective Java》</em> 第 4 章"类和接口"——后端视角的复杂度下沉，逻辑完全一致，可以对照看。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 5 课 · ADR 架构决策记录 — 让技术决策可追溯、可争论、可迭代</em><br>
+你团队是否还在为"我们为什么不用 xxx"反复争论？ADR 是终结这种争论的工具。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

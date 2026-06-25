@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 17 课：构建工具深度原理 — AST / Module Graph / HMR</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 17 课 · Phase 3 构建与基础设施</div>
+  <h1>构建工具深度原理<br>AST / Module Graph / HMR</h1>
+  <div class="subtitle">理解而非记忆</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>第 8 课讲了构建工具的选型，本课<em>深入原理</em>。你不需要成为打包器开发者，但理解 AST、Module Graph、HMR 协议能让你：</p>
+<ul>
+  <li>排查"为什么这个 loader 不生效"</li>
+  <li>理解"为什么 Vite 启动快但生产构建慢"</li>
+  <li>设计自己的 Babel / PostCSS / Webpack plugin</li>
+</ul>
+
+<h2>一、AST — 抽象语法树</h2>
+
+<p>所有构建工具的第一步：<em>把源码解析为 AST</em>。AST 是一棵表示代码结构的树。</p>
+<pre><code>// 源码
+const a = 1 + 2;
+
+// AST（简化）
+VariableDeclaration
+  ├─ declarations: [VariableDeclarator]
+  │   ├─ id: Identifier "a"
+  │   └─ init: BinaryExpression
+  │       ├─ left: Literal 1
+  │       ├─ operator: +
+  │       └─ right: Literal 2
+  └─ kind: const</code></pre>
+
+<p>工具（Babel、SWC、esbuild）做的事：<em>解析为 AST → 遍历/转换 AST → 重新生成代码</em>。</p>
+<p>常用 AST 工具：</p>
+<ul>
+  <li><strong>@babel/parser</strong> — Babel 解析器</li>
+  <li><strong>@swc/core</strong> — Rust 写的超快解析器</li>
+  <li><strong>esbuild</strong> — Go 写的超快解析器（Vite 依赖）</li>
+  <li><strong>acorn</strong> — 轻量级 JS 解析器</li>
+</ul>
+
+<h2>二、Module Graph — 模块依赖图</h2>
+
+<p>打包器扫描所有 <code>import</code> 语句，构建一张<em>模块依赖图</em>：</p>
+<pre><code>main.ts
+├─ import App from './App'
+│   └─ App.tsx
+│       ├─ import Header from './Header'
+│       │   └─ Header.tsx
+│       └─ import Footer from './Footer'
+│           └─ Footer.tsx
+├─ import './styles.css'
+└─ import { debounce } from 'lodash'
+    └─ node_modules/lodash/debounce.js</code></pre>
+
+<p>这张图决定了：</p>
+<ul>
+  <li><em>哪些模块要被 bundle</em>（构建范围）</li>
+  <li><em>代码分割点</em>（动态 import 切分 chunk）</li>
+  <li><em>tree-shaking 范围</em>（哪些 export 没被用）</li>
+  <li><em>HMR 边界</em>（改一个文件哪些要重载）</li>
+</ul>
+
+<h2>三、HMR — 热更新协议</h2>
+
+<p>Hot Module Replacement 不是"刷新页面"，而是<em>运行时替换模块</em>。3 步：</p>
+<ol>
+  <li><strong>文件变化</strong>：watcher 检测文件改动</li>
+  <li><strong>增量构建</strong>：构建工具重新编译<em>受影响的模块</em>（不是全部）</li>
+  <li><strong>模块推送</strong>：通过 WebSocket 把新模块推给浏览器</li>
+  <li><strong>运行时替换</strong>：浏览器 HMR runtime 接受新模块，调用 <code>module.hot.accept</code> 注册的回调</li>
+</ol>
+<p>关键：<em>应用状态保留</em>——你修改的组件会更新，但表单输入、滚动位置不丢失。</p>
+<p>框架 HMR 实现：</p>
+<ul>
+  <li>React：<code>react-refresh</code> 注入运行时 + Babel 插件</li>
+  <li>Vue：<code>@vue/runtime-hmr</code></li>
+  <li>自定义：写 <code>module.hot.accept('./mod', () =&gt; {})</code></li>
+</ul>
+
+<h2>四、Vite 为什么快</h2>
+
+<p>Vite 在开发阶段<em>不做 bundle</em>，而是<em>按需编译</em>：</p>
+<ul>
+  <li>浏览器请求 <code>main.ts</code> → Vite 编译 <code>main.ts</code> → 返回 ESM</li>
+  <li>浏览器请求 <code>App.tsx</code> → Vite 编译 <code>App.tsx</code> → 返回 ESM</li>
+</ul>
+<p>好处：</p>
+<ul>
+  <li>冷启动只编译入口文件，不等整个图</li>
+  <li>ESM 是浏览器原生支持的，省去打包</li>
+  <li>文件改了只重编那一个文件</li>
+</ul>
+<p>代价：生产构建仍用 Rollup（要打包、压缩、tree-shake）。</p>
+
+<h2>五、自定义 Plugin 的基本结构</h2>
+
+<p>Webapck plugin 的本质：<em>在编译生命周期钩子中插入自定义逻辑</em>。伪代码：</p>
+<pre><code>class MyPlugin {
+  apply(compiler) {
+    compiler.hooks.emit.tapAsync('MyPlugin', (compilation, cb) =&gt; {
+      // 在产物输出前修改文件
+      for (const file of Object.keys(compilation.assets)) {
+        const content = compilation.assets[file].source();
+        compilation.assets[file] = new RawSource(transform(content));
+      }
+      cb();
+    });
+  }
+}</code></pre>
+<p>常见 hook 阶段：<code>compile</code> → <code>compilation</code> → <code>emit</code> → <code>done</code>。每个阶段能做不同的事。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：AST 是什么？</div>
+<label class="quiz-opt">A. 抽象语法树，代码的结构化表示</label>
+<label class="quiz-opt">B. 一种新语言</label>
+<label class="quiz-opt">C. 压缩后的代码</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。AST（Abstract Syntax Tree）= 代码的结构化树形表示。工具通过解析、转换、生成 AST 三个步骤处理代码。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Vite 开发阶段为什么比 Webpack 快？</div>
+<label class="quiz-opt">A. 用了 Rust</label>
+<label class="quiz-opt">B. 按需编译原生 ESM，不做完整 bundle</label>
+<label class="quiz-opt">C. 用了新算法</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Vite 跳过完整 bundle 步骤，浏览器请求哪个文件就编译哪个。生产构建仍用 Rollup。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>访问 <a href="https://astexplorer.net">astexplorer.net</a>，粘贴一段你的项目代码，看 AST 长什么样。</li>
+  <li>在你项目的 <code>node_modules/.vite</code>（Vite）或 <code>.cache</code>（Webpack）目录看构建缓存。</li>
+  <li>用 <code>npx vite-bundle-visualizer</code> 或 <code>webpack-bundle-analyzer</code> 看依赖图。</li>
+  <li>找到模块图最"重"的那个部分——它可能就是你下次优化的目标。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学 Monorepo——什么时候上、用什么工具。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Webpack 实战：入门、进阶与调优》</strong> 第 2 章"模块化与构建基础"——讲清 Module Graph。</p>
+<p>可视化：<a href="https://astexplorer.net">astexplorer.net</a>——实时看任意代码的 AST。</p>
+<p>进阶：<strong>《Babel 插件开发指南》</strong>（<a href="https://github.com/jamiebuilds/babel-handbook">jamiebuilds/babel-handbook</a>）—— 写自定义 transformer。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 18 课 · Webpack vs Vite vs Rspack 决策矩阵（深度）</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

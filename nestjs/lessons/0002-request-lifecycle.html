@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0002 — 请求生命周期：Middleware → Guard → Interceptor → Pipe → Controller</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+  .diagram{background:#fff;border:1px solid var(--rule);padding:24px;border-radius:4px;margin:24px 0;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.4;white-space:pre;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0002 · Phase 1 · Core Framework</div>
+  <h1>请求生命周期：Middleware → Guard → Interceptor → Pipe → Controller</h1>
+  <p class="subtitle">把那张图刻进脑子里 —— 之后所有架构问题都从它出发</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>完整生命周期图（含异常分支）</li>
+    <li>Middleware：能做什么、不能做什么</li>
+    <li>Guard：可访问 DI 的"门卫"</li>
+    <li>Interceptor：AOP 风格的拦截器</li>
+    <li>Pipe：参数级转换与校验</li>
+    <li>Controller 与 Service：边界问题</li>
+    <li>常见误用：把日志放哪儿？</li>
+  </ol>
+</div>
+
+<h2>1. 完整生命周期</h2>
+
+<p>先看图。这是 NestJS 一个 HTTP 请求从进入到返回经过的全部环节。任何架构讨论都从这张图开始。</p>
+
+<div class="diagram">Incoming HTTP Request
+        │
+        ▼
+  ┌──────────┐
+  │Middleware│ ← 全局 / 模块 / 控制器
+  └────┬─────┘
+       ▼
+  ┌──────────┐
+  │  Guards  │ ← 可访问 DI 容器，可抛异常
+  └────┬─────┘
+       ▼
+  ┌──────────────┐
+  │ Interceptors │ ← pre-handler hook
+  │  (pre)       │
+  └────┬─────────┘
+       ▼
+  ┌──────────┐
+  │  Pipes   │ ← 参数转换 + 校验
+  └────┬─────┘
+       ▼
+  ┌──────────┐
+  │Controller│ ← 路由方法被调用
+  └────┬─────┘
+       ▼
+  ┌──────────┐
+  │ Service  │ ← 业务逻辑
+  └────┬─────┘
+       ▼
+  ┌──────────────┐
+  │ Interceptors │ ← post-handler hook（响应转换、缓存命中）
+  │  (post)      │
+  └────┬─────────┘
+       ▼
+  ┌──────────┐
+  │  Filters │ ← 异常时才会触发
+  └────┬─────┘
+       ▼
+  Outgoing HTTP Response</div>
+
+<p class="sidenote">异常分支：如果任何一环抛出异常，<strong>Interceptors (post) 之后的逻辑被跳过</strong>，直接进入 Filter。Filter 处理完后才返回给客户端。</p>
+
+<h2>2. Middleware</h2>
+
+<p>Middleware 是 Express 风格的中间件。在 NestJS 中它<strong>不可访问 DI 容器</strong>，这意味着你不能在 Middleware 里直接 inject Service。</p>
+
+<pre><code>// logger.middleware.ts
+@Injectable()
+export class LoggerMiddleware implements NestMiddleware {
+  use(req: Request, res: Response, next: NextFunction) {
+    const start = Date.now();
+    res.on('finish', () =&gt; {
+      console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now()-start}ms`);
+    });
+    next();
+  }
+}
+
+// app.module.ts
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(LoggerMiddleware).forRoutes('*');
+  }
+}</code></pre>
+
+<p><strong>适用场景</strong>：</p>
+<ul>
+  <li>CORS、Helmet、Compression 等横切 HTTP 关注点</li>
+  <li>请求级计时 / 埋点（不需要业务上下文）</li>
+  <li>纯输入输出改写（如规范化 URL）</li>
+</ul>
+
+<p><strong>不适用</strong>：需要读 ConfigService、读数据库、需要"知道"用户是谁的逻辑 —— 那些放 Guard 或 Interceptor。</p>
+
+<h2>3. Guard</h2>
+
+<p>Guard 是"门卫"。它在请求进入业务逻辑前做权限判断，<strong>可以访问 DI 容器</strong>，所以可以注入 Service、读取 Config、查数据库。</p>
+
+<pre><code>@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+
+  async canActivate(ctx: ExecutionContext): Promise&lt;boolean&gt; {
+    const req = ctx.switchToHttp().getRequest();
+    const token = req.headers.authorization?.replace(/^Bearer /, '');
+    if (!token) throw new UnauthorizedException();
+
+    try {
+      req.user = await this.jwt.verifyAsync(token);
+      return true;
+    } catch {
+      throw new UnauthorizedException();
+    }
+  }
+}</code></pre>
+
+<p>Guard 应该返回 <code>boolean</code> 或抛 <code>HttpException</code>。<strong>不要</strong>在 Guard 里直接 <code>res.json()</code> 返回响应 —— 那样会绕过后面的 Filter。</p>
+
+<p><strong>适用场景</strong>：</p>
+<ul>
+  <li>认证（"你是不是登录用户"）</li>
+  <li>授权（"你有没有权限访问这个资源"）</li>
+  <li>限流（Rate limit 检查）</li>
+  <li>IP 白名单</li>
+</ul>
+
+<h2>4. Interceptor</h2>
+
+<p>Interceptor 是 AOP 风格的双向拦截器，能在 handler 执行<strong>前后</strong>插入逻辑。它返回一个 <code>Observable</code>（基于 RxJS），非常强大。</p>
+
+<pre><code>@Injectable()
+export class LoggingInterceptor implements NestInterceptor {
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable&lt;any&gt; {
+    const start = Date.now();
+    return next.handle().pipe(
+      tap(() =&gt; {
+        console.log(`handler took ${Date.now()-start}ms`);
+      }),
+    );
+  }
+}</code></pre>
+
+<p>关键点：<code>next.handle()</code> <strong>必须被调用</strong>，否则请求不会真的进入 Controller。</p>
+
+<p><strong>适用场景</strong>：</p>
+<ul>
+  <li>响应包装（如统一加上 <code>{ data, meta }</code>）</li>
+  <li>缓存（在 pre 阶段查缓存，命中则直接返回 <code>of(cached)</code>）</li>
+  <li>超时（用 <code>timeout()</code> 操作符）</li>
+  <li>性能埋点</li>
+</ul>
+
+<h2>5. Pipe</h2>
+
+<p>Pipe 作用于 <strong>Controller 方法的单个参数</strong>。两个职责：<strong>转换</strong>（把字符串 <code>"123"</code> 转成 <code>number</code>）和 <strong>校验</strong>（DTO 校验）。</p>
+
+<pre><code>@Post()
+@UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+create(@Body() dto: CreateUserDto) { /* ... */ }</code></pre>
+
+<p><strong>生产标配</strong>：全局开启 <code>ValidationPipe</code> + <code>whitelist: true</code>。后者会把不在 DTO 里的字段自动剥掉，防止 <strong>mass assignment</strong> 攻击。详见 [[0003]]。</p>
+
+<h2>6. Controller 与 Service 的边界</h2>
+
+<blockquote><strong>黄金法则</strong>：Controller 只做"翻译" —— HTTP 进出 DTO 的映射、调用 Service、组装响应。业务规则、事务、跨表查询、第三方 API 调用 —— 全部在 Service。</blockquote>
+
+<p>反例：</p>
+
+<pre><code>// ❌ 业务逻辑泄到 Controller
+@Post('orders')
+async create(@Body() dto: CreateOrderDto, @Req() req: Request) {
+  const user = await this.userRepo.findOne(req.user.id);
+  if (!user.emailVerified) throw new BadRequestException('verify email');
+  if (user.balance &lt; dto.amount) throw new BadRequestException('insufficient');
+  const order = await this.orderRepo.save({ ...dto, userId: user.id });
+  await this.emailQueue.add('welcome', { orderId: order.id });
+  return order;
+}</code></pre>
+
+<p>正例：</p>
+
+<pre><code>// ✅ Controller 极薄
+@Post('orders')
+@UseGuards(JwtAuthGuard)
+create(@CurrentUser() user: User, @Body() dto: CreateOrderDto) {
+  return this.ordersService.create(user, dto);
+}
+
+// Service 负责业务
+async create(user: User, dto: CreateOrderDto) {
+  if (!user.emailVerified) throw new BusinessException('EMAIL_UNVERIFIED');
+  if (user.balance &lt; dto.amount) throw new BusinessException('INSUFFICIENT_BALANCE');
+  return this.tx.run(async (em) =&gt; { /* ... */ });
+}</code></pre>
+
+<p>好处：Service 变成<strong>纯 TS 函数</strong>，无 HTTP 上下文，测试极简；同一段业务可以走 HTTP、gRPC、消息队列。</p>
+
+<h2>7. 常见误用：日志放哪儿？</h2>
+
+<p>这是高频问题。答案取决于你要什么：</p>
+
+<table>
+  <thead><tr><th>需求</th><th>应该放</th></tr></thead>
+  <tbody>
+    <tr><td>记录每个 HTTP 请求的 method/url/status/耗时</td><td><strong>Middleware</strong></td></tr>
+    <tr><td>记录"用户 X 调了 Y 接口"（要 user 上下文）</td><td><strong>Interceptor</strong></td></tr>
+    <tr><td>记录"用户 X 是否有权访问"（要拒绝/通过）</td><td><strong>Guard</strong></td></tr>
+    <tr><td>记录"输入参数错误 / 校验失败"</td><td><strong>Pipe 失败 + Filter</strong></td></tr>
+    <tr><td>记录"业务异常"</td><td><strong>Service 抛 + Filter 统一处理</strong></td></tr>
+    <tr><td>记录"handler 内部抛的未知错误"</td><td><strong>Exception Filter</strong></td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 想要"读取 ConfigService 决定是否放行"，该用 Middleware 还是 Guard？给一个英文词。</p>
+  <p><strong>Q2</strong>. 想要"把 Controller 返回值包成 <code>{ data, meta }</code>"，该用 Interceptor 还是 Pipe？给一个英文词。</p>
+  <p><strong>Q3</strong>. 业务异常该在 Controller 抛 还是 Service 抛？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Guard（Middleware 不能访问 DI）</li>
+      <li>Interceptor（Pipe 作用于参数，不处理返回值）</li>
+      <li>Service</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1 · 画图</strong>：拿你现有项目的一个 Controller 方法，对照上面的生命周期图，<strong>逐层</strong>标出"这一层做了什么"。如果某一层你写不出"做了什么"，说明可能放错地方了。</p>
+  <p><strong>动手 2 · 加一个 Interceptor</strong>：写一个 <code>ResponseTransformInterceptor</code>，把 Controller 返回值统一包成 <code>{ data: T, meta: { requestId, timestamp } }</code>。全局注册，观察 Swagger 是否还能正常显示响应（提示：需要 <code>@ApiExtraModels</code> 或自定义 Schema）。</p>
+  <p><strong>动手 3 · 把业务逻辑从 Controller 挪到 Service</strong>：找一个你 Controller 里写了"if / 抛异常 / 调别的 Service"的地方，挪到 Service。挪完跑一遍测试，看是否仍然全绿。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/middleware">官方 · Middleware</a></li>
+  <li><a href="https://docs.nestjs.com/guards">官方 · Guards</a></li>
+  <li><a href="https://docs.nestjs.com/interceptors">官方 · Interceptors</a></li>
+  <li><a href="https://docs.nestjs.com/pipes">官方 · Pipes</a></li>
+  <li><a href="https://docs.nestjs.com/exception-filters">官方 · Exception filters</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0003-pipes-and-validation.html"><strong>0003</strong> · Pipe 与 DTO 校验</a>，把 <code>class-validator</code>、<code>class-transformer</code>、<code>ValidationPipe</code> 的细节讲透，包括嵌套、分组、自定义校验与 mass assignment 防护。</p>
+<p class="nav">
+  <a href="0001-dependency-injection-deep-dive.html">← 0001 · DI 深入</a>
+  <a href="0003-pipes-and-validation.html">0003 · Pipes →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

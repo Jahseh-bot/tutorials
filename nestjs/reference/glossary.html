@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NestJS 术语速查 · Glossary</title>
+<style>
+  body { font-family: "ETBembo", Georgia, "Times New Roman", serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 18px; margin-top: 36px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  dt { font-weight: 600; margin-top: 16px; }
+  dd { margin-left: 0; color: #333; }
+  .avoid { color: #888; font-size: 14px; font-style: italic; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<h1>NestJS 术语速查</h1>
+<p>本工作区所有课程、解释、练习都使用这里的词汇。新术语只在<strong>真正理解之后</strong>才加入。</p>
+
+<h2>框架核心</h2>
+<dl>
+  <dt>Module</dt>
+  <dd>用 <code>@Module()</code> 装饰的类，是 NestJS 组织的最小单元。把 controllers、providers、imports / exports 组织起来形成功能边界。<span class="avoid">避免: 命名空间、包</span></dd>
+
+  <dt>Provider</dt>
+  <dd>可被 IoC 容器注入的“服务”。Service、Repository、Factory、Helper 都可作 Provider。通过 <code>@Injectable()</code> 装饰。<span class="avoid">避免: Service（范围过窄）、Bean</span></dd>
+
+  <dt>Controller</dt>
+  <dd>用 <code>@Controller()</code> 装饰的类，负责 HTTP / RPC 请求的入参与响应映射，<strong>业务逻辑放 Service</strong>。<span class="avoid">避免: Route handler</span></dd>
+
+  <dt>Dependency Injection (DI)</dt>
+  <dd>由 NestJS IoC 容器在实例化时自动注入 Provider 依赖。<span class="avoid">避免: IoC（太宽泛）</span></dd>
+
+  <dt>Decorator</dt>
+  <dd>以 <code>@</code> 开头的函数，给类 / 方法 / 参数附加元数据。<span class="avoid">避免: 注解（Java 用语）</span></dd>
+
+  <dt>Pipe</dt>
+  <dd>在 Controller 参数进入业务逻辑前做转换 / 验证。<span class="avoid">避免: 中间件（Pipe 作用于参数，Middleware 作用于 Request）</span></dd>
+
+  <dt>Guard</dt>
+  <dd>在请求进入业务逻辑前做权限判断，可访问 DI 容器。<span class="avoid">避免: 中间件（Middleware 不可访问 DI）</span></dd>
+
+  <dt>Interceptor</dt>
+  <dd>在方法执行前后插入 AOP 风格逻辑（日志、缓存、响应映射、异常映射、超时）。<span class="avoid">避免: Middleware（无 DI）</span></dd>
+
+  <dt>Filter</dt>
+  <dd>捕获异常并转换为标准响应。<span class="avoid">避免: error handler（前端用词）</span></dd>
+
+  <dt>Middleware</dt>
+  <dd>Express 风格的中间件，在请求进入路由前执行，<strong>不可访问 DI 容器</strong>。</dd>
+
+  <dt>Request Lifecycle</dt>
+  <dd>HTTP 请求在 NestJS 中的固定顺序：Middleware → Guards → Interceptors(pre) → Pipes → Controller → Service → Interceptors(post) → Filters(异常时)。</dd>
+</dl>
+
+<h2>进阶概念</h2>
+<dl>
+  <dt>Dynamic Module</dt>
+  <dd>用 <code>forRoot()</code> / <code>forFeature()</code> 模式返回的模块，运行时接收配置。</dd>
+
+  <dt>Custom Provider</dt>
+  <dd>非类的 Provider：<code>useValue</code>（常量）、<code>useFactory</code>（工厂）、<code>useClass</code>（动态类）、<code>useExisting</code>（别名）。</dd>
+
+  <dt>Scope</dt>
+  <dd>Provider 生命周期范围：<code>DEFAULT</code>（单例） / <code>REQUEST</code>（每请求） / <code>TRANSIENT</code>（每次注入）。</dd>
+
+  <dt>Circular Dependency</dt>
+  <dd>两个 Provider 互相依赖。构造器层循环用 <code>forwardRef()</code>；优先考虑“提取第三方”或事件解耦。</dd>
+
+  <dt>IoC Container</dt>
+  <dd>NestJS 内部管理 Provider 实例的容器，默认单例。<span class="avoid">避免: Spring 容器（虽然类似，术语不混用）</span></dd>
+</dl>
+
+<h2>数据层</h2>
+<dl>
+  <dt>Repository Pattern</dt>
+  <dd>把数据访问封装在 Repository 类中，对外暴露面向业务的方法（<code>findActiveUsers()</code>），不暴露裸 <code>find()</code>。</dd>
+
+  <dt>Active Record vs Data Mapper</dt>
+  <dd>TypeORM 的两种模式。Active Record 把静态方法加在 Model 上；Data Mapper 通过 Repository 访问。生产推荐 Data Mapper。</dd>
+
+  <dt>Migration</dt>
+  <dd>数据库 schema 的版本化变更。TypeORM / Prisma 都有 CLI 工具。</dd>
+
+  <dt>Unit of Work</dt>
+  <dd>把多个数据修改放在一个事务里。MikorORM 默认采用；TypeORM 需手动 <code>QueryRunner</code> + <code>transaction</code>。</dd>
+</dl>
+
+<h2>认证 / 授权</h2>
+<dl>
+  <dt>Authentication (Authn)</dt>
+  <dd>验证“你是谁”。</dd>
+
+  <dt>Authorization (Authz)</dt>
+  <dd>验证“你能干什么”。</dd>
+
+  <dt>RBAC</dt>
+  <dd>按角色授权（Admin / Editor / Viewer）。</dd>
+
+  <dt>ABAC</dt>
+  <dd>按属性（资源、用户、时间、环境）授权，比 RBAC 灵活。</dd>
+
+  <dt>JWT</dt>
+  <dd>JSON Web Token，header / payload / signature 三部分。生产<strong>必须配 Refresh Token</strong> + 短 Access Token 过期。</dd>
+
+  <dt>Refresh Token</dt>
+  <dd>长生命周期令牌，仅用于换新的 Access Token。<strong>必须</strong>安全存储（httpOnly cookie 或服务端 session）。</dd>
+
+  <dt>Passport Strategy</dt>
+  <dd>Passport.js 抽象的“验证策略” —— local、jwt、oauth2 等。NestJS 的 <code>@nestjs/passport</code> 把它集成进 DI。</dd>
+</dl>
+
+<div class="nav">
+  <a href="../lessons/0001-dependency-injection-deep-dive.html">← 返回 Lesson 0001</a>
+</div>
+
+</body>
+</html>

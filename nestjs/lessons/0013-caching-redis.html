@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0013 — 缓存（Redis）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0013 · Phase 5 · Enterprise</div>
+  <h1>缓存（Redis）：@nestjs/cache-manager、@Cacheable 装饰器、失效策略</h1>
+  <p class="subtitle">让"读多写少"的接口快 10 倍 —— 但先把一致性想清楚</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>缓存能解决什么、不能解决什么</li>
+    <li>三种失效模式：TTL / 写穿透 / 失效</li>
+    <li>@nestjs/cache-manager 基础</li>
+    <li>自定义 @Cacheable 装饰器</li>
+    <li>缓存击穿 / 雪崩 / 一致性</li>
+    <li>Key 设计规范</li>
+  </ol>
+</div>
+
+<h2>1. 缓存能解决什么</h2>
+
+<p>适用：</p>
+<ul>
+  <li>读多写少（> 10:1）</li>
+  <li>单次查询昂贵（DB join、远程 API、计算）</li>
+  <li>容忍秒级数据滞后</li>
+</ul>
+
+<p>不适用：</p>
+<ul>
+  <li>强一致（金融余额、库存）</li>
+  <li>写多读少</li>
+  <li>数据规模很小（DB 本身够快）</li>
+</ul>
+
+<h2>2. 三种失效模式</h2>
+
+<table>
+  <thead><tr><th>模式</th><th>行为</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td>TTL（Time To Live）</td><td>设过期时间，到期自动失效</td><td>最常用，能容忍滞后</td></tr>
+    <tr><td>Write-through</td><td>写时同步更新缓存</td><td>写后立刻要读到新值</td></tr>
+    <tr><td>Cache invalidation（失效）</td><td>写时只删缓存，下次读重建</td><td>推荐。<strong>更新比写穿透简单</strong></td></tr>
+  </tbody>
+</table>
+
+<blockquote><strong>生产铁律</strong>：写入时<strong>删除</strong>缓存（不是更新）。原因：写穿透需要把"复杂的更新逻辑"重写一遍在缓存里，容易漏字段；删除则简单粗暴，下次读自动重建。</blockquote>
+
+<h2>3. @nestjs/cache-manager 基础</h2>
+
+<pre><code>// app.module.ts
+CacheModule.register({
+  isGlobal: true,
+  store: redisStore,
+  host: config.get('redis.host'),
+  port: config.get('redis.port'),
+  ttl: 60_000,         // 默认 60s
+  max: 1000,           // LRU 上限
+});
+
+// service
+constructor(@Inject(CACHE_MANAGER) private readonly cache: Cache) {}
+
+async findUser(id: string) {
+  const cached = await this.cache.get&lt;User&gt;(`user:${id}`);
+  if (cached) return cached;
+  const u = await this.userRepo.findOne(id);
+  await this.cache.set(`user:${id}`, u, 60_000);
+  return u;
+}</code></pre>
+
+<h2>4. 自定义 @Cacheable 装饰器</h2>
+
+<p>写 Service 时手动加 cache 太啰嗦。做一个声明式装饰器：</p>
+
+<pre><code>export const Cacheable = (keyPrefix: string, ttl = 60_000) =&gt;
+  SetMetadata(CACHE_KEY, { keyPrefix, ttl });
+
+@Injectable()
+export class CacheInterceptor implements NestInterceptor {
+  constructor(@Inject(CACHE_MANAGER) private readonly cache: Cache) {}
+
+  async intercept(ctx: ExecutionContext, next: CallHandler): Promise&lt;Observable&lt;any&gt;&gt; {
+    const { keyPrefix, ttl } = this.reflector.get(CACHE_KEY, ctx.getHandler());
+    const args = ctx.getArgs();
+    const key = `${keyPrefix}:${JSON.stringify(args)}`;
+
+    const hit = await this.cache.get(key);
+    if (hit) return of(hit);
+
+    return next.handle().pipe(
+      tap((value) =&gt; this.cache.set(key, value, ttl)),
+    );
+  }
+}
+
+// 用法
+@Get(':id')
+@UseInterceptors(CacheInterceptor)
+@Cacheable('user', 60_000)
+findOne(@Param('id') id: string) { return this.usersService.findOne(id); }</code></pre>
+
+<p class="sidenote">Key 设计：用方法名 + 序列化参数。<code>user:getById:["abc"]</code> 这种可读 key 便于 redis-cli debug。注意：不要把整个 request 对象序列化进 key，会爆 Redis。</p>
+
+<h2>5. 缓存击穿 / 雪崩 / 一致性</h2>
+
+<h3>5.1 缓存击穿（Cache Stampede）</h3>
+
+<p>热点 key 过期瞬间，N 个请求同时打到 DB。解决：</p>
+
+<ul>
+  <li>分布式锁（Redis <code>SETNX</code>），只让一个请求重建</li>
+  <li>逻辑过期（不设 TTL，业务时间戳过期则异步重建）</li>
+  <li>请求合并（<code>p-limit</code> + 共享 Promise）</li>
+</ul>
+
+<h3>5.2 缓存雪崩</h3>
+
+<p>大量 key 同时过期。解决：</p>
+
+<ul>
+  <li>过期时间加随机抖动（<code>60_000 + Math.random() * 10_000</code>）</li>
+  <li>多级缓存（本地 LRU + Redis）</li>
+</ul>
+
+<h3>5.3 一致性</h3>
+
+<p>缓存与 DB 不一致几乎必然。策略：</p>
+
+<ul>
+  <li><strong>写时失效</strong>（推荐）</li>
+  <li><strong>最终一致</strong>：业务能接受 1-5s 滞后就够</li>
+  <li><strong>强一致</strong>：放弃缓存，或用 <strong>read-through + 分布式锁</strong></li>
+</ul>
+
+<h2>6. 写时失效的标准模式</h2>
+
+<pre><code>async updateUser(id: string, dto: UpdateUserDto) {
+  const u = await this.userRepo.save({ id, ...dto });
+  await this.cache.del(`user:${id}`);
+  return u;
+}</code></pre>
+
+<p>如果同 key 有多种变体（<code>user:{id}</code>、<code>user:byEmail:{email}</code>），用一个 tag 机制：</p>
+
+<pre><code>// 写入时按 tag 批量失效
+await this.cache.store.client.del(
+  `user:${u.id}`, `user:byEmail:${u.email}`,
+);</code></pre>
+
+<p>生产标准做法是写一个 <code>CacheAside</code> helper：</p>
+
+<pre><code>async invalidate(...patterns: string[]) {
+  const keys = await this.scan(patterns);   // SCAN 而非 KEYS
+  if (keys.length) await this.cache.store.client.del(...keys);
+}</code></pre>
+
+<p class="sidenote">用 <code>SCAN</code> 不用 <code>KEYS</code>：<code>KEYS *</code> 会阻塞 Redis 主线程，<code>SCAN</code> 是游标式增量遍历。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 写入时推荐更新缓存还是删除缓存？给一个英文词。</p>
+  <p><strong>Q2</strong>. 大量热点 key 同时过期叫什么问题？给两个英文词。</p>
+  <p><strong>Q3</strong>. 列举 Redis key 时应该用 KEYS 还是 SCAN？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Delete（删除）</li>
+      <li>Cache avalanche</li>
+      <li>SCAN</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：把项目里"读多写少"的一个查询接口加 Redis 缓存（用 cache-manager），对比加缓存前后的 p99 延迟。</p>
+  <p><strong>动手 2</strong>：写一个 <code>@Cacheable</code> + <code>@CacheInvalidate</code> 自定义装饰器，让 Service 几乎不用改就能享受缓存。</p>
+  <p><strong>动手 3</strong>：模拟热点 key 过期，验证 N 个并发请求只让一个请求打到 DB（用 Redis <code>SETNX</code> 锁或 <code>p-limit</code> 内存合并）。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/techniques/caching">官方 · Caching</a></li>
+  <li><a href="https://github.com/node-cache-manager/node-cache-manager">node-cache-manager</a></li>
+  <li><a href="https://redis.io/docs/latest/commands/scan/">Redis · SCAN</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0014-queues-bullmq.html"><strong>0014</strong> · 消息队列（BullMQ）</a>，把"耗时任务放后台、失败重试、定时任务"讲透。</p>
+<p class="nav">
+  <a href="0012-oauth2.html">← 0012 · OAuth2</a>
+  <a href="0014-queues-bullmq.html">0014 · Queues →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

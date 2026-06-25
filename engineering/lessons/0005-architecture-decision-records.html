@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 课：ADR — 让技术决策可追溯、可争论、可迭代</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1.2rem 1.4rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1.2rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 5 课 · Phase 1 地基</div>
+  <h1>ADR 架构决策记录<br>终结"我们当时为什么这样选"的无解争论</h1>
+  <div class="subtitle">一种被低估的工程师武器</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>你团队里是否反复出现这种对话：</p>
+<blockquote>
+<em>"为什么我们用 Vue 不用 React？"</em><br>
+"3 年前选的，当时 React Hooks 还没出。"<br>
+<em>"那现在要不要切？"</em><br>
+"不知道，原来的负责人走了……"<br>
+<em>"我去翻 commit……"</em><br>
+（两小时后）<br>
+"翻不到任何讨论。结论是'当时就这么定的'。"
+</blockquote>
+
+<p>这是<strong>没有 ADR 的典型症状</strong>。每个技术决策背后都有一堆 trade-off，但这些 trade-off 全部消失在了离职员工的脑子里。</p>
+
+<h2>一、ADR 是什么</h2>
+
+<p><strong>ADR (Architecture Decision Record)</strong> 是一份轻量级文档，记录一个<em>重要的技术决策</em>以及它的上下文。Michael Nygard 在 2011 年提出。</p>
+
+<p>它不是设计文档，不是技术规范，<em>是"决策的墓志铭"</em>——记录这个决策的来龙去脉，让未来的人能理解当时为什么这么选。</p>
+
+<h2>二、ADR 的 4 段式模板</h2>
+
+<p>Nygard 提出的经典模板，4 段：</p>
+
+<pre><code># ADR-NNNN: 标题（如：使用 Zustand 替代 Redux）
+
+## 状态
+Proposed / Accepted / Deprecated / Superseded by ADR-XXXX
+
+## 上下文
+（背景：我们在做什么、遇到了什么问题、有什么约束）
+例如：当前项目用 Redux + Saga 实现状态管理，
+新功能 80% 都不需要 saga 的复杂流程，但新人上手成本极高，
+团队规模 5 人，需要降低状态管理的认知负担。
+
+## 决策
+（我们决定怎么做、做什么选择）
+我们选择 Zustand 替代 Redux。
+- 新功能统一用 Zustand
+- 旧 Redux 代码在 PR 改动时逐步迁移
+- 不强制全量重写
+
+## 后果
+（这个决策带来的影响、好的和坏的）
+- 正面：新功能开发速度 +30%，新人上手时间从 2 周降到 2 天
+- 负面：仓库有 2 套状态方案，过渡期 6-12 个月
+- 风险：旧代码迁移节奏难以强制
+- 缓解：Code Review 强制要求、季度统计
+</code></pre>
+
+<p class="pull">关键不是模板本身，<br>是<em>强迫自己把"为什么"写下来</em>这件事。</p>
+
+<h2>三、什么时候该写 ADR？</h2>
+
+<p>不是所有决策都要写——写多了就是文档噪音。一个简单判断：</p>
+
+<div class="callout">
+<div class="callout-label">值得写 ADR 的决策</div>
+<ul style="margin-left:1.5rem;margin-top:.5rem">
+  <li>影响 3+ 人的工作方式（如：状态管理库选型）</li>
+  <li>会持续 6+ 个月（如：Monorepo 工具链选择）</li>
+  <li>未来 1+ 年会反复讨论（如：为什么不用微前端）</li>
+  <li>有真实 trade-off 难以一眼判断（如：自研 vs 第三方）</li>
+  <li>团队成员 / 业务方可能变更的（如：核心服务对接方式）</li>
+</ul>
+</div>
+
+<p>反过来，<em>不值得写</em>的：</p>
+<ul>
+  <li>项目里加一个 lodash 函数 → 不必写</li>
+  <li>某个变量命名 → 不必写</li>
+  <li>局部重构方案 → Code Review 即可</li>
+</ul>
+
+<h2>四、ADR 落地的 4 个真实价值</h2>
+
+<ul>
+  <li><strong>新人 onboarding</strong>：看 20 份 ADR 就能理解系统设计，比看代码快 10 倍。</li>
+  <li><strong>避免重复争论</strong>："我们能不能用 XXX"——查 ADR，没记录就开新 ADR，有记录就引用。</li>
+  <li><strong>决策可被推翻</strong>：业务变化时，决策可以被 supersede（被替代），而非悄悄修改。</li>
+  <li><strong>让 trade-off 显性化</strong>：写下"负面"和"风险"是反人性的，但这正是它最有价值的地方。</li>
+</ul>
+
+<h2>五、ADR 的反模式</h2>
+
+<p>写 ADR 很容易写歪成另一种文档。三个常见反模式：</p>
+
+<ol>
+  <li><strong>写成设计文档</strong>：ADR 只关心"为什么这样选"，不关心"这个系统怎么设计"。后者是另一份文档。</li>
+  <li><strong>只写"好处"不写"坏处"</strong>：这是自我安慰，不是决策记录。</li>
+  <li><strong>写完不更新状态</strong>：决策变了，ADR 状态还在 "Accepted"——这比没有 ADR 更糟（误导）。</li>
+</ol>
+
+<h2>六、记忆检查</h2>
+
+<div class="quiz">
+<div class="quiz-q">问题 1：ADR 的 4 段式模板是？</div>
+<label class="quiz-opt">A. 问题、方案、实现、测试</label>
+<label class="quiz-opt">B. 状态、上下文、决策、后果</label>
+<label class="quiz-opt">C. 背景、目标、方法、风险</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Nygard 4 段：状态（当前生命周期）、上下文（为什么需要决策）、决策（做了什么选择）、后果（带来的好坏影响）。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：以下哪个不值得写 ADR？</div>
+<label class="quiz-opt">A. 状态管理库选型</label>
+<label class="quiz-opt">B. 加一个 lodash 函数</label>
+<label class="quiz-opt">C. 微前端 vs 单体决策</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。局部实现细节不写 ADR。影响 3+ 人 / 持续 6+ 个月 / 反复讨论的决策才值得。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：ADR 最反直觉、最有价值的部分是？</div>
+<label class="quiz-opt">A. 上下文</label>
+<label class="quiz-opt">B. 决策本身</label>
+<label class="quiz-opt">C. 写下"负面后果"</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 C</strong>。写下"负面"和"风险"是反人性的——大多数人会本能地想美化决策。这正是 ADR 最有价值的地方：让 trade-off 显性化，让决策可被诚实评估。</p>
+</details>
+</div>
+
+<h2>七、今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>在你的项目根目录创建 <code>docs/adr/</code> 文件夹。</li>
+  <li>挑一个你项目里<strong>最近做过或正在考虑</strong>的技术决策（如：状态管理、构建工具、组件库）。</li>
+  <li>用 4 段式模板写<strong>第一份 ADR</strong>。诚实写"负面后果"——这部分至少 100 字。</li>
+  <li>提交到 Git 仓库，告诉团队。</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">第一份 ADR 是最难的——它需要你承认决策有缺点。写完一次之后就会上瘾。</p>
+</div>
+
+<h2>八、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Michael Nygard 原文 "Documenting Architecture Decisions"</strong>（<a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">cognitect.com/blog/2011/11/15</a>）—— 7 分钟读完，ADR 的"原始论文"。</p>
+<p>进阶：<em>AWS 架构决策记录规范</em> + <em>Spotify 的 ADR 实践</em>（搜 "Spotify ADR" 即可）。</p>
+<p>国内参考：字节跳动 / 美团技术博客搜"架构决策"会有几篇实操文章。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 6 课 · 10 大前端代码异味 — 在腐烂发生前识别它</em><br>
+代码腐烂不是一天发生的。每个异味都是早期信号。学完你能"闻出"自己的代码哪里要出问题。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

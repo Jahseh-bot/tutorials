@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>移动端 UI 速查：RN vs Flutter</title><style>
+  :root {
+    color-scheme: light;
+    --ink: #172026;
+    --muted: #5a6670;
+    --line: #d9e0e6;
+    --paper: #fffdf8;
+    --band: #eef6f2;
+    --accent: #0f766e;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: 0; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lede { margin: 0 0 28px; max-width: 760px; color: var(--muted); font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); margin: 16px 0 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  th { background: var(--band); font-size: 13px; text-transform: uppercase; color: #2a4b47; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  .rule { margin-top: 28px; padding: 18px 20px; border-left: 4px solid var(--accent); background: var(--band); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) { main { padding: 32px 16px 56px; } h1 { font-size: 28px; } }
+  @media print { body { background: white; } main { padding: 24px; } nav { display: none; } a { color: black; text-decoration: none; } }
+</style></head>
+<body><main><nav><a href="../index.html">课程目录</a></nav><h1>移动端 UI 速查：RN vs Flutter</h1><p class="lede">两者都能做移动端，但 RN 借 React 组件映射原生视图，Flutter 用 Dart widget 自绘 UI。</p>
+<table><thead><tr><th>问题</th><th>React Native</th><th>Flutter</th></tr></thead><tbody>
+<tr><td>基本 UI 单元</td><td><code>View</code>、<code>Text</code>、<code>Image</code> 等 Core Components</td><td><code>Widget</code>，例如 <code>Text</code>、<code>Column</code>、<code>Scaffold</code></td></tr>
+<tr><td>布局</td><td>Flexbox，默认 <code>column</code></td><td>widget 组合和 constraints，例如 <code>Row</code>、<code>Column</code>、<code>Expanded</code></td></tr>
+<tr><td>状态入门</td><td>React state、props、hooks</td><td><code>StatefulWidget</code> 和 <code>setState</code></td></tr>
+<tr><td>导航入门</td><td>Expo Router 或 React Navigation</td><td><code>Navigator</code>、routes、MaterialPageRoute</td></tr>
+<tr><td>平台能力</td><td>Expo/社区模块，必要时 Native Module</td><td>插件优先，必要时 Platform Channel</td></tr>
+</tbody></table><div class="rule"><strong>记忆句：</strong>RN 是 React 到 Native Views；Flutter 是 Dart widgets 到 Flutter renderer。</div></main></body></html>

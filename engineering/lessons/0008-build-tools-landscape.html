@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 8 课：构建工具景观 — Webpack / Vite / Rspack 何时选谁</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  h3{font-size:1.15rem;margin:1.8rem 0 .5rem;font-weight:600}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  table{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.95rem}
+  th,td{text-align:left;padding:.6rem .8rem;border-bottom:1px solid var(--rule)}
+  th{background:#f3ede1;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 8 课 · Phase 1 地基</div>
+  <h1>构建工具景观<br>Webpack / Vite / Rspack 何时选谁</h1>
+  <div class="subtitle">选构建工具不是选最火的，是选最匹配的</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 10 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>几乎每周都有人问："我们要不要从 Webpack 迁到 Vite？"或"Rspack 出来后 Vite 是不是过时了？"</p>
+
+<p>这种问题之所以层出不穷，是因为大家<em>只看工具名</em>，不看<em>工具解决的问题</em>。本课从构建工具的本质出发，给你一个清晰的决策框架。</p>
+
+<h2>一、构建工具在做什么？</h2>
+
+<p>所有"打包器"做的事情，本质上是 4 步：</p>
+<ol>
+  <li><strong>解析（Parse）</strong>：把 <code>.js</code>、<code>.ts</code>、<code>.css</code>、<code>.vue</code> 等文件解析成 AST。</li>
+  <li><strong>转换（Transform）</strong>：跑各种 loader/plugin（Babel、PostCSS、SVGR 等）。</li>
+  <li><strong>连接（Resolve & Bundle）</strong>：把模块依赖关系连起来，输出 bundle。</li>
+  <li><strong>优化（Optimize）</strong>：tree-shaking、code-split、压缩、source map 等。</li>
+</ol>
+<p>所有构建工具都是这 4 步的组合。<em>差别在第 1 步和第 3 步的实现方式</em>。</p>
+
+<h2>二、三大工具的底层差异</h2>
+
+<table>
+<thead>
+<tr><th>工具</th><th>语言</th><th>架构</th><th>冷启动</th><th>HMR 速度</th><th>生态</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Webpack</strong></td><td>JS</td><td>打包式（全量打包后再启动）</td><td>慢（大项目 30s+）</td><td>慢</td><td>极成熟</td></tr>
+<tr><td><strong>Vite</strong></td><td>JS（基于 Rollup + esbuild）</td><td>原生 ESM（按需编译）</td><td>极快</td><td>极快</td><td>成熟</td></tr>
+<tr><td><strong>Rspack</strong></td><td>Rust</td><td>Webpack 兼容 API + Rust 性能</td><td>快</td><td>快</td><td>复用 Webpack loader</td></tr>
+</tbody>
+</table>
+
+<p>关键洞察：</p>
+<ul>
+  <li><strong>Webpack</strong>：5 年前的王者，生态无敌，但<em>速度</em>和<em>DX</em>已落后。</li>
+  <li><strong>Vite</strong>：本质上是"开发用 esbuild + 生产用 Rollup"双引擎。冷启动和 HMR 是核心优势。</li>
+  <li><strong>Rspack</strong>：字节系出品，目标是"Webpack 兼容 + Rust 性能"。对存量 Webpack 项目是"无痛迁移"路径。</li>
+</ul>
+
+<h2>三、决策矩阵：什么场景选什么？</h2>
+
+<div class="callout">
+<div class="callout-label">场景 1：新项目，< 50 个页面，团队 3-5 人</div>
+<p>→ <strong>Vite</strong>。开发体验最好，配置最少，5 分钟起步。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">场景 2：大型项目 / 微前端 / 复杂自定义构建</div>
+<p>→ <strong>Vite + 模块联邦</strong> 或 <strong>Rspack</strong>。Vite 在大项目下需要更多调优，Rspack 直接复用 Webpack loader。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">场景 3：存量 Webpack 项目，开发体验差</div>
+<p>→ <strong>先评估 Rspack</strong>。无痛迁移，性能提升 5-10 倍，loader 复用，团队学习成本低。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">场景 4：需要 SSR / 大量自定义 Rollup 插件</div>
+<p>→ <strong>Vite</strong>。Vite 底层就是 Rollup，SSR / 库打包场景是天然优势。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">场景 5：内部工具 / 极简 demo</div>
+<p>→ <strong>Vite</strong>（甚至 Vite + 原生 ESM 不用任何框架）。</p>
+</div>
+
+<h2>四、决策的 4 个真实指标</h2>
+
+<p>选构建工具时不要听信"X 更快"——要看你自己项目的 4 个指标：</p>
+
+<ol>
+  <li><strong>项目规模</strong>：页面数 / 模块数 / 依赖数。&lt; 1000 模块差异不大，&gt; 5000 模块 Webpack 会很慢。</li>
+  <li><strong>团队规模</strong>：&lt; 5 人倾向于 Vite（配置少），&gt; 10 人有专人维护构建可以考虑 Rspack（性能 + 兼容）。</li>
+  <li><strong>存量依赖</strong>：项目里有多少 Webpack-only 的 loader / plugin。越多越倾向 Rspack。</li>
+  <li><strong>构建时长</strong>：当前 CI / 本地构建时长。如果已经能接受，<em>不要为了"用新工具"而迁移</em>。</li>
+</ol>
+
+<p>最终决策：<em>先看 4 个指标，再做选择</em>。不要看社区热度。</p>
+
+<h2>五、迁移的成本核算</h2>
+
+<p>每次"换构建工具"都要算账：</p>
+
+<ul>
+  <li><strong>迁移成本</strong>：配置文件改写 + loader 替换 + CI 改造 = 1-4 周（取决于项目规模）。</li>
+  <li><strong>风险成本</strong>：构建差异、边缘 case 漏处理、生产构建出问题 = 1-2 周排查。</li>
+  <li><strong>收益</strong>：本地构建快 30%、HMR 体验提升、新人能更快上手。</li>
+</ul>
+
+<p>一个简单判断：<em>如果收益 &gt; 1 人月的成本，迁移有意义；否则保留</em>。架构师不是"用最新工具的人"，是"做最值得的决策的人"。</p>
+
+<h2>六、记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：所有"打包器"本质上做的是？</div>
+<label class="quiz-opt">A. 把代码变快</label>
+<label class="quiz-opt">B. 解析 / 转换 / 连接 / 优化</label>
+<label class="quiz-opt">C. 压缩文件</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。所有打包器都是 4 步：解析 → 转换 → 连接 → 优化。差别在于第 1 步和第 3 步的实现方式。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Vite 的核心优势是？</div>
+<label class="quiz-opt">A. 生产构建最快</label>
+<label class="quiz-opt">B. 冷启动和 HMR 极快</label>
+<label class="quiz-opt">C. loader 最多</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Vite 在开发阶段用 esbuild 跳过打包，HMR 直接基于 ESM，所以冷启动和 HMR 极快。生产构建用 Rollup，反而不是最快的。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：什么时候应该选 Rspack？</div>
+<label class="quiz-opt">A. 新项目从 0 起步</label>
+<label class="quiz-opt">B. 存量 Webpack 项目想提升性能</label>
+<label class="quiz-opt">C. 做 SSR 项目</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Rspack 的核心价值是"Webpack 兼容 + Rust 性能"，对存量项目是无痛迁移路径。新项目优先 Vite，SSR 优先 Vite。</p>
+</details>
+</div>
+
+<h2>七、今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>打开你项目里的构建配置文件（<code>vite.config.ts</code> / <code>webpack.config.js</code>）。</li>
+  <li>数一下：有多少 loader / plugin / 自定义配置？</li>
+  <li>用 30 秒感受一下：本地启动到第一屏渲染用了多少秒？</li>
+  <li>对照本课的"4 个真实指标"，用一句话写下："<em>我们当前用的工具，是否仍然是 4 个指标下的最优解？</em>"</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">如果不是最优解，先别急着迁移——记下"应该考虑 X 的理由"，列进下一个季度的"技术债"清单。这就是架构师的节奏：先看，再决策，最后执行。</p>
+</div>
+
+<h2>八、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Vite 官方文档 "Why Vite"</strong> 章节（<a href="https://vitejs.dev/guide/why.html">vitejs.dev/guide/why</a>）——5 分钟讲清楚 Vite 的设计哲学。</p>
+<p>对比视角：<em>字节技术博客《Rspack 在字节的实践》</em>——看大厂如何决策"换 / 不换"。</p>
+<p>实战：<a href="https://github.com/web-infra-dev/rspack">Rspack GitHub</a> 官方文档的"从 Webpack 迁移"章节——如果你的项目要迁移，这是最权威的迁移指南。</p>
+</div>
+
+<hr>
+<p style="color:var(--soft);font-size:.95rem">🎉 <strong>Phase 1 完结</strong>。你已经建立"控制复杂度"作为架构师的第一性思维，并学会了 8 个可直接使用的判断工具。</p>
+
+<div class="next">
+<strong>下个阶段预告</strong>：<br>
+<em>Phase 2 · 模块化与边界设计（8 课）</em><br>
+我们从"思维层"正式进入"设计层"。你将学到：状态应该放哪里、组件怎么分层、错误边界怎么设计、跨页面复用怎么抽象。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

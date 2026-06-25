@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0003 · Prisma 数据层</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  .warn {
+    background: #fff5f0; border-left: 3px solid #c44; padding: 12px 18px;
+    margin: 20px 0; border-radius: 2px;
+    font-family: -apple-system, sans-serif; font-size: 0.9rem;
+  }
+  .warn strong { color: #c44; }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0003 · L3</span>
+<h1>Prisma 数据层</h1>
+<p class="subtitle">Schema as Code · 迁移策略 · 事务边界 · 索引设计。</p>
+
+<h2><span class="num">§1</span>从手写 SQL 到 Schema as Code</h2>
+<p class="lead">你已经会用 SQL 查数据。后端工程师的下一个台阶是：让数据库结构本身也成为代码。</p>
+<p>传统做法：数据库改个字段，你登到服务器，敲 ALTER TABLE，第二天发现 staging 和 prod 字段对不上。</p>
+<p>Schema as Code 的做法：</p>
+<ol>
+  <li>改 <code>schema.prisma</code> 文件</li>
+  <li>跑 <code>prisma migrate dev</code> 生成迁移文件</li>
+  <li>提交到 git</li>
+  <li>CI/CD 自动跑 <code>prisma migrate deploy</code></li>
+</ol>
+<p>数据库结构变更和代码变更走同一条 review 流程，永远一致。</p>
+
+<h2><span class="num">§2</span>一个真实 schema 长什么样</h2>
+<pre><span class="c">// prisma/schema.prisma</span>
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+generator client { provider = "prisma-client-js" }
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  <span class="k">@@index</span>([email])
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  items     OrderItem[]
+  total     Decimal  @db.Decimal(10, 2)
+  status    OrderStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  <span class="k">@@index</span>([userId, createdAt])
+}
+
+enum OrderStatus { PENDING PAID SHIPPED CANCELLED }</pre>
+<p>注意几个企业级细节：</p>
+<ul>
+  <li><code>Decimal</code> 而不是 <code>Float</code>——钱永远不能用浮点数。</li>
+  <li><code>cuid()</code> 而不是自增 ID——分布式环境友好，且不暴露业务量。</li>
+  <li><code>@updatedAt</code>——审计字段自动维护。</li>
+  <li><code>@@index([userId, createdAt])</code>——组合索引，专门优化"查某用户最近的订单"这类高频查询。</li>
+</ul>
+
+<h2><span class="num">§3</span>迁移：dev 和 deploy 是两件事</h2>
+<div class="warn">
+  <strong>记住：</strong><code>prisma migrate dev</code> 和 <code>prisma migrate deploy</code> 是两个完全不同的命令。前者用于本地开发（可能重置数据），后者用于生产（绝不重置）。
+</div>
+<p>生产部署流程应该是：</p>
+<pre>$ prisma migrate deploy    <span class="c"># 应用待执行的迁移，不修改 schema</span>
+$ prisma generate         <span class="c"># 生成新的 client</span></pre>
+<p>迁移文件一旦提交到 main 并在生产执行，<strong>不要修改它</strong>。要改就建一个新迁移。生产数据库的修改历史是单向的——这就是"Schema as Code"的本质。</p>
+
+<h2><span class="num">§4</span>事务边界：90% 的 bug 在这里</h2>
+<p>新手最常犯的错：以为 ORM 自动帮你处理事务。事实上事务是<strong>显式的</strong>。</p>
+<p>经典场景：下单。需要做三件事：创建订单 + 扣库存 + 扣账户余额。三件必须全成功或全失败。</p>
+<pre><span class="k">await</span> prisma.$transaction(<span class="k">async</span> (tx) =&gt; {
+  <span class="k">const</span> order = <span class="k">await</span> tx.order.create({ data: { userId, total, items: { create: items } } })
+  <span class="k">await</span> tx.product.updateMany({
+    <span class="k">where</span>: { id: { <span class="k">in</span>: itemIds }, stock: { gte: 1 } },
+    data: { stock: { decrement: 1 } }
+  })
+  <span class="k">await</span> tx.account.update({
+    <span class="k">where</span>: { userId }, data: { balance: { decrement: total } }
+  })
+  <span class="k">return</span> order
+})</pre>
+<p>事务的关键判断：</p>
+<ol>
+  <li><strong>是否需要原子性？</strong>如果 3 步中任何一步失败需要回滚 → 用事务。</li>
+  <li><strong>是否跨服务？</strong>如果涉及其他微服务 → 不能用本地事务，需要 saga / outbox 模式（这是进阶内容，本课不展开）。</li>
+  <li><strong>事务内尽量短</strong>：不要在事务里调外部 API、发邮件。锁会持有到事务结束。</li>
+</ol>
+
+<h2><span class="num">§5</span>N+1 问题：列表页最常见的性能灾难</h2>
+<p>看这段代码：</p>
+<pre><span class="k">const</span> orders = <span class="k">await</span> prisma.order.findMany()
+<span class="k">for</span> (<span class="k">const</span> order <span class="k">of</span> orders) {
+  order.user = <span class="k">await</span> prisma.user.findUnique({ <span class="k">where</span>: { id: order.userId } })
+}</pre>
+<p>20 个订单 = 1 + 20 = 21 次查询。这就是 N+1。</p>
+<p>正确写法：用 <code>include</code> 一次性 JOIN 出来。</p>
+<pre><span class="k">const</span> orders = <span class="k">await</span> prisma.order.findMany({
+  <span class="k">include</span>: { user: <span class="k">true</span>, items: <span class="k">true</span> }
+})</pre>
+<p>21 次查询变成 1 次。这就是 ORM 真正的价值——<strong>不是避免写 SQL，是让你写出更高效的查询</strong>。</p>
+
+<h2><span class="num">§6</span>索引：何时加，何时不加</h2>
+<p>索引不是越多越好。每加一个索引：</p>
+<ul>
+  <li>✅ 读查询变快</li>
+  <li>❌ 写变慢（要维护索引树）</li>
+  <li>❌ 占磁盘</li>
+</ul>
+<p>经验法则：</p>
+<ul>
+  <li><strong>高频 WHERE 字段</strong> → 加索引（用户 email、订单 status）</li>
+  <li><strong>外键字段</strong> → 必须加（<code>userId</code>、<code>productId</code>）</li>
+  <li><strong>组合索引顺序</strong> → 把区分度高的字段放前面（<code>(userId, createdAt)</code> 而非 <code>(createdAt, userId)</code>）</li>
+  <li><strong>低基数字段不加</strong>（如 <code>status</code> 只有 5 个枚举值）</li>
+</ul>
+<p>判断索引是否生效：用 <code>EXPLAIN ANALYZE</code> 看查询计划。如果出现 <code>Seq Scan</code>（全表扫描），说明索引没起作用。</p>
+
+<h2><span class="num">§7</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能设计一个 Schema、规划迁移路径、用事务保证数据一致性、用 include 避免 N+1、用索引优化查询。这是从"会写 SQL"到"会设计数据层"的跃迁。</p>
+</div>
+
+<h3>自检练习</h3>
+<p>在 Lesson 0002 的 <code>shop-api</code> 项目里：</p>
+<ol>
+  <li>装 Prisma：<code>npm i prisma @prisma/client</code></li>
+  <li>定义 User / Product / Order 三张表的 schema</li>
+  <li>写一个 <code>placeOrder</code> service：创建订单 + 扣库存，包裹在事务里</li>
+  <li>故意制造一个失败（比如库存不足），观察事务是否回滚</li>
+  <li>用 <code>EXPLAIN</code> 检查商品列表查询是否走索引</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://www.prisma.io/docs">Prisma 官方文档</a> 为权威依据。<em>Schema</em>、<em>Migrations</em>、<em>Transactions</em>、<em>Query Optimization</em> 四章必读。深度理论参考 <a href="https://dataintensive.net">Designing Data-Intensive Applications</a> 第 3、5、7 章。</p>
+</div>
+
+<div class="nav">
+  <a href="0002-nestjs-architecture.html">← 0002 NestJS 架构</a>
+  <a href="0004-api-design.html" class="next">0004 API 设计规范 →</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0003 · L3 · Prisma</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 6 课：10 大前端代码异味 — 在腐烂发生前识别它</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  h3{font-size:1.15rem;margin:1.8rem 0 .5rem;font-weight:600}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  .smell{background:#f3ede1;border-left:3px solid var(--accent);padding:1rem 1.2rem;margin:1rem 0;border-radius:0 4px 4px 0}
+  .smell-num{display:inline-block;width:1.8rem;height:1.8rem;background:var(--accent);color:var(--paper);border-radius:50%;text-align:center;line-height:1.8rem;font-weight:600;font-family:-apple-system,sans-serif;font-size:.9rem;margin-right:.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 6 课 · Phase 1 地基</div>
+  <h1>10 大前端代码异味<br>在腐烂发生前识别它</h1>
+  <div class="subtitle">代码不会一夜腐烂，每个异味都是早期信号</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 10 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>Code Smell（代码异味）这个词是 Kent Beck 提出的，指那些"代码中<em>预示着更深问题</em>的表面症状"。异味本身不是 bug——它是一种"如果不管，未来会变 bug"的征兆。</p>
+
+<p>架构师的核心能力之一就是"闻得到异味"。本课精选 10 个<em>前端特有</em>的、出现频率最高的异味，配上"为什么是异味"和"怎么修"。</p>
+
+<h2>1. <span class="smell-num">1</span> God Component（上帝组件）</h2>
+<div class="smell">
+<p><strong>症状</strong>：一个组件 800+ 行，承担数据获取、业务逻辑、UI 渲染、表单校验、权限判断、错误处理等所有事情。</p>
+<p><strong>为什么是异味</strong>：测试困难（要 mock 一切）、复用率为 0、新人改 1 行要担心 10 个副作用。</p>
+<p><strong>怎么修</strong>：拆成"容器组件 + 子组件"，子组件只接受 props；业务逻辑下沉到 hook 或工具函数。</p>
+</div>
+
+<h2>2. <span class="smell-num">2</span> Prop Drilling（属性钻孔）</h2>
+<div class="smell">
+<p><strong>症状</strong>：A 组件需要某个数据，路径是 A ← B(传) ← C(传) ← D(传) ← E(原始数据)。中间 3 层组件完全不需要这个 prop，但被迫当"快递员"。</p>
+<p><strong>为什么是异味</strong>：中间组件被迫修改 props 接口、组件复用时无关 prop 干扰、追溯数据流要跳 4 层。</p>
+<p><strong>怎么修</strong>：超过 2 层就用 Context / 状态管理（Zustand/Jotai）；考虑组合（Component Composition）模式——把子组件当 children 传入。</p>
+</div>
+
+<h2>3. <span class="smell-num">3</span> Magic String / Number（魔法值）</h2>
+<div class="smell">
+<p><strong>症状</strong>：代码里到处都是 <code>'user_status_active'</code>、<code>1</code>、<code>200</code>，没有命名常量。</p>
+<p><strong>为什么是异味</strong>：改一次状态名要全文搜；拼写错误不报错；IDE 不能补全。</p>
+<p><strong>怎么修</strong>：抽到 <code>constants/</code> 或枚举文件。TypeScript 用 union type：<code>type Status = 'active' | 'inactive'</code>。</p>
+</div>
+
+<h2>4. <span class="smell-num">4</span> 回调地狱 / 嵌套地狱</h2>
+<div class="smell">
+<p><strong>症状</strong>：函数套函数 4-5 层，缩进爆表；变量从第 2 层就开始共享；try-catch 嵌套。</p>
+<p><strong>为什么是异味</strong>：难以追踪控制流；错误处理不一致；一个 return 要改 5 处。</p>
+<p><strong>怎么修</strong>：async/await；early return（提前 return 而不是嵌套 if）；提取函数；状态机或事件驱动。</p>
+</div>
+
+<h2>5. <span class="smell-num">5</span> 组件复用靠 Copy-Paste</h2>
+<div class="smell">
+<p><strong>症状</strong>：项目里有 5 个 <code>UserCard</code>，每个细节不同但 80% 相同；改一次要改 5 个文件。</p>
+<p><strong>为什么是异味</strong>：技术债复利累积；改 1 个忘了改 4 个是常态。</p>
+<p><strong>怎么修</strong>：抽成单个组件，差异用 props 表达（"配置式"）；或用组合模式（slot）。</p>
+</div>
+
+<h2>6. <span class="smell-num">6</span> Effect 中的"被动"副作用</h2>
+<div class="smell">
+<p><strong>症状</strong>：<code>useEffect(() =&gt; { fetchData() }, [id])</code> 用 useEffect 处理用户主动事件；effect 里有 setState 又触发 re-render。</p>
+<p><strong>为什么是异味</strong>：违反 React 数据流（事件应该由事件处理，不该由 effect 模拟）；闭包陷阱、重复执行、死循环。</p>
+<p><strong>怎么修</strong>：用 <code>useQuery</code>、<code>useSWR</code>；用户事件直接绑 handler；event handler 里处理副作用。</p>
+</div>
+
+<h2>7. <span class="smell-num">7</span> 巨型 useEffect</h2>
+<div class="smell">
+<p><strong>症状</strong>：单个 useEffect 100+ 行，做 5 件不同的事；依赖数组有 12 个变量。</p>
+<p><strong>为什么是异味</strong>：依赖难追踪（漏一个就过期），逻辑耦合，单元测试不可能。</p>
+<p><strong>怎么修</strong>：拆成多个 effect，每个只做一件事；或下沉到 custom hook（<code>useUserProfile(id)</code>）。</p>
+</div>
+
+<h2>8. <span class="smell-num">8</span> 字符串拼接 className</h2>
+<div class="smell">
+<p><strong>症状</strong>：<code>&lt;div className={`btn ${isActive ? 'active' : ''} ${isDisabled ? 'disabled' : ''} ${size === 'lg' ? 'btn-lg' : ''}`} /&gt;</code></p>
+<p><strong>为什么是异味</strong>：条件多时难以阅读；可能产生 "undefined" / "null" 字符串；样式逻辑和视图混合。</p>
+<p><strong>怎么修</strong>：<code>clsx</code> / <code>classnames</code> 库；或封装成 <code>&lt;Button active size="lg" /&gt;</code> 组件。</p>
+</div>
+
+<h2>9. <span class="smell-num">9</span> 巨型 Reducer / Store</h2>
+<div class="smell">
+<p><strong>症状</strong>：单一 Redux/Zustand store 包含 30+ 个 slice，组件订阅整个 store 或大半个。</p>
+<p><strong>为什么是异味</strong>：任何 action 触发全量 re-render；调试时 action 流难以跟踪；分模块拆分时容易出现循环依赖。</p>
+<p><strong>怎么修</strong>：按业务域拆分 store；用 selector 精确订阅；考虑局部状态优先。</p>
+</div>
+
+<h2>10. <span class="smell-num">10</span> 滥用 Optional Chaining + 兜底渲染</h2>
+<div class="smell">
+<p><strong>症状</strong>：<code>user?.profile?.address?.city ?? '未知' ?? '--' ?? 'N/A'</code> 链式兜底。</p>
+<p><strong>为什么是异味</strong>：掩盖数据真实问题（API 返回结构变了？字段名改了？）；运行时错误被静默吞掉；用户看到的"未知"问题无法定位。</p>
+<p><strong>怎么修</strong>：用 TypeScript 在编译期发现；在数据入口处做规范化（normalizr / 转换层）；区分"真没有"和"出错了"。</p>
+</div>
+
+<h2>异味判断的真问题</h2>
+<p>异味不是非黑即白。同样的模式在不同场景下：</p>
+<ul>
+  <li>2 层 prop drilling → 完全 OK</li>
+  <li>5 层 prop drilling → 应该改</li>
+  <li>10 层的 useEffect → 不只是异味，是烂代码</li>
+</ul>
+<p>判断的标尺是：<em>"这个异味是否让改动变得痛苦？"</em>。如果今天改一个需求要花 3 倍时间在"理清结构"上，异味已经从"可以忍"升级到"必须改"。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：Prop Drilling 在什么层数以上应该考虑重构？</div>
+<label class="quiz-opt">A. 任何层数</label>
+<label class="quiz-opt">B. 2 层以上</label>
+<label class="quiz-opt">C. 5 层以上</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。2 层以下 prop drilling 是合理的（清晰），3 层以上就该考虑 Context/状态管理或组合模式。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：useEffect 中处理"点击事件"是什么异味？</div>
+<label class="quiz-opt">A. 错误用法，违反 React 数据流</label>
+<label class="quiz-opt">B. 标准用法</label>
+<label class="quiz-opt">C. 性能优化</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。用户事件应该在 event handler 中处理，effect 用于"响应状态变化"。用 effect 模拟事件会造成闭包陷阱、重复执行等问题。</p>
+</details>
+</div>
+<div class="quiz">
+<div class="quiz-q">问题 3：滥用 optional chaining + 兜底渲染的真正问题是？</div>
+<label class="quiz-opt">A. 性能问题</label>
+<label class="quiz-opt">B. 掩盖真实的数据问题</label>
+<label class="quiz-opt">C. 代码太长</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。链式兜底会把 API 结构变更、字段重命名等问题都吞掉，让"用户看不到数据"这种 bug 极难定位。应该用 TS 在编译期发现，或在数据入口做规范化。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>打开你最熟悉的一个项目。</li>
+  <li>对照这 10 个异味，逐个找一遍。</li>
+  <li>记录 3 个你认为"最严重"的异味，按"为什么严重"给每条写 1-2 句说明。</li>
+  <li>把这 3 条放一个"重构候选"列表里，<em>不要立即动手</em>——下一节课我们学怎么判断"什么时候真的该重构"。</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">先"看见"问题，再决定要不要修。这就是架构师的节奏——不是一上来就重构，是有意识地选战场。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Refactoring》Martin Fowler 第 3 章 "Bad Smells in Code"</strong>——经典中的经典，前端异味大多可对应到 Fowler 的 22 个原始异味。</p>
+<p>前端专项：<em>React 官方文档 "You Might Not Need an Effect"</em>（<a href="https://react.dev/learn/you-might-not-need-an-effect">react.dev/learn/you-might-not-need-an-effect</a>）——把所有 effect 异味都讲透了。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 7 课 · 像架构师一样读代码 — 三层阅读法</em><br>
+架构师花 70% 时间读代码，30% 写代码。这不是夸张——读的能力决定架构视野。学会"读 3 层"，你看代码的角度会彻底不同。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

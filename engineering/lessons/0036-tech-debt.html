@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 36 课：技术债管理 — 识别/量化/还款</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 36 课 · Phase 5 决策与领导力</div>
+  <h1>技术债管理<br>识别 / 量化 / 还款</h1>
+  <div class="subtitle">"我们欠的债迟早要还"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>Ward Cunningham 1992 年提出"技术债"概念：<em>为了短期利益而做的次优设计，像金融债一样有"利息"</em>。本课讲<em>系统化识别和管理</em>技术债。</p>
+
+<h2>一、技术债的分类</h2>
+
+<div class="callout">
+<div class="callout-label">类别 1 · 故意债（Conscious Debt）</div>
+<p>明知有更好方案但选择不做。<em>"知道"是关键</em>——这种债要记账。<br>
+例：MVP 阶段没做权限设计。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">类别 2 · 不知情债（Unconscious Debt）</div>
+<p>当时不知道更好方案，现在发现。<em>不可避免</em>，但要识别并规划还款。<br>
+例：用旧的 jQuery 插件，后来有了更好的方案。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">类别 3 · 腐烂债（Bit Rot）</div>
+<p>原本合理的代码，因外部环境变化（库升级/需求变化）变成债。<em>持续产生</em>，必须定期清理。<br>
+例：Node 14 升级到 20，老代码不再兼容。</p>
+</div>
+
+<h2>二、技术债的"利息"</h2>
+
+<p>技术债 = 本金 + 利息。利息体现为：</p>
+<ul>
+  <li>改一个 bug 引发 3 个新 bug</li>
+  <li>加一个简单功能要 2 周（正常 1 周）</li>
+  <li>新人 onboarding 需要 1 个月（正常 2 周）</li>
+  <li>线上事故频发、修复时间长</li>
+</ul>
+
+<p><em>当"利息"超过"还款成本"时，必须立即还款</em>。</p>
+
+<h2>三、识别技术债的 5 种方法</h2>
+
+<ol>
+  <li><strong>事故分析</strong>：线上事故的根因往往是技术债</li>
+  <li><strong>开发速度下降</strong>：同样的功能时间越来越长</li>
+  <li><strong>代码异味</strong>：长函数、深度嵌套、重复代码</li>
+  <li><strong>新人不友好</strong>：新人问"这代码为什么这样写"答不上来</li>
+  <li><strong>架构腐化信号</strong>：模块边界被穿透、依赖倒置、循环依赖</li>
+</ol>
+
+<h2>四、技术债的量化</h2>
+
+<p>光说"这有技术债" = 无效沟通。必须<em>量化</em>。</p>
+
+<p>4 个常用指标：</p>
+<ul>
+  <li><strong>SonarQube 评分</strong>（圈复杂度/重复率/测试覆盖率）</li>
+  <li><strong>修复时间 (MTTR)</strong>：平均修复事故时间</li>
+  <li><strong>Lead Time</strong>：从需求提出到上线的平均时间</li>
+  <li><strong>Change Failure Rate</strong>：变更失败率（DORA 指标）</li>
+</ul>
+
+<h2>五、还款策略</h2>
+
+<p>3 个还款策略：</p>
+
+<div class="callout">
+<div class="callout-label">策略 1 · 借新还旧</div>
+<p>每次接触该模块时顺便还一点债。<em>最低成本</em>，但<em>慢</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">策略 2 · 季度专项</div>
+<p>每个季度预留 20% 时间做专项还债。<em>速度适中</em>，可预测。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">策略 3 · 临界点触发</div>
+<p>利息超过阈值（如改 1 个 bug 引发 3 个新 bug）时紧急还债。<em>快但不可预测</em>。</p>
+</div>
+
+<p>推荐组合：<em>策略 1（日常）+ 策略 2（季度）</em>，策略 3 备用。</p>
+
+<h2>六、说服老板还债的 3 句话</h2>
+
+<p>老板关心 ROI。用这 3 句话：</p>
+<ol>
+  <li>"当前 bug 修复时间是行业平均的 2 倍，<em>每月浪费 X 人天</em>。"</li>
+  <li>"重构后，预计<em>开发速度提升 30%</em>，可多承接 Y 个需求。"</li>
+  <li>"继续不还，6 个月后<em>改 1 行代码 = 1 周</em>。"</li>
+</ol>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：技术债和金融债最大的区别是？</div>
+<label class="quiz-opt">A. 没区别</label>
+<label class="quiz-opt">B. 技术债不记账，所以容易被忽视</label>
+<label class="quiz-opt">C. 技术债有利息，金融债没有</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。金融债有明确的本金、利息、还款日期。技术债很少"记账"，所以容易被忽视。记账 = 把技术债变成可管理的事。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：什么时候必须立即还债？</div>
+<label class="quiz-opt">A. 有时间的时候</label>
+<label class="quiz-opt">B. 利息超过还款成本时</label>
+<label class="quiz-opt">C. 老板让还的时候</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。技术债是金融问题。当"维持成本"超过"还款成本"时，是临界点。比如：改 1 行代码要 1 周（高利息），但重构 1 个模块只要 2 周（本金）。应该立刻重构。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>列 5 个你项目中"明显的技术债"。</li>
+  <li>给每个债打分：高利息（紧急）/ 中利息 / 低利息。</li>
+  <li>选 1 个高利息的，估算"维持成本"和"还款成本"。</li>
+  <li>用 3 句话模板写一段"说服老板"的提案。</li>
+</ol>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Managing Technical Debt》</strong> — SEI 报告（<a href="https://resources.sei.cmu.edu/library/asset-view.cfm?assetid=509715">sei.cmu.edu</a>）—— 学术但权威。</p>
+<p>实战：<em>《Refactoring》</em> Martin Fowler —— 还款的具体技术。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 37 课 · 技术写作与表达 — 文档/ADR/博客/演讲</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

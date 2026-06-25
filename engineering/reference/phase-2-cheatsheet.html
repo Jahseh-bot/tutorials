@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 2 速查表 — 模块化与边界设计</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7;--good:#5a7a4a;--bad:#a04040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:16px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.6;color:var(--ink);background:var(--paper);max-width:780px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+  header{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:2rem}
+  .eyebrow{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:1.7rem;font-weight:600;margin:.4rem 0 .3rem}
+  h2{font-size:1.2rem;margin:2rem 0 .7rem;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+  p{margin:.6rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1rem 1.2rem}
+  .card-label{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem;letter-spacing:.05em}
+  .ok{color:var(--good);font-weight:600}
+  .no{color:var(--bad);font-weight:600}
+  ul{margin:.5rem 0 .5rem 1.3rem}
+  li{margin:.25rem 0}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.85em;background:#f3ede1;padding:.05em .3em;border-radius:2px}
+  .footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:3rem;border-top:1px solid var(--rule);padding-top:1.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Reference · Phase 2 速查表</div>
+  <h1>模块化与边界设计 · 8 节课核心</h1>
+</header>
+
+<h2>🎯 一句话主线</h2>
+<p>Phase 1 我们建立"控制复杂度"的思维。Phase 2 我们落地为<em>具体的边界设计方法</em>——把"该放哪、怎么拆"从直觉变成可执行的决策树。</p>
+
+<h2>📐 8 个核心工具</h2>
+
+<div class="grid">
+<div class="card">
+<div class="card-label">1 · 三个量化指标</div>
+<p><code>扇入</code> / <code>扇出</code> / <code>不稳定性 I = 扇出/(扇入+扇出)</code><br>
+→ 工具：<code>npx madge --circular</code>、<code>npx depcruise</code></p>
+</div>
+
+<div class="card">
+<div class="card-label">2 · 三种分层方案</div>
+<p>原子设计 / 容器-展示 / Feature-based<br>
+→ 解决：复用粒度 / 关注点分离 / 业务边界</p>
+</div>
+
+<div class="card">
+<div class="card-label">3 · 状态决策树</div>
+<p>local → lifted → global (Context/Zustand/Redux) → server (SWR/Query)<br>
+→ 后端数据永远不要存到 Redux</p>
+</div>
+
+<div class="card">
+<div class="card-label">4 · useEffect 5 反模式</div>
+<p>① 事件用 effect ② 漏依赖 ③ 引用不稳 ④ 直接 async ⑤ 一 effect 干多事<br>
+→ 副作用封装到 custom hook</p>
+</div>
+
+<div class="card">
+<div class="card-label">5 · 复用模式演化</div>
+<p>HOC → Render Props → Hooks → Slot/Composition<br>
+→ 2026 新项目只用 Hook + Slot</p>
+</div>
+
+<div class="card">
+<div class="card-label">6 · 三层 ErrorBoundary</div>
+<p>组件级（风险组件）/ 路由级（页面）/ 全局（兜底）<br>
+→ 配 Suspense 使用</p>
+</div>
+
+<div class="card">
+<div class="card-label">7 · DDD 三概念</div>
+<p>限界上下文（业务边界）/ 聚合（强关联整体）/ 值对象（无身份）<br>
+→ 前端借鉴：feature-based + BFF</p>
+</div>
+
+<div class="card">
+<div class="card-label">8 · 三次法则</div>
+<p>第 1 次写、第 2 次忍、第 3 次抽<br>
+→ "Duplicate is far cheaper than the wrong abstraction"</p>
+</div>
+</div>
+
+<h2>🚦 决策红线</h2>
+
+<table>
+<thead><tr><th style="width:50%">做这件事 ✅</th><th>不这样做 ❌</th></tr></thead>
+<tbody>
+<tr><td>用 madge 定期检查循环依赖</td><td class="no">模块依赖关系靠"感觉"判断</td></tr>
+<tr><td>Feature-based 组织大型项目</td><td class="no">所有功能堆在 components/</td></tr>
+<tr><td>后端数据用 SWR/Query 管理</td><td class="no">后端数据存到 Redux/Zustand</td></tr>
+<tr><td>用户事件在 handler 里处理</td><td class="no">用户事件用 useEffect 模拟</td></tr>
+<tr><td>新项目用 Hook + Slot 组合</td><td class="no">新项目用 HOC/Render Props</td></tr>
+<tr><td>复杂业务用 ErrorBoundary + Suspense</td><td class="no">整页白屏给用户</td></tr>
+<tr><td>3 次相似再抽公共代码</td><td class="no">2 个相似立刻抽象</td></tr>
+</tbody>
+</table>
+
+<h2>🧠 关键反直觉</h2>
+<ul>
+<li>"高内聚" <em>不是按主题分类</em>（date / format），而是按"目的"分类
+<li>Feature-based <em>前期成本高</em>，业务不清晰时反而更乱
+<li>SWR/Query <em>不能存到 Redux</em>——会导致缓存混乱
+<li>Hook 比 HOC 好，<em>不是因为性能</em>，而是因为 prop 来源透明
+<li>DDD <em>不适合简单 CRUD</em>，强用反而更累
+<li>"重复 2 次 OK" 不是偷懒，<em>是规避错误抽象的纪律</em>
+</ul>
+
+<h2>🧰 工具命令清单</h2>
+<ul>
+<li><code>npx madge --circular src/</code> — 循环依赖检测
+<li><code>npx madge --image dep.svg src/</code> — 依赖图可视化
+<li><code>npx depcruise --validate .dependency-cruiser.cjs src</code> — 依赖规则检查
+<li>ESLint <code>eslint-plugin-import</code> + <code>eslint-plugin-react-hooks</code>
+</ul>
+
+<div class="footer">
+<p>Phase 2 共 8 课 / 当前进度 100%<br>
+完整内容：<code>../lessons/0009-0016</code><br>
+下一阶段：Phase 3 · 构建与基础设施 · 8 课</p>
+</div>
+</body>
+</html>

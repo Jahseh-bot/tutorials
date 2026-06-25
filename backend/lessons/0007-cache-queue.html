@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0007 · 缓存与队列</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0007 · L5 深</span>
+<h1>缓存与队列</h1>
+<p class="subtitle">解决两类不同的问题：让读更快，让慢任务不阻塞请求。</p>
+
+<h2><span class="num">§1</span>两个工具，两类问题</h2>
+<p class="lead">缓存和队列解决不同的问题，不要混淆。</p>
+<ul>
+  <li><strong>缓存 (Cache)</strong>：解决"读多写少、查询慢"的性能问题——空间换时间。</li>
+  <li><strong>队列 (Queue)</strong>：解决"任务耗时、不该阻塞 HTTP 响应"的体验问题——异步解耦。</li>
+</ul>
+<p>新手最容易犯的错：把队列当成"万能异步化"。队列带来幂等、失败重试、最终一致性等额外复杂度，能不用就别用。</p>
+
+<h2><span class="num">§2</span>缓存：Cache Aside 是 90% 场景的选择</h2>
+<p>三种常见缓存模式：</p>
+<h3>Cache Aside（最常用）</h3>
+<pre>读：
+  1. 查缓存，命中 → 返回
+  2. 未命中 → 查 DB
+  3. 写回缓存 → 返回
+
+写：
+  1. 写 DB
+  2. <span class="c">删缓存</span>（不是更新缓存）</pre>
+<p>写时删除而不是更新，是关键细节。<strong>更新缓存容易出现并发不一致</strong>（两个写同时改值，最后缓存值不对），删除则让下一次读自然回源。</p>
+
+<h3>Write Through</h3>
+<p>写 DB 时同步写缓存。数据一致性好，但写延迟变高。一般用于配置类数据。</p>
+
+<h3>Write Behind</h3>
+<p>只写缓存，异步批量刷 DB。性能最高，但丢数据风险大。一般用于计数、点赞数这类容错要求低的场景。</p>
+
+<h2><span class="num">§3</span>缓存的三大陷阱</h2>
+<h3>1. 雪崩（Cache Stampede）</h3>
+<p>大量 key 同时过期，请求同时打 DB。解决：过期时间加随机抖动，或用分布式锁让单个 key 只有 1 个请求回源。</p>
+<pre><span class="k">const</span> ttl = 60 + Math.random() * 30  <span class="c">// 60~90 秒随机</span></pre>
+
+<h3>2. 击穿（Hotspot Invalid）</h3>
+<p>某个超级热 key 突然失效，瞬间所有请求打到 DB。解决：永不过期（由后台异步刷新）或 singleflight。</p>
+
+<h3>3. 穿透（Cache Penetration）</h3>
+<p>查询一个不存在的 key，每次都绕过缓存直接查 DB。解决：缓存空值，或用布隆过滤器。</p>
+
+<h2><span class="num">§4</span>Redis 在 Node.js 的使用</h2>
+<pre><span class="c">// cache.service.ts</span>
+<span class="k">@Injectable</span>()
+<span class="k">export class</span> CacheService {
+  <span class="k">constructor</span>(<span class="k">private readonly</span> redis: Redis) {}
+
+  <span class="k">async</span> getOrLoad&lt;T&gt;(key: string, loader: () =&gt; Promise&lt;T&gt;, ttl = 60): Promise&lt;T&gt; {
+    <span class="k">const</span> cached = <span class="k">await this</span>.redis.get(key)
+    <span class="k">if</span> (cached) <span class="k">return</span> JSON.parse(cached)
+
+    <span class="k">const</span> fresh = <span class="k">await</span> loader()
+    <span class="k">await this</span>.redis.set(key, JSON.stringify(fresh), <span class="c">'EX'</span>, ttl + Math.random() * 30)
+    <span class="k">return</span> fresh
+  }
+
+  <span class="k">async</span> invalidate(...keys: string[]) {
+    <span class="k">await this</span>.redis.del(...keys)
+  }
+}</pre>
+<p>使用原则：</p>
+<ul>
+  <li><strong>缓存粒度</strong>：不要缓存整个列表，缓存单个对象。便于精细失效。</li>
+  <li><strong>key 设计</strong>：用 <code>user:{id}</code>、<code>order:{id}:status</code> 这种命名空间格式。</li>
+  <li><strong>大 value 慎用</strong>：单 value 不超过 1MB，频繁大 value 会阻塞 Redis。</li>
+</ul>
+
+<h2><span class="num">§5</span>消息队列：什么时候用</h2>
+<p>三个判断标准，符合其一就用队列：</p>
+<ol>
+  <li><strong>任务耗时</strong>：HTTP 响应时间要求 200ms，但邮件发送要 2 秒 → 异步。</li>
+  <li><strong>任务失败需要重试</strong>：调第三方支付、推送通知 → 失败可重试。</li>
+  <li><strong>任务需要削峰</strong>：秒杀下单瞬间流量是平时的 100 倍 → 队列缓冲。</li>
+</ol>
+<p>Node.js 生态最常用的是 <strong>BullMQ</strong>（基于 Redis）。</p>
+
+<h2><span class="num">§6</span>BullMQ：生产者 + 消费者</h2>
+<pre><span class="c">// order.processor.ts —— 消费者</span>
+<span class="k">@Processor</span>(<span class="c">'orders'</span>)
+<span class="k">export class</span> OrderProcessor <span class="k">extends</span> WorkerHost {
+  <span class="k">async</span> process(job: Job&lt;{ orderId: string }&gt;) {
+    <span class="k">if</span> (job.name === <span class="c">'send-confirmation'</span>) {
+      <span class="k">await this</span>.emailService.sendOrderConfirm(job.data.orderId)
+    }
+  }
+}
+
+<span class="c">// order.service.ts —— 生产者</span>
+<span class="k">@Injectable</span>()
+<span class="k">export class</span> OrderService {
+  <span class="k">constructor</span>(<span class="k">private readonly</span> queue: Queue) {}
+
+  <span class="k">async</span> placeOrder(dto: CreateOrderDto) {
+    <span class="k">const</span> order = <span class="k">await this</span>.prisma.order.create({ data: dto })
+    <span class="k">await this</span>.queue.add(<span class="c">'send-confirmation'</span>,
+      { orderId: order.id },
+      { attempts: 3, backoff: { type: <span class="c">'exponential'</span>, delay: 1000 } }
+    )
+    <span class="k">return</span> order
+  }
+}</pre>
+<p>关键参数：</p>
+<ul>
+  <li><code>attempts: 3</code>：失败重试 3 次</li>
+  <li><code>backoff: { type: 'exponential', delay: 1000 }</code>：指数退避（1s → 2s → 4s），避免雪崩</li>
+  <li>消费者处理失败会进"死信队列"，需要人工干预</li>
+</ul>
+
+<h2><span class="num">§7</span>幂等性：队列的必修课</h2>
+<p>同一个任务可能被执行多次（重试、消息重复）。如果业务不是幂等的，结果会错乱。</p>
+<p>解决方案：给每个任务一个唯一 ID，业务侧做去重检查。</p>
+<pre><span class="k">async</span> process(job: Job) {
+  <span class="k">const</span> processed = <span class="k">await this</span>.prisma.processedJob.findUnique({ <span class="k">where</span>: { id: job.id } })
+  <span class="k">if</span> (processed) <span class="k">return</span>  <span class="c">// 已处理过，跳过</span>
+  <span class="k">await this</span>.doBusinessLogic(job.data)
+  <span class="k">await this</span>.prisma.processedJob.create({ <span class="k">data</span>: { id: job.id } })
+}</pre>
+<blockquote>任何被设计成"可能重复执行"的任务，都必须设计成"重复执行也安全"。</blockquote>
+
+<h2><span class="num">§8</span>什么时候不用队列</h2>
+<ul>
+  <li>任务 &lt; 100ms：直接同步做，引入队列反而增加延迟。</li>
+  <li>需要立即看到结果给用户：用户等待反馈的，写操作不能用队列。</li>
+  <li>没有失败重试需求：一次性的简单通知，用 HTTP webhook 更简单。</li>
+</ul>
+
+<h2><span class="num">§9</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能用 Cache Aside 模式实现读缓存、写失效；知道缓存三大陷阱的成因和解法；能用 BullMQ 实现异步任务队列，理解幂等性和重试策略的必要性。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>在 shop-api 集成 <code>ioredis</code> + <code>cache-manager</code></li>
+  <li>商品详情接口加缓存，TTL 60 秒</li>
+  <li>商品更新接口删缓存，验证下次读会回源</li>
+  <li>订单创建后用 BullMQ 异步发邮件通知</li>
+  <li>故意让邮件发送失败，观察 BullMQ 是否重试</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://docs.bullmq.io">BullMQ 官方文档</a> 为权威依据。Redis 设计模式参考 <a href="https://redis.io/docs/latest/develop/use/patterns/">Redis Patterns</a>。理论深度参考 <a href="https://dataintensive.net">DDIA</a> 第 5、11 章。</p>
+</div>
+
+<div class="nav">
+  <a href="0006-observability.html">← 0006 可观测性</a>
+  <a href="0008-production.html" class="next">0008 生产交付 →</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0007 · L5 深 · Cache & Queue</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0007 — TypeORM 深入</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0007 · Phase 3 · Data Layer</div>
+  <h1>TypeORM 深入：Entity、Relation、Repository 模式</h1>
+  <p class="subtitle">"会用 save / find" 跨到 "能设计领域模型"</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>Entity 与装饰器：常见 12 个装饰器一次说清</li>
+    <li>Active Record vs Data Mapper</li>
+    <li>Relation：One-to-Many、Many-to-Many 的两边写法</li>
+    <li>Eager vs Lazy Loading 的取舍与陷阱</li>
+    <li>Custom Repository 模式</li>
+    <li>Query Builder：什么时候放弃 find API</li>
+    <li>N+1 问题的诊断与解决</li>
+  </ol>
+</div>
+
+<h2>1. Entity 与装饰器</h2>
+
+<p>Entity 既是数据模型，也是运行时行为载体。常用装饰器：</p>
+
+<table>
+  <thead><tr><th>装饰器</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td><code>@Entity()</code></td><td>声明表，可指定 <code>name</code></td></tr>
+    <tr><td><code>@PrimaryGeneratedColumn('uuid')</code></td><td>主键生成策略</td></tr>
+    <tr><td><code>@Column()</code></td><td>列，可指定 <code>type</code>、<code>nullable</code>、<code>default</code>、<code>unique</code></td></tr>
+    <tr><td><code>@CreateDateColumn</code> / <code>@UpdateDateColumn</code> / <code>@DeleteDateColumn</code></td><td>自动时间戳（后者配合 soft delete）</td></tr>
+    <tr><td><code>@Index()</code></td><td>索引，<code>@Index(['a', 'b'])</code> 组合索引</td></tr>
+    <tr><td><code>@Unique(['email'])</code></td><td>唯一约束</td></tr>
+    <tr><td><code>@VersionColumn</code></td><td>乐观锁版本号</td></tr>
+    <tr><td><code>@BeforeInsert</code> / <code>@BeforeUpdate</code></td><td>生命周期 hook</td></tr>
+  </tbody>
+</table>
+
+<p>一个生产级 Entity 长这样：</p>
+
+<pre><code>@Entity('users', { indexes: [{ fields: ['email'], unique: true }] })
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column({ name: 'password_hash' })
+  passwordHash: string;
+
+  @Column({ default: false })
+  isAdmin: boolean;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
+
+  @DeleteDateColumn({ name: 'deleted_at' })
+  deletedAt: Date | null;
+
+  @OneToMany(() =&gt; Order, o =&gt; o.user)
+  orders: Order[];
+}</code></pre>
+
+<h2>2. Active Record vs Data Mapper</h2>
+
+<p>TypeORM 支持两种模式。生产<strong>强烈推荐</strong> Data Mapper：</p>
+
+<pre><code>// Active Record：模型自带 save / findOne
+@Entity()
+export class User extends BaseEntity {
+  static findByEmail(email: string) { return this.findOne({ where: { email } }); }
+}
+const u = await User.findByEmail('x@y.com');
+await u.save();
+
+// Data Mapper：通过 Repository
+@Entity()
+export class User { /* 纯模型 */ }
+const repo = dataSource.getRepository(User);
+const u = await repo.findOne({ where: { email: 'x@y.com' } });
+await repo.save(u);</code></pre>
+
+<p>理由：Active Record 让 model 变成"上帝对象"，单测、Repository 注入、依赖替换都难做。Data Mapper 把"行为"放 Service，model 保持纯数据。</p>
+
+<h2>3. Relation：双向关系的写法</h2>
+
+<p>双边的 relation 必须<strong>只有一边</strong>是 owning side（持有外键），另一边用 <code>@OneToMany</code> 或 <code>@ManyToMany</code> 标注，但不存外键。</p>
+
+<pre><code>// User (1) &lt;- (N) Order
+@Entity() export class User {
+  @OneToMany(() =&gt; Order, o =&gt; o.user)
+  orders: Order[];
+}
+
+@Entity() export class Order {
+  @ManyToOne(() =&gt; User, u =&gt; u.orders)   // owning side
+  @JoinColumn({ name: 'user_id' })
+  user: User;
+
+  @Column({ name: 'user_id' })             // 显式存 FK，方便直接读
+  userId: string;
+}</code></pre>
+
+<p class="sidenote">经验法则：<strong>写外键字段 + 关联属性</strong>。用 <code>order.userId</code> 做查询（快），用 <code>order.user</code> 做关联读取（懒加载/饥饿加载）。两边都写很丑，但能避免 80% 的性能与一致性 bug。</p>
+
+<h2>4. Eager vs Lazy Loading</h2>
+
+<table>
+  <thead><tr><th>方式</th><th>行为</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td><code>eager: true</code></td><td>find 必带 join</td><td>几乎<strong>不要用</strong>。看似方便但 N+1 时炸</td></tr>
+    <tr><td><code>lazy: true</code>（返回 Promise）</td><td>访问关联时才查</td><td>罕见场景；TypeORM 团队已<strong>弃用</strong>，推荐用 <code>relations: [...]</code> 显式</td></tr>
+    <tr><td>显式 <code>relations</code></td><td>find 时明确指明</td><td>推荐。意图清晰，便于审计</td></tr>
+    <tr><td>QueryBuilder <code>leftJoinAndSelect</code></td><td>手写 join</td><td>复杂查询；多 join 条件</td></tr>
+  </tbody>
+</table>
+
+<blockquote>显式优于隐式 —— 找 bug 时，<code>relations: ['orders']</code> 一眼能看懂；<code>eager</code> 不读代码就猜不出。</blockquote>
+
+<h2>5. Custom Repository</h2>
+
+<p>把"业务查询"封装到 Repository，避免 Service 写裸 SQL：</p>
+
+<pre><code>@EntityRepository(User)
+export class UserRepository extends Repository&lt;User&gt; {
+  findActiveAdmins(): Promise&lt;User[]&gt; {
+    return this.find({ where: { isAdmin: true, deletedAt: IsNull() } });
+  }
+
+  async findByEmailOrThrow(email: string): Promise&lt;User&gt; {
+    const u = await this.findOne({ where: { email } });
+    if (!u) throw new ResourceNotFound('User', email);
+    return u;
+  }
+}</code></pre>
+
+<p>注册：</p>
+
+<pre><code>TypeOrmModule.forFeature([UserRepository, User])</code></pre>
+
+<p>注入：</p>
+
+<pre><code>constructor(@InjectRepository(UserRepository) private readonly users: UserRepository) {}</code></pre>
+
+<h2>6. Query Builder</h2>
+
+<p>何时放弃 <code>find</code>：</p>
+
+<ul>
+  <li>多表 join + 过滤条件</li>
+  <li>需要 <code>SELECT</code> 部分列（性能）</li>
+  <li>需要 <code>GROUP BY</code>、<code>HAVING</code>、子查询</li>
+  <li>需要 <code>LIMIT/OFFSET</code> 之外的复杂分页</li>
+</ul>
+
+<pre><code>this.repo
+  .createQueryBuilder('o')
+  .leftJoinAndSelect('o.user', 'u')
+  .where('o.status = :status', { status: 'paid' })
+  .andWhere('u.deletedAt IS NULL')
+  .orderBy('o.createdAt', 'DESC')
+  .limit(20)
+  .offset(0)
+  .getMany();</code></pre>
+
+<h2>7. N+1 诊断</h2>
+
+<p>N+1 症状：列表页 1 个 SQL 查 100 条记录，然后 100 条子查询拉关联。</p>
+
+<p>诊断工具：</p>
+<ul>
+  <li>开启 <code>logging: 'all'</code> 临时看 SQL</li>
+  <li>用 <a href="https://github.com/typeorm/typeorm-query-collector">typeorm-query-collector</a> 收集</li>
+  <li>监控 DB 的 <code>pg_stat_statements</code></li>
+</ul>
+
+<p>修复：</p>
+<ul>
+  <li>用 <code>leftJoinAndSelect</code> 一次拉</li>
+  <li>批量 <code>IN</code> 查询然后 Map 拼回去（DataLoader 模式）</li>
+  <li>把 <code>eager</code> 关掉</li>
+</ul>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 生产推荐用 Active Record 还是 Data Mapper？给一个英文词组。</p>
+  <p><strong>Q2</strong>. 关联加载推荐用 eager 还是显式 relations？给一个英文词。</p>
+  <p><strong>Q3</strong>. 一次列表查询导致 100 条 follow-up 查询的经典问题叫？给两个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Data Mapper</li>
+      <li>relations（显式）</li>
+      <li>N+1</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：给你项目里的 Entity 加 <code>@Index</code> 在外键和常用查询字段上（如 <code>createdAt</code>、<code>status</code>），跑一次 EXPLAIN 验证索引被用到。</p>
+  <p><strong>动手 2</strong>：写一个 <code>UserRepository extends Repository&lt;User&gt;</code>，把 Service 里所有裸 <code>find</code> 调用挪进去。</p>
+  <p><strong>动手 3</strong>：找一个列表接口，开启 <code>logging</code> 跑一次，识别 N+1 并用 <code>leftJoinAndSelect</code> 修复。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://typeorm.io/entities">TypeORM · Entities</a></li>
+  <li><a href="https://typeorm.io/relations">TypeORM · Relations</a></li>
+  <li><a href="https://typeorm.io/select-query-builder">TypeORM · QueryBuilder</a></li>
+  <li><a href="https://typeorm.io/custom-repository">TypeORM · Custom Repository</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0008-migrations-transactions.html"><strong>0008</strong> · 迁移、事务与并发</a>，把 <code>migration:run</code> / <code>QueryRunner</code> / 乐观锁 / 隔离级别讲透。</p>
+<p class="nav">
+  <a href="0006-module-architecture.html">← 0006 · Module Architecture</a>
+  <a href="0008-migrations-transactions.html">0008 · Migrations & Transactions →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

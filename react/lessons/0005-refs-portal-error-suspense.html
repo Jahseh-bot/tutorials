@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0005 · Refs / Portal / Error Boundary / Suspense</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0005 · 35–50 分钟 · 项目驱动</div>
+  <h1>组件底层机制:Refs / Portal / Error Boundary / Suspense</h1>
+  <p class="sub">React 组件从"声明式 UI"逃出去到"命令式 DOM"的四个 escape hatch —— Shelf 上每个都会用到。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么需要 escape hatch</li>
+    <li>Refs:<code>useRef</code> 之外的 callback ref 模式</li>
+    <li>Portal:<code>createPortal</code> 与事件冒泡</li>
+    <li>Error Boundary:必须用 class 组件的原因</li>
+    <li>Suspense:<code>React.lazy</code> + fallback + 嵌套边界</li>
+    <li>组合:一个完整的 BookDialog 模态</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>React 的声明式模型覆盖了 95% 的场景。剩下的 5%——聚焦、滚动、测量、第三方 imperative 库、模态、错误兜底、代码分割——需要<strong>escape hatch</strong>。本课讲四个官方机制,它们是 Lesson 06/07(Zustand)和 Lesson 10/11(shadcn)的底层。</p>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong><code>useRef</code> 基础、组件组合、Context API。<code>useImperativeHandle</code> 在 Lesson 03 讲过,这里不重复。</p>
+</blockquote>
+
+<h2>1. Refs:callback ref 模式</h2>
+<p><code>useRef</code> 你应该熟。但有一种更灵活的模式——<strong>callback ref</strong>——在某些场景下更合适。</p>
+
+<pre><code><span class="cmt">// useRef 写法</span>
+<span class="kw">function</span> <span class="fn">BookSearchInput</span>() {
+  <span class="kw">const</span> inputRef = <span class="fn">useRef</span>&lt;HTMLInputElement&gt;(<span class="kw">null</span>);
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;div&gt;</span>
+      <span class="ty">&lt;input</span> ref={inputRef} <span class="ty">/&gt;</span>
+      <span class="ty">&lt;button</span> onClick={() =&gt; inputRef.current?.<span class="fn">focus</span>()}<span class="ty">&gt;</span>Focus<span class="ty">&lt;/button&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>
+  );
+}
+</code></pre>
+
+<pre><code><span class="cmt">// callback ref 写法</span>
+<span class="kw">function</span> <span class="fn">BookSearchInput</span>() {
+  <span class="kw">const</span> [inputEl, setInputEl] = <span class="fn">useState</span>&lt;HTMLInputElement | <span class="kw">null</span>&gt;(<span class="kw">null</span>);
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;div&gt;</span>
+      <span class="ty">&lt;input</span>
+        ref={(el) =&gt; {
+          <span class="fn">setInputEl</span>(el);  <span class="cmt">// 触发 re-render,把元素存进 state</span>
+        }}
+      <span class="ty">/&gt;</span>
+      <span class="ty">&lt;button</span> onClick={() =&gt; inputEl?.<span class="fn">focus</span>()}<span class="ty">&gt;</span>Focus<span class="ty">&lt;/button&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>
+  );
+}
+</code></pre>
+
+<h3>什么时候 callback ref 比 useRef 强</h3>
+<ol>
+  <li><strong>需要在 ref 变化时"做事"</strong>——例如 <code>el &amp;&amp; el.addEventListener(...)</code>,useRef 拿不到变化时机。</li>
+  <li><strong>需要把 ref 传给子组件或 hook</strong>——callback ref 可以 <code>useImperativeHandle</code> 包装(Lesson 03)。</li>
+  <li><strong>动态列表</strong>——多个 ref 用 Map 管理时,callback ref 比 <code>ref[]</code> 数组更干净。</li>
+</ol>
+
+<pre><code><span class="cmt">// 动态列表:每个 book 单独 ref(比如"最近浏览"列表需要滚到顶)</span>
+<span class="kw">const</span> bookRefs = <span class="fn">useRef</span>&lt;<span class="kw">Map</span>&lt;<span class="ty">string</span>, HTMLLIElement&gt;&gt;(<span class="kw">new</span> <span class="fn">Map</span>());
+
+<span class="ty">&lt;li</span>
+  ref={(el) =&gt; {
+    <span class="kw">if</span> (el) bookRefs.current.<span class="fn">set</span>(book.id, el);
+    <span class="kw">else</span> bookRefs.current.<span class="fn">delete</span>(book.id);
+  }}
+<span class="ty">&gt;</span>...</span>
+</code></pre>
+
+<blockquote class="callout warn">
+<p><strong>React 19 行为变化:</strong>callback ref 在 React 19 里被保证<strong>在 commit 阶段前</strong>同步调用,而不是像旧版本可能延后。这意味着你可以在 ref 里立刻读 <code>el.getBoundingClientRect()</code>。<a href="https://react.dev/blog/2024/12/05/react-19">React 19 升级说明</a>里有完整变更。</p>
+</blockquote>
+
+<h2>2. Portal:把子节点渲染到任何 DOM 节点</h2>
+<p>模态、tooltip、dropdown 这些组件需要跳出父容器的 <code>overflow: hidden</code> 或 <code>z-index</code> 限制。<code>createPortal</code> 让 JSX 渲染到指定 DOM 节点,但<strong>事件冒泡、Context 都还遵循 React 组件树</strong>。</p>
+
+<pre><code><span class="cmt">// src/features/books/components/BookDialog.tsx</span>
+<span class="str">"use client"</span>;
+
+<span class="kw">import</span> { useEffect, useRef, type ReactNode } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { createPortal } <span class="kw">from</span> <span class="str">"react-dom"</span>;
+
+<span class="kw">type</span> <span class="ty">Props</span> = {
+  open: <span class="ty">boolean</span>;
+  onClose: () =&gt; <span class="kw">void</span>;
+  children: <span class="ty">ReactNode</span>;
+};
+
+<span class="kw">export function</span> <span class="fn">BookDialog</span>({ open, onClose, children }: <span class="ty">Props</span>) {
+  <span class="kw">const</span> dialogRef = <span class="fn">useRef</span>&lt;HTMLDivElement&gt;(<span class="kw">null</span>);
+
+  <span class="cmt">// ESC 关闭</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (!open) <span class="kw">return</span>;
+    <span class="kw">const</span> handler = (e: KeyboardEvent) =&gt; {
+      <span class="kw">if</span> (e.key === <span class="str">"Escape"</span>) <span class="fn">onClose</span>();
+    };
+    window.<span class="fn">addEventListener</span>(<span class="str">"keydown"</span>, handler);
+    <span class="kw">return</span> () =&gt; window.<span class="fn">removeEventListener</span>(<span class="str">"keydown"</span>, handler);
+  }, [open, onClose]);
+
+  <span class="cmt">// 打开时聚焦到 dialog 容器(简单的可访问性)</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (open) dialogRef.current?.<span class="fn">focus</span>();
+  }, [open]);
+
+  <span class="kw">if</span> (!open) <span class="kw">return null</span>;
+
+  <span class="kw">return</span> <span class="fn">createPortal</span>(
+    <span class="ty">&lt;div</span>
+      className=<span class="str">"fixed inset-0 z-50 flex items-center justify-center bg-black/50"</span>
+      onClick={onClose}
+    <span class="ty">&gt;</span>
+      <span class="ty">&lt;div</span>
+        ref={dialogRef}
+        tabIndex={-<span class="num">1</span>}
+        role=<span class="str">"dialog"</span>
+        aria-modal=<span class="str">"true"</span>
+        className=<span class="str">"w-full max-w-md rounded-lg bg-white p-6 shadow-xl"</span>
+        onClick={(e) =&gt; e.<span class="fn">stopPropagation</span>()}
+      <span class="ty">&gt;</span>
+        {children}
+      <span class="ty">&lt;/div&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>,
+    document.body,
+  );
+}
+</code></pre>
+
+<h3>Portal 的三条关键事实</h3>
+<ol>
+  <li><strong>渲染到任意 DOM 节点</strong>,通常是 <code>document.body</code>。也可以是 <code>document.getElementById("modal-root")</code>。</li>
+  <li><strong>事件冒泡仍走 React 树</strong>:在 Portal 里点击,事件冒泡到 React 父级祖先(不是 DOM 父级)。所以放在 Portal 里的组件仍然能被父级 React 组件的事件监听捕获。</li>
+  <li><strong>Context 仍然有效</strong>:Context Provider 在 React 树里,Portal 里消费的 Context 仍然能拿到值。</li>
+</ol>
+
+<blockquote class="callout tip">
+<p>Lesson 11 shadcn/ui 的 Dialog 就是 Portal + Headless 的组合:Portal 让它浮在 body 上,Radix 的 Headless 层负责 ESC 关闭 / focus trap / 滚动锁定 / ARIA。我们这里手写了一个简化版。<strong>实际项目用 shadcn,不要手写</strong>,但理解原理很重要。</p>
+</blockquote>
+
+<h2>3. Error Boundary:为什么必须用 class 组件</h2>
+<p>React 19 还没去掉 Error Boundary 必须是 class 组件的限制。这是历史包袱,但有 workaround。</p>
+
+<h3>自己写(类组件)</h3>
+<pre><code><span class="cmt">// src/app/components/ErrorBoundary.tsx</span>
+<span class="kw">import</span> { Component, type ErrorInfo, type ReactNode } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> <span class="ty">Props</span> = { fallback: <span class="ty">ReactNode</span>; children: <span class="ty">ReactNode</span> };
+<span class="kw">type</span> <span class="ty">State</span> = { error: <span class="ty">Error</span> | <span class="kw">null</span> };
+
+<span class="kw">export class</span> <span class="ty">ErrorBoundary</span> <span class="kw">extends</span> Component&lt;<span class="ty">Props</span>, <span class="ty">State</span>&gt; {
+  state: <span class="ty">State</span> = { error: <span class="kw">null</span> };
+
+  <span class="kw">static</span> <span class="fn">getDerivedStateFromError</span>(error: <span class="ty">Error</span>): <span class="ty">State</span> {
+    <span class="kw">return</span> { error };
+  }
+
+  <span class="fn">componentDidCatch</span>(error: <span class="ty">Error</span>, info: <span class="ty">ErrorInfo</span>) {
+    <span class="cmt">// 上报到 Sentry / console / 自家日志</span>
+    console.<span class="fn">error</span>(<span class="str">"Caught by ErrorBoundary:"</span>, error, info.componentStack);
+  }
+
+  <span class="fn">render</span>() {
+    <span class="kw">if</span> (<span class="kw">this</span>.state.error) <span class="kw">return</span> <span class="kw">this</span>.props.fallback;
+    <span class="kw">return</span> <span class="kw">this</span>.props.children;
+  }
+}
+</code></pre>
+
+<h3>用 react-error-boundary(推荐)</h3>
+<p>react-error-boundary 提供 <code>&lt;ErrorBoundary&gt;</code>、<code>useErrorBoundary()</code>、<code>withErrorBoundary()</code>,用法和上面一样但少写 boilerplate:</p>
+<pre><code><span class="kw">import</span> { ErrorBoundary } <span class="kw">from</span> <span class="str">"react-error-boundary"</span>;
+
+<span class="ty">&lt;ErrorBoundary</span>
+  fallback={<span class="ty">&lt;div&gt;</span>出错了,刷新试试<span class="ty">&lt;/div&gt;</span>}
+  onError={(error, info) =&gt; <span class="fn">reportToSentry</span>(error, info)}
+<span class="ty">&gt;</span>
+  <span class="ty">&lt;BookDetailPage</span> <span class="ty">/&gt;</span>
+<span class="ty">&lt;/ErrorBoundary&gt;</span>
+</code></pre>
+
+<h3>Error Boundary <strong>抓不到</strong>的东西</h3>
+<table>
+  <thead><tr><th>场景</th><th>ErrorBoundary 抓得到吗?</th></tr></thead>
+  <tbody>
+    <tr><td>render 阶段抛错</td><td>✅</td></tr>
+    <tr><td>子组件 render 抛错</td><td>✅</td></tr>
+    <tr><td>loader / 异步组件 throw</td><td>❌(loader 由 React Router 处理)</td></tr>
+    <tr><td>事件处理函数里 throw</td><td>❌</td></tr>
+    <tr><td><code>setTimeout</code> / Promise 回调里 throw</td><td>❌</td></tr>
+    <tr><td>服务端渲染抛错</td><td>❌(与 SSR 错误边界不同)</td></tr>
+    <tr><td>ErrorBoundary 自身抛错</td><td>❌(由更外层抓)</td></tr>
+  </tbody>
+</table>
+<p>事件处理里的错误用 <code>try/catch</code>,async 错误用 <code>Promise.catch</code> 或 <code>await ... catch</code>。</p>
+
+<h3>放置策略</h3>
+<pre><code><span class="cmt">// src/app/router.tsx(接入 ErrorBoundary)</span>
+{
+  path: <span class="str">"/"</span>,
+  Component: RootLayout,
+  errorElement: <span class="ty">&lt;RootError</span> <span class="ty">/&gt;</span>,          <span class="cmt">// 顶层兜底</span>
+  children: [
+    libraryRoute,                          <span class="cmt">// 各 route 自己也可以 errorElement</span>
+    <span class="cmt">/* ... */</span>
+  ],
+}
+</code></pre>
+<p>或在 component 内部:</p>
+<pre><code><span class="kw">function</span> <span class="fn">BookDetailPage</span>() {
+  <span class="kw">return</span> (
+    <span class="ty">&lt;ErrorBoundary</span> fallback={<span class="ty">&lt;BookDetailError</span> <span class="ty">/&gt;</span>}<span class="ty">&gt;</span>
+      <span class="ty">&lt;BookDetailContent</span> <span class="ty">/&gt;</span>
+    <span class="ty">&lt;/ErrorBoundary&gt;</span>
+  );
+}
+</code></pre>
+
+<blockquote class="callout tip">
+<p><strong>Rule of thumb:</strong>顶层 1 个兜底 + 每个会独立失败的大模块(图表、第三方 widget、富文本)各 1 个。嵌套太深会让 fallback 调试困难。</p>
+</blockquote>
+
+<h2>4. Suspense:<code>React.lazy</code> + fallback</h2>
+<p>Suspense 最常用的场景是<strong>代码分割</strong>——把路由级组件按需加载,首屏更快。</p>
+
+<pre><code><span class="cmt">// src/app/router.tsx 改造</span>
+<span class="kw">import</span> { lazy, Suspense } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">const</span> LibraryPage = <span class="fn">lazy</span>(() =&gt; <span class="fn">import</span>(<span class="str">"@/features/library/components/LibraryPage"</span>));
+<span class="kw">const</span> ReadingPage = <span class="fn">lazy</span>(() =&gt; <span class="fn">import</span>(<span class="str">"@/features/reading/components/ReadingPage"</span>));
+<span class="kw">const</span> StatsPage   = <span class="fn">lazy</span>(() =&gt; <span class="fn">import</span>(<span class="str">"@/features/stats/components/StatsPage"</span>));
+<span class="kw">const</span> SettingsPage = <span class="fn">lazy</span>(() =&gt; <span class="fn">import</span>(<span class="str">"@/features/settings/components/SettingsPage"</span>));
+
+<span class="kw">export const</span> router = <span class="fn">createBrowserRouter</span>([
+  {
+    path: <span class="str">"/"</span>,
+    Component: <span class="fn">withSuspense</span>(RootLayout),
+    children: [
+      { index: <span class="kw">true</span>, loader: () =&gt; <span class="fn">redirect</span>(<span class="str">"/library"</span>) },
+      { path: <span class="str">"library"</span>,  Component: <span class="fn">withSuspense</span>(LibraryPage) },
+      { path: <span class="str">"reading"</span>,  Component: <span class="fn">withSuspense</span>(ReadingPage) },
+      { path: <span class="str">"stats"</span>,    Component: <span class="fn">withSuspense</span>(StatsPage) },
+      { path: <span class="str">"settings"</span>, Component: <span class="fn">withSuspense</span>(SettingsPage) },
+      <span class="cmt">/* ... */</span>
+    ],
+  },
+]);
+
+<span class="kw">function</span> <span class="fn">withSuspense</span>(Component: <span class="ty">React.ComponentType</span>) {
+  <span class="kw">return function</span> <span class="fn">Suspended</span>(props: <span class="kw">any</span>) {
+    <span class="kw">return</span> (
+      <span class="ty">&lt;Suspense</span> fallback={<span class="ty">&lt;PageSkeleton</span> <span class="ty">/&gt;</span>}<span class="ty">&gt;</span>
+        <span class="ty">&lt;Component</span> {...props} <span class="ty">/&gt;</span>
+      <span class="ty">&lt;/Suspense&gt;</span>
+    );
+  };
+}
+
+<span class="kw">function</span> <span class="fn">PageSkeleton</span>() {
+  <span class="kw">return</span> (
+    <span class="ty">&lt;div</span> className=<span class="str">"space-y-3"</span><span class="ty">&gt;</span>
+      <span class="ty">&lt;div</span> className=<span class="str">"h-6 w-32 animate-pulse rounded bg-zinc-200"</span> <span class="ty">/&gt;</span>
+      <span class="ty">&lt;div</span> className=<span class="str">"h-4 w-48 animate-pulse rounded bg-zinc-100"</span> <span class="ty">/&gt;</span>
+      <span class="ty">&lt;div</span> className=<span class="str">"h-4 w-40 animate-pulse rounded bg-zinc-100"</span> <span class="ty">/&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>
+  );
+}
+</code></pre>
+
+<h3>关键事实</h3>
+<ol>
+  <li><strong>嵌套 Suspense 提供渐进加载</strong>:外层粗粒度 fallback,内层细粒度。比如外层整页 skeleton,内层某个 chart 独立 skeleton。</li>
+  <li><strong>Suspense 不是 data fetching 工具</strong>(在 Lesson 12 之前都不是)。<code>React.lazy</code> + Suspense 是它真正的"基本盘"。</li>
+  <li><strong>Suspense 必须包住 lazy 组件</strong>,否则首次渲染会直接报错 "A component suspended while responding to synchronous input"。</li>
+</ol>
+
+<h2>5. 组合:一个完整的 BookDialog</h2>
+<p>把 Portal + ErrorBoundary + Imperative handle 拼到一起——一个像样的模态。</p>
+
+<pre><code><span class="cmt">// 使用:</span>
+<span class="kw">function</span> <span class="fn">BookListPage</span>() {
+  <span class="kw">const</span> [editingId, setEditingId] = <span class="fn">useState</span>&lt;<span class="ty">string</span> | <span class="kw">null</span>&gt;(<span class="kw">null</span>);
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;&gt;</span>
+      <span class="ty">&lt;BookList</span> onEdit={setEditingId} <span class="ty">/&gt;</span>
+
+      <span class="ty">&lt;BookDialog</span> open={!!editingId} onClose={() =&gt; <span class="fn">setEditingId</span>(<span class="kw">null</span>)}<span class="ty">&gt;</span>
+        <span class="ty">&lt;ErrorBoundary</span> fallback={<span class="ty">&lt;p&gt;</span>编辑失败<span class="ty">&lt;/p&gt;</span>}<span class="ty">&gt;</span>
+          {editingId &amp;&amp; <span class="ty">&lt;BookEditForm</span> bookId={editingId} onDone={() =&gt; <span class="fn">setEditingId</span>(<span class="kw">null</span>)} <span class="ty">/&gt;</span>}
+        <span class="ty">&lt;/ErrorBoundary&gt;</span>
+      <span class="ty">&lt;/BookDialog&gt;</span>
+    <span class="ty">&lt;/&gt;</span>
+  );
+}
+</code></pre>
+
+<p>四个 escape hatch 全部登场:</p>
+<ul>
+  <li><strong>Portal</strong> 让 dialog 浮在 body 上,不被父级 <code>overflow: hidden</code> 截断。</li>
+  <li><strong>ErrorBoundary</strong> 让表单组件抛错时,只显示 fallback,不挂掉整页。</li>
+  <li><strong>useEffect + ref</strong> 处理 ESC 关闭和聚焦。</li>
+  <li><strong>React.lazy</strong>(Lesson 17 性能章展开)让 dialog 内容按需加载。</li>
+</ul>
+
+<h2>6. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — callback ref vs useRef</h3>
+<p>什么场景下 callback ref 比 useRef 强?</p>
+<details>
+<summary>看答案</summary>
+<p>(1) 需要在 ref 挂载时<strong>立刻做事</strong>(添加事件、读尺寸);<br>
+(2) 需要把 ref <strong>传给子组件或 hook</strong>(<code>useImperativeHandle</code>);<br>
+(3) <strong>动态列表</strong>用 Map 管理多个 ref。<br>
+普通"存一个 DOM 引用 / setInterval id"用 useRef 就够。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — Portal 事件冒泡</h3>
+<p>你在 <code>&lt;BookDialog&gt;</code>(Portal 到 body)里点了一下。父组件 <code>document.body</code> 上加的 click 监听会触发吗?为什么?</p>
+<details>
+<summary>看答案</summary>
+<p>会——但<strong>不是因为 Portal</strong>。<br>
+DOM 层:<code>Portal → body</code>,冒泡到 <code>document.body</code> 上挂的监听器(原生事件),所以会触发。<br>
+React 层:Portal 里点击的事件冒泡到 React 父级祖先(组件树,不是 DOM 树),所以 React 组件里的 onClick 也能收到。<br>
+两个机制独立工作,Portal 不破坏任何一个。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — ErrorBoundary 抓不到的事件</h3>
+<p>下面哪个抛错 ErrorBoundary 抓不到?</p>
+<ol>
+<li>子组件 render 时 <code>throw new Error(...)</code></li>
+<li>子组件 <code>useEffect</code> 里 <code>throw new Error(...)</code></li>
+<li><code>&lt;button onClick={() =&gt; throw new Error(...)}&gt;</code></li>
+<li>子组件的子组件 render 时 <code>throw</code></li>
+</ol>
+<details>
+<summary>看答案</summary>
+<p>2 和 3 抓不到。<br>
+(2) useEffect 是副作用,执行在 commit 之后,不在渲染栈里——React 不会捕获。<br>
+(3) 事件处理器也是 commit 后执行的命令式代码,不在 React 渲染栈。<br>
+1 和 4 在 render 阶段抛,React 沿着组件树向上冒泡,直到遇到 ErrorBoundary。<br>
+修复:事件 / async 错误用 <code>try/catch</code> 或上报到 onError。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — Suspense 必包</h3>
+<p>你写了:</p>
+<pre><code><span class="kw">function</span> <span class="fn">App</span>() { <span class="kw">return</span> <span class="ty">&lt;HeavyComponent</span> <span class="ty">/&gt;</span>; }
+<span class="kw">const</span> HeavyComponent = <span class="fn">lazy</span>(() =&gt; <span class="fn">import</span>(<span class="str">"./Heavy"</span>));
+</code></pre>
+<p>首次渲染报错。修?</p>
+<details>
+<summary>看答案</summary>
+<p><code>lazy</code> 组件必须被 <code>&lt;Suspense&gt;</code> 包裹:<br>
+<pre><code>&lt;Suspense fallback={&lt;Loading /&gt;}&gt;
+  &lt;HeavyComponent /&gt;
+&lt;/Suspense&gt;</code></pre><br>
+否则首次渲染时 <code>HeavyComponent</code> 抛 Promise,React 找不到边界接收。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — 落地决策</h3>
+<p>团队成员问:"ErrorBoundary 是不是越多越好?"你怎么回?</p>
+<details>
+<summary>看答案</summary>
+<p>不。错误边界有"调试成本"——fallback 越深,定位 bug 越难。<br>
+<strong>推荐层级</strong>:<br>
+(1) 顶层 1 个,兜底整页;<br>
+(2) 每个<strong>会独立失败</strong>的大模块(图表、富文本、第三方 widget)各 1 个;<br>
+(3) 不要给"每个组件"都包——React 已经会冒泡到最近边界。<br>
+简单项目顶层 1 个就够。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li>理解 callback ref 与 useRef 的取舍</li>
+  <li><code>BookDialog</code> 用 <code>createPortal</code> 实现,挂到 <code>document.body</code>,带 ESC 关闭和聚焦</li>
+  <li>顶层 + 关键模块配 ErrorBoundary,事件 / async 错误用 try/catch</li>
+  <li>路由级组件用 <code>React.lazy</code>,外层 <code>Suspense</code> + Skeleton fallback</li>
+  <li>能在 30 秒内讲清"Portal 不破坏事件冒泡的原因"</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问打断我</strong>。本节涉及"React 19 的新错误边界 API(据说在讨论中)""Suspense for Data Fetching 的限制""第三方 ErrorBoundary 库的选择"——任何一点都可以展开。或者继续 Lesson 0006(Zustand 基础)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="./0004-component-design-patterns.html">← Lesson 0004</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<footer class="footer">
+Lesson 0005 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。下一课 Lesson 0006 进入"Zustand 基础":<code>create</code> / selector / <code>useShallow</code>,把 Shelf 的 mock 数据切到 store。
+</footer>
+
+</article>
+</body>
+</html>

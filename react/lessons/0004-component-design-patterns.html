@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0004 · 组件设计模式 (Compound / Control Props / Headless)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0004 · 35–50 分钟 · 项目驱动</div>
+  <h1>组件设计模式:Compound / Control Props / Headless</h1>
+  <p class="sub">把 Shelf 的 UI 抽象到"可复用、可扩展、可读"的层级 —— 这也是 Lesson 10/11 shadcn/ui 体系的底层逻辑。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>当前 React 组件模式图谱</li>
+    <li>Compound Components:父子共享隐式 state</li>
+    <li>Control Props:controlled / uncontrolled 双模式</li>
+    <li>Headless Components:行为与样式解耦</li>
+    <li>三个模式如何组合</li>
+    <li>过时模式为何淘汰(Render Props / HOC)</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>你写过一个组件,后来想加新功能——发现 API 设计得"对不上",要么新增一堆 props 让组件越来越肿,要么重写整个组件。这节课教三件武器,把组件设计成<strong>"未来添加功能不需要破坏现有 API"</strong>。</p>
+<p>更关键的是:Lesson 10/11 的 shadcn/ui 体系 = Radix Headless Primitives + Tailwind 样式。Radix 提供的每一个组件,都是用下面这套模式设计的。<strong>这一课是理解 shadcn 的底层</strong>。</p>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong>组件组合、Props、useState / useContext / useRef。如果对 Context API 不熟,先刷 <a href="https://react.dev/reference/react/createContext">react.dev/reference/react/createContext</a>。</p>
+</blockquote>
+
+<h2>1. 模式图谱:哪些还活着</h2>
+<p>React 生态历史上出现过很多组件设计模式。今天(2026)的现状:</p>
+<table>
+  <thead><tr><th>模式</th><th>现状</th><th>典型出处</th></tr></thead>
+  <tbody>
+    <tr><td>Compound Components</td><td>✅ 主流</td><td>Radix、shadcn、Tailwind UI</td></tr>
+    <tr><td>Control Props</td><td>✅ 主流</td><td>所有受控表单组件</td></tr>
+    <tr><td>Headless Components</td><td>✅ 主流</td><td>Radix Primitives、Headless UI、React Aria</td></tr>
+    <tr><td>Custom Hooks(替代 Render Props)</td><td>✅ 主流</td><td>几乎所有现代代码库</td></tr>
+    <tr><td>Render Props</td><td>⚠️ 边缘</td><td>仅当 hooks 不够用时(几乎没有了)</td></tr>
+    <tr><td>HOC(高阶组件)</td><td>❌ 已被淘汰</td><td>曾经的 <code>connect()</code>、<code>withRouter()</code></td></tr>
+    <tr><td>Mixins</td><td>❌ 从未真正进入 React</td><td>受 Vue / Objective-C 启发</td></tr>
+  </tbody>
+</table>
+<p>本课只教还活着的三个:Compound / Control Props / Headless。</p>
+
+<h2>2. Compound Components</h2>
+<h3>API 形态</h3>
+<pre><code><span class="ty">&lt;BookCard</span> book={book}<span class="ty">&gt;</span>
+  <span class="ty">&lt;BookCard.Cover</span> <span class="ty">/&gt;</span>
+  <span class="ty">&lt;BookCard.Title</span> <span class="ty">/&gt;</span>
+  <span class="ty">&lt;BookCard.Body</span> <span class="ty">/&gt;</span>
+  <span class="ty">&lt;BookCard.Actions</span><span class="ty">&gt;</span>
+    <span class="ty">&lt;button&gt;</span>Edit<span class="ty">&lt;/button&gt;</span>
+  <span class="ty">&lt;/BookCard.Actions&gt;</span>
+<span class="ty">&lt;/BookCard&gt;</span>
+</code></pre>
+
+<p>特征:</p>
+<ul>
+  <li>一个父组件 + 多个子组件,<strong>通过 Context 共享隐式 state</strong>。</li>
+  <li>子组件在父组件<strong>作用域</strong>内才有效(否则抛错)。</li>
+  <li>命名空间属性:<code>BookCard.Title</code> 而不是 <code>BookCardTitle</code>,意味着它们"属于" <code>BookCard</code>。</li>
+  <li>调用方<strong>自由组合</strong>顺序和样式,组件库作者<strong>不需要提前猜</strong>所有 layout。</li>
+</ul>
+
+<h3>Shelf 上的实现</h3>
+<pre><code><span class="cmt">// src/features/books/components/BookCard.tsx</span>
+<span class="str">"use client"</span>;
+
+<span class="kw">import</span> {
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+} <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> <span class="ty">BookCardContextValue</span> = {
+  book: <span class="ty">Book</span>;
+  expanded: <span class="ty">boolean</span>;
+  <span class="fn">toggleExpanded</span>: () =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">const</span> BookCardContext = <span class="fn">createContext</span>&lt;<span class="ty">BookCardContextValue</span> | <span class="kw">null</span>&gt;(<span class="kw">null</span>);
+
+<span class="kw">function</span> <span class="fn">useBookCard</span>() {
+  <span class="kw">const</span> ctx = <span class="fn">useContext</span>(BookCardContext);
+  <span class="kw">if</span> (!ctx) <span class="kw">throw new</span> <span class="fn">Error</span>(<span class="str">"BookCard.* must be used inside &lt;BookCard&gt;"</span>);
+  <span class="kw">return</span> ctx;
+}
+
+<span class="kw">function</span> <span class="fn">BookCard</span>({
+  book,
+  defaultExpanded = <span class="kw">false</span>,
+  children,
+}: {
+  book: <span class="ty">Book</span>;
+  defaultExpanded?: <span class="ty">boolean</span>;
+  children: <span class="ty">ReactNode</span>;
+}) {
+  <span class="kw">const</span> [expanded, setExpanded] = <span class="fn">useState</span>(defaultExpanded);
+  <span class="kw">return</span> (
+    <span class="ty">&lt;BookCardContext.Provider</span>
+      value={{ book, expanded, <span class="fn">toggleExpanded</span>: () =&gt; <span class="fn">setExpanded</span>((v) =&gt; !v) }}
+    <span class="ty">&gt;</span>
+      <span class="ty">&lt;article</span> className=<span class="str">"rounded border border-zinc-200 p-4"</span><span class="ty">&gt;</span>
+        {children}
+      <span class="ty">&lt;/article&gt;</span>
+    <span class="ty">&lt;/BookCardContext.Provider&gt;</span>
+  );
+}
+
+BookCard.Cover = <span class="kw">function</span> <span class="fn">BookCardCover</span>({ className }: { className?: <span class="ty">string</span> }) {
+  <span class="kw">const</span> { book } = <span class="fn">useBookCard</span>();
+  <span class="kw">return</span> <span class="ty">&lt;img</span> src={book.coverUrl} alt={book.title} className={className} <span class="ty">/&gt;</span>;
+};
+
+BookCard.Title = <span class="kw">function</span> <span class="fn">BookCardTitle</span>() {
+  <span class="kw">const</span> { book, toggleExpanded, expanded } = <span class="fn">useBookCard</span>();
+  <span class="kw">return</span> (
+    <span class="ty">&lt;h3</span>
+      onClick={toggleExpanded}
+      className=<span class="str">"cursor-pointer text-lg font-semibold"</span>
+    <span class="ty">&gt;</span>
+      {book.title} <span class="ty">&lt;span</span> className=<span class="str">"text-zinc-400"</span><span class="ty">&gt;</span>{expanded ? <span class="str">"▼"</span> : <span class="str">"▶"</span>}<span class="ty">&lt;/span&gt;</span>
+    <span class="ty">&lt;/h3&gt;</span>
+  );
+};
+
+BookCard.Body = <span class="kw">function</span> <span class="fn">BookCardBody</span>({ children }: { children?: <span class="ty">ReactNode</span> }) {
+  <span class="kw">const</span> { book, expanded } = <span class="fn">useBookCard</span>();
+  <span class="kw">if</span> (!expanded) <span class="kw">return null</span>;
+  <span class="kw">return</span> <span class="ty">&lt;div</span> className=<span class="str">"mt-2 text-zinc-600"</span><span class="ty">&gt;</span>{children ?? book.description}<span class="ty">&lt;/div&gt;</span>;
+};
+
+BookCard.Actions = <span class="kw">function</span> <span class="fn">BookCardActions</span>({ children }: { children: <span class="ty">ReactNode</span> }) {
+  <span class="kw">return</span> <span class="ty">&lt;div</span> className=<span class="str">"mt-3 flex gap-2"</span><span class="ty">&gt;</span>{children}<span class="ty">&lt;/div&gt;</span>;
+};
+</code></pre>
+
+<p>使用:</p>
+<pre><code><span class="ty">&lt;BookCard</span> book={book}<span class="ty">&gt;</span>
+  <span class="ty">&lt;div</span> className=<span class="str">"flex gap-4"</span><span class="ty">&gt;</span>
+    <span class="ty">&lt;BookCard.Cover</span> className=<span class="str">"h-32 w-24 object-cover"</span> <span class="ty">/&gt;</span>
+    <span class="ty">&lt;div</span> className=<span class="str">"flex-1"</span><span class="ty">&gt;</span>
+      <span class="ty">&lt;BookCard.Title</span> <span class="ty">/&gt;</span>
+      <span class="ty">&lt;BookCard.Body</span><span class="ty">&gt;</span>自定描述<span class="ty">&lt;/BookCard.Body&gt;</span>
+      <span class="ty">&lt;BookCard.Actions</span><span class="ty">&gt;</span>
+        <span class="ty">&lt;button</span> onClick={() =&gt; <span class="fn">setEditing</span>(book.id)}<span class="ty">&gt;</span>Edit<span class="ty">&lt;/button&gt;</span>
+      <span class="ty">&lt;/BookCard.Actions&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>
+  <span class="ty">&lt;/div&gt;</span>
+<span class="ty">&lt;/BookCard&gt;</span>
+</code></pre>
+
+<h3>关键决策点</h3>
+<ul>
+  <li><strong>每个子组件抛错保护</strong>(<code>useBookCard</code> 里的 <code>throw</code>):防止 <code>&lt;BookCard.Title /&gt;</code> 被误用在 <code>&lt;BookCard /&gt;</code> 外面。错误信息要明确说"哪个组件必须包在哪个里"。</li>
+  <li><strong>父组件只提供 state + container</strong>,不负责具体 layout——layout 由调用方自由组合。这是与"全 props 化"组件的根本区别。</li>
+  <li><strong>共享 state 的传播</strong>靠 Context。如果 <code>&lt;BookCard.Body /&gt;</code> 嵌套在任意深度的子节点里,Context 自动穿透。</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>陷阱:</strong>不要把所有东西都做成 Compound。如果组件只有 1–2 个子组件,或者子组件之间没有"共享隐式 state",直接 props 化更简单。Compound 的代价是间接性——DevTools 里看 <code>&lt;Context.Provider&gt;</code> 才知道 state 在哪。</p>
+</blockquote>
+
+<h2>3. Control Props</h2>
+<h3>API 形态</h3>
+<pre><code><span class="cmt">// Controlled:父组件掌握 state</span>
+<span class="ty">&lt;BookSearchInput</span> value={query} onChange={setQuery} <span class="ty">/&gt;</span>
+
+<span class="cmt">// Uncontrolled:组件自己掌握 state</span>
+<span class="ty">&lt;BookSearchInput</span> defaultValue=<span class="str">"initial"</span> onChange={(v) =&gt; console.log(v)} <span class="ty">/&gt;</span>
+
+<span class="cmt">// Read-only:外部控制但不允许改</span>
+<span class="ty">&lt;BookSearchInput</span> value={query} readOnly <span class="ty">/&gt;</span>
+</code></pre>
+
+<h3>Shelf 上的实现</h3>
+<pre><code><span class="cmt">// src/shared/components/controlled-input.tsx</span>
+<span class="kw">import</span> { useState, type InputHTMLAttributes } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> <span class="ty">Value</span> = <span class="ty">string</span>;
+
+<span class="kw">type</span> <span class="ty">Props</span> = Omit&lt;InputHTMLAttributes&lt;HTMLInputElement&gt;, <span class="str">"value"</span> | <span class="str">"defaultValue"</span> | <span class="str">"onChange"</span>&gt; &amp; {
+  <span class="cmt">// controlled 模式</span>
+  value?: <span class="ty">Value</span>;
+  onChange?: (next: <span class="ty">Value</span>) =&gt; <span class="kw">void</span>;
+  <span class="cmt">// uncontrolled 模式</span>
+  defaultValue?: <span class="ty">Value</span>;
+};
+
+<span class="kw">export function</span> <span class="fn">ControlledInput</span>({
+  value: controlled,
+  defaultValue,
+  onChange,
+  ...rest
+}: <span class="ty">Props</span>) {
+  <span class="kw">const</span> isControlled = controlled !== <span class="kw">undefined</span>;
+  <span class="kw">const</span> [internal, setInternal] = <span class="fn">useState</span>(defaultValue ?? <span class="str">""</span>);
+
+  <span class="cmt">// 防御:不能同时传 value 和 defaultValue</span>
+  <span class="kw">if</span> (process.env.NODE_ENV !== <span class="str">"production"</span> &amp;&amp;
+      isControlled &amp;&amp; defaultValue !== <span class="kw">undefined</span>) {
+    <span class="kw">throw new</span> <span class="fn">Error</span>(<span class="str">"ControlledInput: 不要同时传 value 和 defaultValue"</span>);
+  }
+
+  <span class="kw">const</span> value = isControlled ? controlled : internal;
+
+  <span class="kw">const</span> handleChange = (next: <span class="ty">Value</span>) =&gt; {
+    <span class="kw">if</span> (!isControlled) <span class="fn">setInternal</span>(next);
+    onChange?.(next);
+  };
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;input</span>
+      {...rest}
+      value={value}
+      onChange={(e) =&gt; <span class="fn">handleChange</span>(e.target.value)}
+    <span class="ty">/&gt;</span>
+  );
+}
+</code></pre>
+
+<h3>三条铁律</h3>
+<ol>
+  <li><strong>controlled / uncontrolled 二选一</strong>:<code>value</code> 与 <code>defaultValue</code> 不能同时传。生产构建里也建议保留检查。</li>
+  <li><strong>判断 controlled 的标志是 <code>value !== undefined</code></strong>,而不是 <code>value !== null</code>(<code>null</code> 可能是合法值)。</li>
+  <li><strong>onChange 必须总是触发</strong>:即使 controlled 模式,onChange 也要被调用,让父组件能响应。</li>
+</ol>
+
+<blockquote class="callout tip">
+<p>受控 vs 非受控的取舍:<strong>表单用受控</strong>(便于实时校验、同步 server);<strong>独立小组件用非受控</strong>(性能好、API 简单)。Lesson 11 我们用 shadcn 的 Form 时,会大量见到这个模式。</p>
+</blockquote>
+
+<h2>4. Headless Components</h2>
+<h3>API 形态</h3>
+<pre><code><span class="kw">function</span> <span class="fn">BookmarkButton</span>() {
+  <span class="kw">const</span> { pressed, buttonProps } = <span class="fn">useToggle</span>(<span class="kw">false</span>);
+  <span class="kw">return</span> (
+    <span class="ty">&lt;button</span> {...buttonProps} className={pressed ? <span class="str">"text-yellow-500"</span> : <span class="str">"text-zinc-400"</span>}<span class="ty">&gt;</span>
+      {pressed ? <span class="str">"★"</span> : <span class="str">"☆"</span>}
+    <span class="ty">&lt;/button&gt;</span>
+  );
+}
+</code></pre>
+
+<p>特征:</p>
+<ul>
+  <li><strong>组件 / hook 只提供行为</strong>(state、ARIA 属性、键盘处理、focus 管理),不提供样式。</li>
+  <li>消费方<strong>完全控制</strong>最终 JSX 与样式。</li>
+  <li>返回<strong>组合好的 props</strong>(<code>buttonProps</code>)—— spread 到任意元素上都立即可用。</li>
+</ul>
+
+<h3>Shelf 上的实现</h3>
+<pre><code><span class="cmt">// src/shared/hooks/use-toggle.ts</span>
+<span class="kw">import</span> { useCallback, useState } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> <span class="ty">ToggleState</span> = {
+  pressed: <span class="ty">boolean</span>;
+  <span class="fn">setPressed</span>: (next: <span class="ty">boolean</span>) =&gt; <span class="kw">void</span>;
+  <span class="fn">toggle</span>: () =&gt; <span class="kw">void</span>;
+  buttonProps: {
+    type: <span class="str">"button"</span>;
+    onClick: () =&gt; <span class="kw">void</span>;
+    <span class="str">"aria-pressed"</span>: <span class="ty">boolean</span>;
+  };
+};
+
+<span class="kw">export function</span> <span class="fn">useToggle</span>(initial = <span class="kw">false</span>): <span class="ty">ToggleState</span> {
+  <span class="kw">const</span> [pressed, setPressedState] = <span class="fn">useState</span>(initial);
+
+  <span class="kw">const</span> setPressed = <span class="fn">useCallback</span>((next: <span class="ty">boolean</span>) =&gt; <span class="fn">setPressedState</span>(next), []);
+  <span class="kw">const</span> toggle = <span class="fn">useCallback</span>(() =&gt; <span class="fn">setPressedState</span>((v) =&gt; !v), []);
+
+  <span class="cmt">// 注意:buttonProps 不放在 useMemo 里 — 它依赖 pressed,每次渲染重建才正确</span>
+  <span class="kw">return</span> {
+    pressed,
+    setPressed,
+    toggle,
+    buttonProps: {
+      type: <span class="str">"button"</span>,
+      onClick: toggle,
+      <span class="str">"aria-pressed"</span>: pressed,
+    },
+  };
+}
+</code></pre>
+
+<p>使用:</p>
+<pre><code><span class="kw">function</span> <span class="fn">BookmarkButton</span>({ bookId }: { bookId: <span class="ty">string</span> }) {
+  <span class="kw">const</span> { pressed, buttonProps } = <span class="fn">useToggle</span>(<span class="kw">false</span>);
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;button</span>
+      {...buttonProps}
+      className={`px-3 py-1 rounded ${
+        pressed ? <span class="str">"bg-yellow-100 text-yellow-700"</span> : <span class="str">"bg-zinc-100"</span>
+      }`}
+    <span class="ty">&gt;</span>
+      {pressed ? <span class="str">"★ 已收藏"</span> : <span class="str">"☆ 收藏"</span>}
+    <span class="ty">&lt;/button&gt;</span>
+  );
+}
+</code></pre>
+
+<h3>Headless 的真正威力:解耦行为与样式</h3>
+<p>Radix UI / Headless UI / React Aria 都用 Headless 模式:<strong>一个无样式的 Dialog、Combobox、Dropdown 等</strong>,然后 shadcn 在其上加 Tailwind 样式。</p>
+
+<p>这意味着:</p>
+<ul>
+  <li><strong>样式完全可换</strong>:shadcn 样式不喜欢?换一个 Tailwind 主题、甚至换到 vanilla CSS。</li>
+  <li><strong>a11y 由 headless 层保证</strong>:Radix 团队负责键盘导航、focus trap、ARIA,你不用操心。</li>
+  <li><strong>核心组件体积极小</strong>:Radix 的 Dialog 不到 5KB,样式由你自己写。</li>
+</ul>
+
+<blockquote class="callout tip">
+<p>Lesson 10/11 我们会用 shadcn CLI <strong>把 Radix Primitives + Tailwind 样式复制到项目里</strong>。这套组合就是 Headless 模式的工业级实践。</p>
+</blockquote>
+
+<h2>5. 三个模式如何组合</h2>
+<p>实际项目里它们经常一起出现:</p>
+
+<pre><code><span class="cmt">// 假设 Radix 的 Dialog —— Headless + Compound + 部分 Controlled</span>
+<span class="ty">&lt;Dialog</span> open={isOpen} onOpenChange={setIsOpen}<span class="ty">&gt;</span>          <span class="cmt">// ← Control Props</span>
+  <span class="ty">&lt;Dialog.Trigger</span> asChild<span class="ty">&gt;</span>
+    <span class="ty">&lt;button</span><span class="ty">&gt;</span>Open<span class="ty">&lt;/button&gt;</span>
+  <span class="ty">&lt;/Dialog.Trigger&gt;</span>                                   <span class="cmt">// ← Compound</span>
+  <span class="ty">&lt;Dialog.Content</span><span class="ty">&gt;</span>                                   <span class="cmt">// ← 内部:headless 行为 + portal</span>
+    <span class="ty">&lt;Dialog.Title</span><span class="ty">&gt;</span>...<span class="ty">&lt;/Dialog.Title&gt;</span>
+    <span class="cmt">{/* 你的样式 / 你的内容 */}</span>
+  <span class="ty">&lt;/Dialog.Content&gt;</span>
+<span class="ty">&lt;/Dialog&gt;</span>
+</code></pre>
+
+<p>判断"用哪个"的快速清单:</p>
+<table>
+  <thead><tr><th>需求</th><th>用</th></tr></thead>
+  <tbody>
+    <tr><td>组件有"内部共享 state"且子组件自由组合</td><td>Compound</td></tr>
+    <tr><td>同一个组件,有时父组件控制,有时自己控制</td><td>Control Props</td></tr>
+    <tr><td>行为复杂、a11y 重要、样式多变</td><td>Headless(用 hook)</td></tr>
+    <tr><td>三者皆有</td><td>组合使用</td></tr>
+  </tbody>
+</table>
+
+<h2>6. 过时模式为何淘汰(Render Props / HOC)</h2>
+<p>为了完整性,简要说明两个老模式为什么被 hooks 取代。</p>
+
+<h3>Render Props</h3>
+<pre><code><span class="cmt">// Render Props:函数作为子</span>
+<span class="ty">&lt;Mouse</span> render={({ x, y }) =&gt; <span class="ty">&lt;div&gt;</span>{x}, {y}<span class="ty">&lt;/div&gt;</span>} <span class="ty">/&gt;</span>
+
+<span class="cmt">// 现代等价:custom hook</span>
+<span class="kw">function</span> <span class="fn">MyComponent</span>() {
+  <span class="kw">const</span> { x, y } = <span class="fn">useMouse</span>();
+  <span class="kw">return</span> <span class="ty">&lt;div&gt;</span>{x}, {y}<span class="ty">&lt;/div&gt;</span>;
+}
+</code></pre>
+<p>Render Props 仍然有效(尤其是组件库需要渲染子树时),但 95% 的场景下 hook 更清晰、更类型友好。</p>
+
+<h3>HOC</h3>
+<pre><code><span class="cmt">// HOC:接收组件,返回新组件</span>
+<span class="kw">const</span> EnhancedBookList = <span class="fn">withAuth</span>(<span class="fn">withLoading</span>(BookList));
+
+<span class="cmt">// 现代等价:hook 组合</span>
+<span class="kw">function</span> <span class="fn">BookList</span>() {
+  <span class="fn">useAuth</span>();
+  <span class="fn">useLoading</span>();
+  <span class="cmt">/* ... */</span>
+}
+</code></pre>
+<p>HOC 的问题:命名冲突(props 覆盖)、refs 转发、TS 类型地狱。Hooks 让所有"副作用"以<strong>线性</strong>方式组合,心智负担小很多。</p>
+
+<blockquote class="callout tip">
+<p>Kent C. Dodds 的<a href="https://kentcdodds.com/blog/advanced-react-patterns">Advanced React Patterns</a>系列是这三个模式的原始出处,本课大量借鉴。</p>
+</blockquote>
+
+<h2>7. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — 何时用 Compound</h3>
+<p>你的 <code>Button</code> 只有一种使用方式:<code>&lt;Button&gt;Click&lt;/Button&gt;</code>,没有内部共享 state。应该做成 Compound 吗?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>不应该</strong>。Compound 的价值在"多个子组件共享父组件 state + 自由组合"。简单组件加 <code>Button.Label</code> / <code>Button.Icon</code> 只会增加间接性,没有收益。<br>
+判断:这个组件<strong>是否需要子组件</strong>?子组件之间是否需要<strong>共享 state</strong>?两个都 yes 才考虑 Compound。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — Controlled 误用</h3>
+<p>你写了:</p>
+<pre><code><span class="kw">const</span> [val, setVal] = <span class="fn">useState</span>(<span class="str">""</span>);
+<span class="kw">return</span> <span class="ty">&lt;ControlledInput</span> value={val} onChange={setVal} defaultValue=<span class="str">"init"</span> <span class="ty">/&gt;</span>;
+</code></pre>
+<p>会发生什么?</p>
+<details>
+<summary>看答案</summary>
+<p>我们的实现里:<code>isControlled && defaultValue !== undefined</code> 时会<strong>直接抛错</strong>。<br>
+<strong>为什么这是 bug</strong>:controlled 模式下,父组件的 <code>val</code> 才是真理之源;<code>defaultValue</code> 永远不会被读到。混用会让阅读者疑惑"到底谁负责这个 state"。<br>
+修:删掉 <code>defaultValue</code>,或者改成完全 uncontrolled(<code>defaultValue</code> + 不用 <code>value</code>)。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — Headless 真正的优势</h3>
+<p>有人说"Headless 组件就是不带样式的组件"。准确吗?</p>
+<details>
+<summary>看答案</summary>
+<p>不准确。<strong>Headless 的核心是"行为完全暴露、样式完全交给消费方"</strong>。它返回的不是 DOM,而是<strong>props 集合 + 状态</strong>——这些 props 包含键盘交互、ARIA 属性、focus 管理。<br>
+不带样式但返回 DOM 的组件(只去 className)不叫 Headless,叫"没写样式的组件"。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — 三模式组合</h3>
+<p>Shadcn 的 <code>&lt;Dialog&gt;</code> 同时用了三个模式,具体在哪?</p>
+<details>
+<summary>看答案</summary>
+<p>(1) <strong>Compound</strong>:<code>Dialog.Trigger</code> / <code>Dialog.Content</code> / <code>Dialog.Title</code> 等子组件通过 Context 共享 dialog state。<br>
+(2) <strong>Control Props</strong>:<code>open</code> / <code>onOpenChange</code> 让父组件控制开关状态;同时也支持 <code>defaultOpen</code>(非受控)。<br>
+(3) <strong>Headless</strong>:Radix Dialog 内部处理 focus trap、ESC 关闭、滚动锁定、ARIA;消费方只管样式和内容。<br>
+这是"三模式合一"的真实工业实例。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — Hook 命名</h3>
+<p>你的自定义 hook 接收一个 <code>bookId</code> 并暴露添加书签、删除书签、查询收藏状态的能力。命名?</p>
+<details>
+<summary>看答案</summary>
+<p><code>useBookmarkActions</code> 或 <code>useBookmarks(bookId)</code>。<br>
+判断标准:<br>
+(1) 必须 <code>use</code> 开头;<br>
+(2) 描述"做什么"而不是"如何实现";<br>
+(3) <code>useBookmark</code> 太泛(单数 vs 复数?);<code>useAddBookmark</code> 太具体。<br>
+<strong>Rule of thumb</strong>:hook 名回答"我能用它做什么",不回答"它内部怎么实现的"。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li><code>BookCard</code> + 子组件到位,用 Context 共享 state,<code>useBookCard</code> 在作用域外抛错</li>
+  <li><code>ControlledInput</code> 兼容 controlled / uncontrolled,生产环境保留互斥检查</li>
+  <li><code>useToggle</code> 在 <code>shared/hooks/</code>,返回 <code>buttonProps</code> 包含 ARIA</li>
+  <li>能在 30 秒内讲清"Compound / Control Props / Headless 各解决什么问题"</li>
+  <li>理解为什么 Render Props 和 HOC 已被 hook 取代</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问打断我</strong>。本节涉及"Kent C. Dodds 的 prop collections / state reducer 模式""Radix 内部实现细节""Headless 与 Compound 在大型组件库中的取舍"——任何一点都可以展开。或者继续 Lesson 0005(Refs / Portal / Error Boundary / Suspense 基础)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="./0003-hooks-advanced.html">← Lesson 0003</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<footer class="footer">
+Lesson 0004 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。下一课 Lesson 0005 进入"组件底层机制":<code>ref</code> 的转发、Portal 跳出容器、Error Boundary 兜底、Suspense 与 fallback 的关系。
+</footer>
+
+</article>
+</body>
+</html>

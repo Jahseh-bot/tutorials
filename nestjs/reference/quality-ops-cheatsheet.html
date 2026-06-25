@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>质量与运维速查（API Docs / Testing / Observability / Deployment）</title>
+<style>
+  body { font-family: "ETBembo", Georgia, serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; font-size: 16px; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  pre { background: #faf7f2; border-left: 3px solid #b04848; padding: 12px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  code { font-family: "JetBrains Mono", monospace; background: #faf7f2; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  pre code { background: transparent; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid #d8d8d8; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #faf7f2; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+  blockquote { border-left: 3px solid #d8d8d8; padding: 4px 16px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>质量与运维速查</h1>
+<p>对应 <a href="../lessons/0016-api-docs.html">0016</a> · <a href="../lessons/0017-testing.html">0017</a> · <a href="../lessons/0018-observability-deployment.html">0018</a>。</p>
+
+<h2>Swagger 装饰器速查</h2>
+<pre><code>@ApiTags('Users')              // 控制器分组
+@ApiOperation({ summary })     // 方法说明
+@ApiResponse({ status, type }) // 响应
+@ApiBearerAuth()               // 需要 Bearer token
+@ApiProperty({ example, type }) // DTO 字段</code></pre>
+
+<h2>测试金字塔</h2>
+<table>
+<tr><th>层级</th><th>数量</th><th>速度</th><th>工具</th></tr>
+<tr><td>Unit</td><td>80%</td><td>ms</td><td>Jest</td></tr>
+<tr><td>Integration</td><td>15%</td><td>秒</td><td>Jest + Testcontainers</td></tr>
+<tr><td>E2E</td><td>5%</td><td>十秒+</td><td>Supertest</td></tr>
+</table>
+
+<h2>RED 指标</h2>
+<table>
+<tr><th>指标</th><th>含义</th><th>Prometheus</th></tr>
+<tr><td>Rate</td><td>每秒请求</td><td><code>http_requests_total</code></td></tr>
+<tr><td>Errors</td><td>每秒错误</td><td><code>{status=~"5.."}</code></td></tr>
+<tr><td>Duration</td><td>延迟分布</td><td><code>http_request_duration_seconds</code> histogram</td></tr>
+</table>
+
+<h2>Health Check</h2>
+<table>
+<tr><th>端点</th><th>用途</th><th>K8s</th></tr>
+<tr><td>/health/live</td><td>进程活着</td><td>livenessProbe（失败重启）</td></tr>
+<tr><td>/health/ready</td><td>能服务请求</td><td>readinessProbe（失败摘流）</td></tr>
+</table>
+
+<h2>Docker 多阶段构建</h2>
+<pre><code>FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build &amp;&amp; npm prune --production
+
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+USER node
+EXPOSE 3000
+CMD ["node", "dist/main.js"]</code></pre>
+
+<h2>Graceful Shutdown</h2>
+<pre><code>// main.ts
+app.enableShutdownHooks();
+
+// K8s manifest
+spec:
+  terminationGracePeriodSeconds: 30
+  containers:
+  - name: app
+    lifecycle:
+      preStop:
+        exec:
+          command: ["sh", "-c", "sleep 10"]</code></pre>
+
+<h2>CI 配置</h2>
+<table>
+<tr><th>阶段</th><th>内容</th></tr>
+<tr><td>Pre-commit</td><td>lint + 受影响单测</td></tr>
+<tr><td>PR</td><td>全部单测 + 集成</td></tr>
+<tr><td>Main 合并后</td><td>全部 + E2E + 契约测试</td></tr>
+<tr><td>部署前</td><td>migration dry-run + smoke</td></tr>
+</table>
+
+<div class="nav">
+  <a href="../lessons/0016-api-docs.html">← 0016</a> · <a href="../lessons/0018-observability-deployment.html">0018 →</a>
+</div>
+
+</body>
+</html>

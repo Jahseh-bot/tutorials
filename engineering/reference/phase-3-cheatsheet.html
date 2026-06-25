@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 3 速查表 — 构建与基础设施</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7;--good:#5a7a4a;--bad:#a04040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:16px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.6;color:var(--ink);background:var(--paper);max-width:780px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+  header{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:2rem}
+  .eyebrow{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:1.7rem;font-weight:600;margin:.4rem 0 .3rem}
+  h2{font-size:1.2rem;margin:2rem 0 .7rem;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+  p{margin:.6rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1rem 1.2rem}
+  .card-label{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem;letter-spacing:.05em}
+  .ok{color:var(--good);font-weight:600}
+  .no{color:var(--bad);font-weight:600}
+  ul{margin:.5rem 0 .5rem 1.3rem}
+  li{margin:.25rem 0}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.85em;background:#f3ede1;padding:.05em .3em;border-radius:2px}
+  .footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:3rem;border-top:1px solid var(--rule);padding-top:1.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Reference · Phase 3 速查表</div>
+  <h1>构建与基础设施 · 8 节课核心</h1>
+</header>
+
+<h2>🎯 一句话主线</h2>
+<p>从"会用一个构建工具"升级到"<em>能搭建完整工程基建</em>"——构建、Monorepo、微前端、CI/CD、依赖、脚手架全套。</p>
+
+<h2>📐 8 个核心工具</h2>
+
+<div class="grid">
+<div class="card">
+<div class="card-label">1 · 构建工具深度</div>
+<p>AST / Module Graph / HMR 协议<br>
+→ Vite 按需编译快，Rspack 兼容 Webpack</p>
+</div>
+
+<div class="card">
+<div class="card-label">2 · 决策矩阵</div>
+<p>4 维度：团队规模 / 项目规模 / 存量依赖 / SSR 需求<br>
+→ 选 Rspack 还是 Vite 看这 4 个</p>
+</div>
+
+<div class="card">
+<div class="card-label">3 · Monorepo 判断</div>
+<p>3 个"是"才上：2+ 项目复用 / 团队 5+ / 边界清晰<br>
+→ Pnpm + Turborepo 是小公司首选</p>
+</div>
+
+<div class="card">
+<div class="card-label">4 · 微前端 3 问</div>
+<p>3+ 团队 / 边界清晰 / 有基建团队<br>
+→ 否则别上，它是组织问题不是技术问题</p>
+</div>
+
+<div class="card">
+<div class="card-label">5 · 渐进式迁移</div>
+<p>Strangler Fig：老系统继续跑，新功能慢慢替换<br>
+→ <em>先建共存机制</em>，再迁内容</p>
+</div>
+
+<div class="card">
+<div class="card-label">6 · CI/CD 5 阶段</div>
+<p>lint → 测试 → 构建 → E2E → 部署<br>
+→ Hash 文件名让 CDN 回滚 1 分钟</p>
+</div>
+
+<div class="card">
+<div class="card-label">7 · 依赖治理</div>
+<p>lockfile 必须提交 / SemVer / overrides<br>
+→ 加依赖前 4 问：价值、能否自写、生态、维护</p>
+</div>
+
+<div class="card">
+<div class="card-label">8 · 脚手架</div>
+<p>项目模板 + 代码生成器（Plop）<br>
+→ 3 层：模板 / 代码生成 / 完整平台</p>
+</div>
+</div>
+
+<h2>🚦 决策红线</h2>
+
+<table>
+<thead><tr><th style="width:50%">做这件事 ✅</th><th>不这样做 ❌</th></tr></thead>
+<tbody>
+<tr><td>当前构建能接受就先 profile 优化</td><td class="no">为了"用新工具"而换</td></tr>
+<tr><td>2+ 项目复用 + 团队 5+ 才上 monorepo</td><td class="no">3 人小团队硬上 monorepo</td></tr>
+<tr><td>3+ 团队 + 边界清晰才上微前端</td><td class="no">小团队或没边界就上微前端</td></tr>
+<tr><td>渐进式迁移老系统</td><td class="no">"重写"</td></tr>
+<tr><td>CDN 部署用 hash 文件名</td><td class="no">用 main.js 覆盖部署</td></tr>
+<tr><td>lockfile 提交 Git</td><td class="no">lockfile 加 .gitignore</td></tr>
+<tr><td>脚手架配 owner 持续维护</td><td class="no">脚手架写完扔一边</td></tr>
+</tbody>
+</table>
+
+<h2>🧠 关键反直觉</h2>
+<ul>
+<li>微前端解决的是<em>组织问题</em>，不是技术问题
+<li>迁移是<em>渐进替换</em>，不是重写
+<li>Hash 文件名是<em>为了回滚</em>，不是性能
+<li>Lockfile <em>不是可选项</em>，是工程基线
+<li>脚手架 <em>引导不限制</em>，给逃生通道
+</ul>
+
+<h2>🧰 工具命令清单</h2>
+<ul>
+<li><code>npx madge --circular src/</code> — 循环依赖
+<li><code>npx webpack-bundle-analyzer</code> — Bundle 分析
+<li><code>npx vite-bundle-visualizer</code> — Vite 分析
+<li><code>npm audit</code> / <code>snyk test</code> — 安全扫描
+<li><code>npm outdated</code> — 依赖过期
+<li><code>npx depcruise</code> — 依赖规则
+<li><code>npx plop</code> — 代码生成
+<li><code>npx turbo run build</code> — 任务编排
+</ul>
+
+<div class="footer">
+<p>Phase 3 共 8 课 / 当前进度 100%<br>
+完整内容：<code>../lessons/0017-0024</code><br>
+下一阶段：Phase 4 · 质量与稳定性 · 8 课</p>
+</div>
+</body>
+</html>

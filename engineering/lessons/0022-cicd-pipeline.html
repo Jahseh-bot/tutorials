@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 22 课：CI/CD 流水线 — 单元/集成/E2E/灰度/回滚</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 22 课 · Phase 3 构建与基础设施</div>
+  <h1>CI/CD 流水线<br>单元/集成/E2E/灰度/回滚</h1>
+  <div class="subtitle">从 Git Push 到生产上线的完整链路</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>CI/CD 流水线是<em>架构师最被低估的产出</em>。一套好流水线能把"上线"从 1 周变成 10 分钟。本课讲一条<em>完整</em>的前端流水线该长什么样。</p>
+
+<h2>一、CI vs CD 的精确含义</h2>
+
+<p>很多人混用 CI/CD。准确区分：</p>
+<ul>
+  <li><strong>CI（Continuous Integration，持续集成）</strong>：每次代码合入都自动构建+测试。</li>
+  <li><strong>CD（Continuous Deployment，持续部署）</strong>：测试通过后自动部署到生产。</li>
+  <li><strong>CD（Continuous Delivery，持续交付）</strong>：测试通过后构建"可发布产物"，部署是<em>手动触发</em>。</li>
+</ul>
+<p>大部分团队应该做 <em>CI + 持续交付</em>。是否持续部署看业务容忍度（金融、医疗不适合）。</p>
+
+<h2>二、完整流水线设计</h2>
+
+<p>一条成熟的前端流水线分 5 个阶段：</p>
+
+<pre><code>1. 触发（PR/Merge）
+   ↓
+2. 静态检查（lint、类型、format）
+   ↓
+3. 单元测试 + 集成测试
+   ↓
+4. 构建（生产产物）
+   ↓
+5. E2E 测试
+   ↓
+6. 部署（dev → staging → 生产）</code></pre>
+
+<h3>阶段 1：静态检查</h3>
+<p>工具链：<code>ESLint</code> + <code>TypeScript</code> + <code>Prettier</code> + <code>stylelint</code>。<br>
+<em>成本最低、价值最高</em>——大多数 bug 在这里就拦住了。</p>
+
+<h3>阶段 2：测试金字塔</h3>
+
+<p>Kent C. Dodds 的经典测试金字塔：</p>
+<pre><code>        /\
+       /  \      E2E（少量）：Playwright/Cypress
+      /────\     集成（中等）：React Testing Library
+     /      \    单元（大量）：Vitest/Jest
+    /────────\</code></pre>
+
+<p>比例建议：<em>单元 70% / 集成 20% / E2E 10%</em>。<br>
+E2E 慢、脆、贵，<em>只测核心业务流</em>。</p>
+
+<h3>阶段 3：构建</h3>
+<p>注意 3 件事：</p>
+<ul>
+  <li>产物<em>包含版本号 / git commit hash</em>（回滚时知道哪个版本）</li>
+  <li><em>SourceMap 上传到监控平台</em>（Sentry / 自建）</li>
+  <li>构建缓存<em>跨 CI 任务复用</em>（Turbo / Nx 缓存）</li>
+</ul>
+
+<h3>阶段 4：部署策略</h3>
+
+<div class="callout">
+<div class="callout-label">蓝绿部署</div>
+<p>同时跑 v1 和 v2 集群，切换流量。回滚快（切回 v1），但要<em>双倍资源</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">金丝雀发布</div>
+<p>v2 先给 1-5% 流量，观察后逐步放大。100% 后下掉 v1。资源占用小，<em>主流方案</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">滚动发布</div>
+<p>逐个节点替换。Kubernetes 默认行为。前端 CDN 不太适用。</p>
+</div>
+
+<h2>三、CDN 部署的前端特有模式</h2>
+
+<p>前端是静态资源，<em>CDN 部署</em>是天然选择：</p>
+<ul>
+  <li>构建产物上传到 CDN（阿里云 OSS / AWS S3 / CloudFlare）</li>
+  <li>文件名带<em>内容哈希</em>（如 <code>main.a3b2c1.js</code>）</li>
+  <li>旧文件<em>永久保留</em>（回滚 = 切回旧 URL）</li>
+  <li>HTML 入口文件<em>短期缓存</em>（5 分钟），资源文件<em>长期缓存</em>（1 年）</li>
+</ul>
+<p>这是<em>前端零停机发布</em>的标准做法。</p>
+
+<h2>四、回滚机制设计</h2>
+
+<p>好的回滚机制应该：</p>
+<ol>
+  <li><strong>1 分钟内可触发</strong>（按钮或命令）</li>
+  <li><strong>不需要重新构建</strong>（用旧版本 CDN 文件）</li>
+  <li><strong>保留事故现场</strong>（不要直接删除出问题的版本）</li>
+  <li><strong>自动触发</strong>：监控到错误率飙升时自动回滚</li>
+</ol>
+<p>一个常见反模式：<em>用同一个文件名覆盖部署</em>。这导致回滚时旧版本文件已被覆盖。<em>必须用 hash 文件名</em>。</p>
+
+<h2>五、监控的最小集</h2>
+
+<p>CD 不应只有"部署"，还应包括"部署后观察"：</p>
+<ul>
+  <li>5 分钟内：观察错误率（<em>异常上升 = 立即回滚</em>）</li>
+  <li>30 分钟内：观察核心业务指标（转化率、跳出率）</li>
+  <li>24 小时内：观察 Web Vitals（LCP、FID、CLS）</li>
+</ul>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：测试金字塔的推荐比例是？</div>
+<label class="quiz-opt">A. E2E 70% / 集成 20% / 单元 10%</label>
+<label class="quiz-opt">B. 单元 70% / 集成 20% / E2E 10%</label>
+<label class="quiz-opt">C. 平均分配</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。单元测试快、便宜、精确，写最多。E2E 慢、脆、贵，只覆盖核心业务流。集成测试居中。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：CDN 部署为什么必须用 hash 文件名？</div>
+<label class="quiz-opt">A. 性能优化</label>
+<label class="quiz-opt">B. 覆盖部署会导致无法回滚</label>
+<label class="quiz-opt">C. SEO 需求</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。如果用 <code>main.js</code> 覆盖部署，旧版本内容已丢失。hash 文件名（<code>main.a3b2c1.js</code>）保证旧版本文件永久保留，回滚 = 切回旧 URL。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>检查你的 CI 配置——5 个阶段都覆盖了吗？</li>
+  <li>看你的构建产物——文件名带 hash 吗？</li>
+  <li>找你的"上次事故"——回滚花了多少时间？</li>
+  <li>用一句话写下："我现在的发布链路，最弱的一环是什么"。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"依赖管理与供应链"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Continuous Delivery》Jez Humble &amp; David Farley</strong>——CD 圣经，前端看"部署流水线"章节即可。</p>
+<p>实操：<em>《Google SRE Book》</em> 第 8 章"Release Engineering"——大厂发布实践。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 23 课 · 依赖管理与供应链</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

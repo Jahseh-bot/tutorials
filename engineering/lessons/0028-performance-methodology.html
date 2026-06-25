@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 28 课：性能优化方法论 — 4 个维度</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 28 课 · Phase 4 质量与稳定性</div>
+  <h1>性能优化方法论<br>4 个维度的指标与手段</h1>
+  <div class="subtitle">性能优化不是"让代码更快"，是"让指标更好"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>性能优化最容易陷入的陷阱是"<em>我想优化哪就优化哪</em>"。正确的方法是：<em>看指标 → 找瓶颈 → 优化</em>。本课给你 4 个维度的系统化框架。</p>
+
+<h2>一、性能优化的 4 个维度</h2>
+
+<div class="callout">
+<div class="callout-label">维度 1 · 加载性能（Load）</div>
+<p>页面从空白到完整可见的速度。<br>
+关键指标：FCP、LCP、TTFB、Speed Index。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">维度 2 · 运行时性能（Runtime）</div>
+<p>页面已经显示后，操作响应的速度。<br>
+关键指标：INP、Long Tasks、Frame Rate。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">维度 3 · 内存性能（Memory）</div>
+<p>页面长时间运行的稳定性。<br>
+关键指标：JS Heap Size、DOM Nodes、内存泄漏。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">维度 4 · 网络性能（Network）</div>
+<p>资源传输的效率。<br>
+关键指标：请求数、传输大小、缓存命中率。</p>
+</div>
+
+<h2>二、加载性能优化 5 板斧</h2>
+
+<ol>
+  <li><strong>减小体积</strong>：Tree-shaking、按需引入、代码分割（lazy import）、压缩（Terser）</li>
+  <li><strong>减少请求</strong>：HTTP/2、雪碧图、内联关键资源、合并小图标</li>
+  <li><strong>缓存策略</strong>：HTML 短缓存（5min）+ 静态资源长缓存（1y）+ 内容哈希文件名</li>
+  <li><strong>预加载</strong>：<code>&lt;link rel="preload"&gt;</code>、<code>&lt;link rel="prefetch"&gt;</code>、preconnect</li>
+  <li><strong>关键路径优化</strong>：SSR / SSG / 骨架屏</li>
+</ol>
+
+<h2>三、运行时性能优化 5 板斧</h2>
+
+<ol>
+  <li><strong>避免不必要渲染</strong>：React.memo、useMemo、useCallback、selector 精确订阅</li>
+  <li><strong>列表虚拟化</strong>：超过 1000 条用 <code>react-window</code> / <code>virtua</code></li>
+  <li><strong>拆分长任务</strong>：Long Task &gt; 50ms 拆成多个小任务（scheduler、setTimeout）</li>
+  <li><strong>避免强制同步布局</strong>：读写 DOM 分离、用 <code>requestAnimationFrame</code></li>
+  <li><strong>Web Worker</strong>：CPU 密集型任务（计算、解析）放 Worker</li>
+</ol>
+
+<h2>四、内存性能 3 重点</h2>
+
+<ol>
+  <li><strong>避免闭包陷阱</strong>：事件监听器、定时器、订阅要解绑</li>
+  <li><strong>避免大对象常驻</strong>：缓存用 WeakMap、缓存大小限制、LRU 淘汰</li>
+  <li><strong>定期 heap snapshot</strong>：Chrome DevTools → Memory → Heap Snapshot</li>
+</ol>
+
+<h2>五、网络性能 3 重点</h2>
+
+<ol>
+  <li><strong>CDN 加速</strong>：静态资源全部 CDN + 边缘缓存</li>
+  <li><strong>HTTP/2 或 HTTP/3</strong>：多路复用、头部压缩、连接复用</li>
+  <li><strong>图片优化</strong>：WebP / AVIF、懒加载、响应式图片、CDN 实时压缩</li>
+</ol>
+
+<h2>六、优化的优先级公式</h2>
+
+<p>用"<em>投入产出比</em>"给优化项排序：</p>
+<blockquote>
+<strong>优先级 = (用户受影响比例) × (性能差距) / (优化成本)</strong>
+</blockquote>
+<p>例：</p>
+<ul>
+  <li>主 chunk 从 500KB 优化到 200KB（影响 100% 用户，差距大，成本低）→ <em>高优先级</em></li>
+  <li>详情页动画从 16ms 优化到 8ms（影响 0.1% 用户，差距小，成本高）→ <em>低优先级</em></li>
+</ul>
+
+<h2>七、4 个常见误判</h2>
+
+<div class="callout">
+<div class="callout-label">误判 1 · "加了 CDN 性能就好了"</div>
+<p>CDN 解决<em>网络传输</em>，不解决<em>资源体积大</em>。500KB 资源用 CDN 还是 500KB。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误判 2 · "用 Web Worker 一定更快"</div>
+<p>Worker 启动有开销（10-50ms）。小任务反而更慢。只对 &gt; 50ms 的任务用。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误判 3 · "压缩图片能省很多"</div>
+<p>如果用户都在 4G/5G + 高端机上，图片不是瓶颈。先看指标再优化。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误判 4 · "无限制加缓存"</div>
+<p>缓存占用内存，太多反而导致 GC 频繁。LRU 限制大小。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：性能优化的第一步是什么？</div>
+<label class="quiz-opt">A. 加 CDN</label>
+<label class="quiz-opt">B. 看指标、找瓶颈</label>
+<label class="quiz-opt">C. 换框架</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。没有指标的优化就是盲优化。先用 Lighthouse / WebPageTest / RUM 数据定位瓶颈，再针对性优化。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：列表超过多少条应该虚拟化？</div>
+<label class="quiz-opt">A. 100</label>
+<label class="quiz-opt">B. 1000</label>
+<label class="quiz-opt">C. 10000</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。1000 条是个常用阈值。10000 条必须虚拟化，否则卡到无法交互。100 条以内直接渲染就行。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>用 Lighthouse 跑一遍你项目，看 4 个指标分数。</li>
+  <li>对每个低分指标，记下"<em>为什么低</em>"。常见：图片未压缩、JS 太大、阻塞渲染、缓存策略差。</li>
+  <li>列出<em>3 个你能做的优化</em>，按"投入产出比"排序。</li>
+  <li>选 1 个加到下个迭代的 backlog。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"大列表与虚拟滚动"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《High Performance Browser Networking》</strong> Ilya Grigorik——网络性能圣经，前端工程师必读。</p>
+<p>实操：<em>《Web Performance Calendar》</em>（<a href="https://calendar.perfplanet.com">calendar.perfplanet.com</a>）—— 每年最佳实践合集。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 29 课 · 大列表与虚拟滚动 — 万级数据方案</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

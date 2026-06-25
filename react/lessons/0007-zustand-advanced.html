@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0007 · Zustand 进阶 (middleware / persist / slices / loader 协作)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0007 · Zustand</div>
+  <h1>Zustand 进阶:middleware / 持久化 / slices / 协作模式</h1>
+  <div class="sub">让 Store 在生产里活下来 —— 持久化、跨标签同步、规模拆分、与 Router 的边界</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>Lesson 0006 留的几个窟窿</li>
+    <li><code>persist</code> middleware —— 状态活过刷新</li>
+    <li><code>immer</code> middleware —— 写起来不疼的深更新</li>
+    <li><code>devtools</code> middleware —— 看见每一次变化</li>
+    <li><code>subscribeWithSelector</code> —— React 之外也能订阅</li>
+    <li>slices 模式 —— 拆分长大的 Store</li>
+    <li>React Router loader × Zustand —— 边界与协作</li>
+    <li>SSR 安全与测试基线</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0006 的 Store 只能活在内存里。这一课让 Shelf 的书籍、阅读进度、笔记在刷新后还在,跨浏览器标签能同步,Store 长大后还能拆得开,并且搞清楚它和 React Router loader 的边界 —— 什么时候用哪个。</p>
+  <p><strong>本课 commit 之后你会有</strong>:<code>persist</code> 持久化、<code>immer</code> 深更新、<code>devtools</code> 时间旅行、跨标签同步、<code>books</code> + <code>reading</code> 两个 slice、loader 种子一次性回填。</p>
+</blockquote>
+
+<h2>1. Lesson 0006 留的几个窟窿</h2>
+
+<p>Lesson 0006 末我们长这样:</p>
+
+<pre><code><span class="cmt">// src/features/books/store.ts</span>
+<span class="kw">export const</span> useBooksStore = create&lt;BooksState&gt;()<span class="fn">((</span>set, get<span class="fn">)</span> =&gt; <span class="fn">({</span>
+  books: [],
+  addBook: (input) =&gt; <span class="fn">set</span>((s) =&gt; ({ books: [...s.books, ...] })),
+  <span class="cmt">// ...</span>
+<span class="fn">}))</span>;</code></pre>
+
+<p>生产里立刻撞到的几堵墙:</p>
+
+<ul>
+  <li><strong>F5 之后空</strong>:浏览器刷新后 <code>books: []</code>。Shelf 要存用户私藏,持久化是 P0。</li>
+  <li><strong>深更新很痛</strong>:<code>state.books[i].notes[k].text = ...</code> 这种写法,展开三次就眼花。</li>
+  <li><strong>调试靠 console.log</strong>:看不到谁改了 books、改了什么、之前是什么。</li>
+  <li><strong>React 之外不能订阅</strong>:想在加书时弹 Toast、在窗口关闭时埋点 —— selector 在 React 之外用不了。</li>
+  <li><strong>Store 越长越胖</strong>:一个文件管 books + reading + settings + tags,三个月后没人想碰。</li>
+  <li><strong>和 loader 关系不清</strong>:library 页要不要 loader?要不要 Zustand?到底谁负责?</li>
+</ul>
+
+<p>Zustand 的 middleware 就是这六堵墙各自的解法。本课一堵一堵地拆。</p>
+
+<h2>2. <code>persist</code> middleware —— 状态活过刷新</h2>
+
+<h3>2.1 最简形态</h3>
+
+<pre><code><span class="kw">import</span> { create } <span class="kw">from</span> <span class="str">'zustand'</span>;
+<span class="kw">import</span> { persist, createJSONStorage } <span class="kw">from</span> <span class="str">'zustand/middleware'</span>;
+
+<span class="kw">export const</span> useBooksStore = create&lt;BooksState&gt;()<span class="fn">(</span>
+  <span class="fn">persist</span>(
+    (set, get) =&gt; ({
+      books: [],
+      addBook: (input) =&gt; <span class="fn">set</span>((s) =&gt; ({ books: [...s.books, ...] })),
+    }),
+    {
+      name: <span class="str">'shelf-books'</span>,           <span class="cmt">// localStorage 的 key</span>
+      version: <span class="num">1</span>,                       <span class="cmt">// schema 版本号</span>
+      storage: <span class="fn">createJSONStorage</span>(() =&gt; localStorage),
+    },
+  ),
+);</code></pre>
+
+<p>默认 storage 就是 localStorage,显式写 <code>createJSONStorage</code> 的好处是:<strong>你能换</strong> —— sessionStorage、IndexedDB(<code>idb-keyval</code>)、自实现的 AsyncStorage,接口长得一样。</p>
+
+<h3>2.2 <code>partialize</code>:只持久化你想要的</h3>
+
+<p>很多状态是"派生/临时"的,不该写盘:</p>
+
+<pre><code>{
+  name: <span class="str">'shelf-books'</span>,
+  <span class="hl">partialize</span>: (state) =&gt; ({
+    <span class="cmt">// 只存 books,不存 actions(actions 本来就不存)</span>
+    <span class="cmt">// 也不存 isLoading / lastError / searchQuery 这种瞬时状态</span>
+    books: state.books,
+  }),
+}</code></pre>
+
+<blockquote class="callout tip">
+  <p><strong>原则</strong>:action 不需要 partialize(本来就不会被序列化)。<code>partialize</code> 用来排除瞬时 UI 状态、loading/error、search query、未提交的表单草稿。</p>
+</blockquote>
+
+<h3>2.3 <code>version</code> + <code>migrate</code>:Schema 演化不丢数据</h3>
+
+<p>假设 v1 的 <code>Book</code> 有 <code>title</code>,v2 拆成 <code>title</code> + <code>subtitle</code>。用户已经存了 v1 的数据,怎么无痛升级?</p>
+
+<pre><code>{
+  name: <span class="str">'shelf-books'</span>,
+  version: <span class="num">2</span>,
+  migrate: (persistedState, oldVersion) =&gt; {
+    <span class="kw">if</span> (!persistedState) <span class="kw">return</span> persistedState;
+
+    <span class="kw">if</span> (oldVersion &lt; <span class="num">2</span>) {
+      <span class="cmt">// 把旧的 title 字段升级为 { title, subtitle }</span>
+      persistedState.books = persistedState.books.<span class="fn">map</span>((b) =&gt; ({
+        ...b,
+        subtitle: b.subtitle ?? <span class="str">''</span>,
+      }));
+    }
+
+    <span class="kw">return</span> persistedState;
+  },
+}</code></pre>
+
+<p><code>migrate</code> 只会在 localStorage 里的 <code>version</code> 小于你 Store 当前 <code>version</code> 时触发一次,触发后写回新版本号。永远别在 <code>migrate</code> 里 throw —— 一个用户一个版本号,你在 production 没法调试。</p>
+
+<h3>2.4 JSON 序列化的暗坑</h3>
+
+<table>
+  <tr><th>类型</th><th>JSON.stringify 之后</th><th>后果</th></tr>
+  <tr><td><code>Date</code></td><td>ISO 字符串</td><td>反序列化是 string,不是 Date</td></tr>
+  <tr><td><code>Map</code> / <code>Set</code></td><td><code>{}</code></td><td><strong>数据全丢,无报错</strong></td></tr>
+  <tr><td><code>undefined</code></td><td>字段消失</td><td>对象少字段</td></tr>
+  <tr><td>function / Symbol</td><td>消失</td><td>无影响(本就不该存)</td></tr>
+  <tr><td><code>BigInt</code></td><td><code>TypeError</code></td><td>整个 store 持久化失败</td></tr>
+  <tr><td>循环引用</td><td><code>TypeError</code></td><td>整个 store 持久化失败</td></tr>
+</table>
+
+<p>Shelf 的 <code>Book.createdAt</code> 现在的 <code>number</code>(<code>Date.now()</code>)没问题。但如果你将来用 <code>Date</code> 对象,记得自己写 <code>reviver</code> / <code>replacer</code>,或者干脆保持时间戳。</p>
+
+<h3>2.5 <code>skipHydration</code> + 手动 rehydrate</h3>
+
+<p>persist 默认在 <strong>createStore 时就同步读 localStorage</strong>。大多数 SPA 没问题,但有两种情况你得手动:</p>
+
+<ul>
+  <li>SSR 下,客户端拿到 hydration mismatch(服务器没有 localStorage,客户端突然冒出一堆书)</li>
+  <li>你想在用户登录后才加载某段状态</li>
+</ul>
+
+<pre><code><span class="cmt">// store</span>
+{
+  name: <span class="str">'shelf-books'</span>,
+  <span class="hl">skipHydration</span>: <span class="kw">true</span>,
+}
+
+<span class="cmt">// 组件内</span>
+<span class="kw">import</span> { useEffect } <span class="kw">from</span> <span class="str">'react'</span>;
+
+<span class="kw">function</span> <span class="fn">App</span>() {
+  useEffect(() =&gt; {
+    <span class="hl">useBooksStore.persist.rehydrate()</span>;
+  }, []);
+  ...
+}</code></pre>
+
+<blockquote class="callout warn">
+  <p>Shelf 目前是 Vite SPA,不需要 SSR —— 但记住这个开关。哪天你想把 Shelf 部署成静态 HTML 预渲染或者搬到 Remix,这个开关救你一命。</p>
+</blockquote>
+
+<h2>3. <code>immer</code> middleware —— 写起来不疼的深更新</h2>
+
+<h3>3.1 没有 immer 的样子</h3>
+
+<pre><code><span class="cmt">// 给某本书的某条笔记改文字</span>
+updateNote: (bookId, noteId, text) =&gt; <span class="fn">set</span>((s) =&gt; ({
+  books: s.books.<span class="fn">map</span>((b) =&gt;
+    b.id !== bookId ? b : {
+      ...b,
+      notes: b.notes.<span class="fn">map</span>((n) =&gt;
+        n.id !== noteId ? n : { ...n, text }
+      ),
+    },
+  ),
+})),</code></pre>
+
+<p>嵌套两层就眼花了。三层就抄错。</p>
+
+<h3>3.2 有 immer 的样子</h3>
+
+<pre><code><span class="kw">import</span> { immer } <span class="kw">from</span> <span class="str">'zustand/middleware/immer'</span>;
+
+<span class="kw">export const</span> useBooksStore = create&lt;BooksState&gt;()<span class="fn">(</span>
+  <span class="fn">immer</span>((set) =&gt; ({
+    books: [],
+    updateNote: (bookId, noteId, text) =&gt; <span class="fn">set</span>((state) =&gt; {
+      <span class="kw">const</span> book = state.books.<span class="fn">find</span>((b) =&gt; b.id === bookId);
+      <span class="kw">if</span> (!book) <span class="kw">return</span>;
+      <span class="kw">const</span> note = book.notes.<span class="fn">find</span>((n) =&gt; n.id === noteId);
+      <span class="kw">if</span> (note) note.text = text;
+    }),
+    addNote: (bookId, text) =&gt; <span class="fn">set</span>((state) =&gt; {
+      <span class="kw">const</span> book = state.books.<span class="fn">find</span>((b) =&gt; b.id === bookId);
+      <span class="kw">if</span> (book) book.notes.<span class="fn">push</span>({ id: crypto.randomUUID(), text });
+    }),
+  })),
+);</code></pre>
+
+<p>immer 给你一个"看起来可变"的 draft,内部用 Proxy 拦截所有写操作,最后生成一个 immutable 的新 state。读起来是命令式,React 看到的还是 immutable 引用变化。</p>
+
+<h3>3.3 什么时候用,什么时候别用</h3>
+
+<div class="compare">
+  <div>
+    <h4>用 immer</h4>
+    <ul>
+      <li>嵌套 ≥ 2 层</li>
+      <li>批量改字段(同一对象 3 个以上字段)</li>
+      <li>条件插入 / 移动 / 排序</li>
+      <li>写"局部复杂逻辑"</li>
+    </ul>
+  </div>
+  <div>
+    <h4>别用 immer</h4>
+    <ul>
+      <li>顶层数组追加 / 删除</li>
+      <li>单字段赋值</li>
+      <li>纯替换(set 完全新对象)</li>
+      <li>追求极致首屏(immer 多 ~3KB)</li>
+    </ul>
+  </div>
+</div>
+
+<blockquote class="callout tip">
+  <p><strong>判断口诀</strong>:"展开运算符要嵌套到第几层?" —— 三层以上就该上 immer。</p>
+</blockquote>
+
+<h3>3.4 性能取舍</h3>
+
+<p>immer 的代价在 <strong>draft proxy 的创建 + 结构化拷贝</strong>。对一个 1000 条书的 books 数组做一次单字段改动,immer 比手写 spread 慢约 1.5-2 倍,但仍是亚毫秒级。对 Shelf 这种规模,完全无感。</p>
+
+<p>真要在大数据列表上做高频更新,应该考虑 Jotai 的 atom 细粒度模型,而不是"优化 immer"。</p>
+
+<h2>4. <code>devtools</code> middleware —— 看见每一次变化</h2>
+
+<h3>4.1 接上 Redux DevTools</h3>
+
+<pre><code><span class="kw">import</span> { devtools } <span class="kw">from</span> <span class="str">'zustand/middleware/devtools'</span>;
+
+<span class="kw">export const</span> useBooksStore = create&lt;BooksState&gt;()<span class="fn">(</span>
+  <span class="fn">devtools</span>(
+    <span class="fn">immer</span>((set) =&gt; ({
+      books: [],
+      addBook: (input) =&gt; <span class="fn">set</span>((s) =&gt; ({
+        books: [...s.books, { ...input, id: crypto.randomUUID() }],
+      })),
+    })),
+    { name: <span class="str">'ShelfBooks'</span>, enabled: <span class="kw">import</span>.meta.env.DEV },
+  ),
+);</code></pre>
+
+<p>装好 <a href="https://chrome.google.com/webstore/detail/redux-devtools/lmhkpmbekcpmknklioeibfkpmmfibljd">Redux DevTools</a> 扩展,你会看到一个 <code>ShelfBooks</code> slice:每次 set 是一行 action,带 diff 和 state 历史,可以时间旅行。</p>
+
+<h3>4.2 Action 命名 —— 让时间旅行可读</h3>
+
+<p>默认 action 类型是匿名的 <code>"anonymous"</code>,时间旅行里全是无意义的行。给每个 set 起名字:</p>
+
+<pre><code>addBook: (input) =&gt; <span class="fn">set</span>(
+  (s) =&gt; ({ books: [...s.books, ...] }),
+  <span class="kw">false</span>,           <span class="cmt">// replace flag</span>
+  <span class="hl">'books/add'</span>,     <span class="cmt">// action type</span>
+),</code></pre>
+
+<p>命名约定:用 <code>&lt;slice&gt;/&lt;verb&gt;</code> 形式:<code>books/add</code>、<code>books/update-note</code>、<code>reading/start</code>、<code>reading/finish</code>。这样 devtools 里一眼能扫出"哦,books 被改 4 次,reading 改了 1 次"。</p>
+
+<blockquote class="callout">
+  <p><strong>immer + set 的签名差异</strong>:没用 immer 时 <code>set(partial, replace?, actionType?)</code>;用了 immer 后是 <code>set(recipe, replace?, actionType?)</code>。签名兼容,第三参永远是 action type。</p>
+</blockquote>
+
+<h3>4.3 生产关掉</h3>
+
+<p>devtools middleware 的开销可以忽略,但连接的 WebSocket 句柄在生产留着没意义。</p>
+
+<pre><code>devtools(initializer, {
+  name: <span class="str">'ShelfBooks'</span>,
+  <span class="hl">enabled: import.meta.env.DEV</span>,
+})</code></pre>
+
+<h2>5. <code>subscribeWithSelector</code> —— React 之外也能订阅</h2>
+
+<h3>5.1 订阅特定切片</h3>
+
+<p>普通 <code>store.subscribe(listener)</code> 只能监听"任何字段变化"。加上 middleware 后,可以精细到某个 selector:</p>
+
+<pre><code><span class="kw">import</span> { subscribeWithSelector } <span class="kw">from</span> <span class="str">'zustand/middleware'</span>;
+
+<span class="kw">export const</span> useBooksStore = create&lt;BooksState&gt;()<span class="fn">(</span>
+  <span class="fn">subscribeWithSelector</span>(
+    <span class="fn">devtools</span>(
+      <span class="fn">immer</span>((set) =&gt; ({ ... })),
+      { name: <span class="str">'ShelfBooks'</span> },
+    ),
+  ),
+);
+
+<span class="cmt">// 任何地方(包括组件外、main.tsx、event handler)都可以:</span>
+<span class="kw">const</span> unsubscribe = <span class="fn">useBooksStore.subscribe</span>(
+  (s) =&gt; s.books.length,
+  (length, prevLength) =&gt; {
+    console.<span class="fn">log</span>(<span class="str">`books: </span><span class="hl">${prevLength}</span><span class="str"> → </span><span class="hl">${length}</span><span class="str">`</span>);
+  },
+  { equalityFn: Object.is }, <span class="cmt">// 可选,默认 Object.is</span>
+);</code></pre>
+
+<p>第二个参数是新值,第三个是旧值。这种"派生副作用"放在组件里会污染渲染,放在这里刚刚好。</p>
+
+<h3>5.2 跨标签同步 —— Shelf 的核心需求</h3>
+
+<p>用户在标签 A 加了一本书,标签 B 打开的 Shelf 应该立刻看到。localStorage 的 <code>storage</code> 事件正好为此而生:</p>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+useBooksStore.<span class="fn">subscribe</span>(
+  (s) =&gt; s.books,
+  () =&gt; { <span class="cmt">/* 本标签写的,不需要 rehydrate */</span> },
+);
+
+<span class="hl">window.addEventListener</span>(<span class="str">'storage'</span>, (e) =&gt; {
+  <span class="kw">if</span> (e.key === <span class="str">'shelf-books'</span> &amp;&amp; e.newValue !== e.oldValue) {
+    <span class="hl">useBooksStore.persist.rehydrate()</span>;
+  }
+});</code></pre>
+
+<p>storage 事件 <strong>只在其他标签触发,当前标签不触发</strong>(这是浏览器规范)。所以监听本标签的 set + 监听其他标签的 storage 事件,两个加起来 = 完整跨标签同步。</p>
+
+<blockquote class="callout warn">
+  <p>rehydrate 是同步操作,会触发所有订阅了相关字段的组件重新渲染。对 Shelf 这种几千本书以内的场景没压力;若你将来做的是千万级条目的离线数据库,要考虑节流。</p>
+</blockquote>
+
+<h3>5.3 关闭标签时埋点</h3>
+
+<pre><code>useBooksStore.<span class="fn">subscribe</span>(
+  (s) =&gt; s.books.length,
+  (len, prev) =&gt; {
+    <span class="kw">if</span> (len &gt; prev) analytics.<span class="fn">track</span>(<span class="str">'book_added'</span>);
+  },
+);</code></pre>
+
+<h2>6. slices 模式 —— 拆分长大的 Store</h2>
+
+<h3>6.1 什么时候该拆</h3>
+
+<p>经验法则:单个 store 超过 ~200 行、字段跨 3 个以上"领域"、不同字段的变更频率差异巨大时,拆。例如 Shelf 的 <code>books</code>(低频变更,大对象)和 <code>readingProgress</code>(高频变更,小对象)放在一个 store 里,books 的浅比较会因为 readingProgress 频繁变而失效。</p>
+
+<h3>6.2 拆法:StateCreator + 合并</h3>
+
+<pre><code><span class="kw">import</span> { create, type StateCreator } <span class="kw">from</span> <span class="str">'zustand'</span>;
+<span class="kw">import</span> { devtools, persist, subscribeWithSelector } <span class="kw">from</span> <span class="str">'zustand/middleware'</span>;
+<span class="kw">import</span> { immer } <span class="kw">from</span> <span class="str">'zustand/middleware/immer'</span>;
+
+<span class="cmt">// --- slice 1: books ---</span>
+<span class="kw">export interface</span> <span class="ty">BooksSlice</span> {
+  books: Book[];
+  addBook: (input: BookInput) =&gt; <span class="kw">void</span>;
+  updateBook: (id: <span class="kw">string</span>, patch: Partial&lt;Book&gt;) =&gt; <span class="kw">void</span>;
+  deleteBook: (id: <span class="kw">string</span>) =&gt; <span class="kw">void</span>;
+}
+
+<span class="kw">const</span> <span class="fn">createBooksSlice</span>: StateCreator&lt;
+  AppState,
+  [
+    [<span class="str">'zustand/devtools'</span>, <span class="kw">never</span>],
+    [<span class="str">'zustand/subscribeWithSelector'</span>, <span class="kw">never</span>],
+    [<span class="str">'zustand/persist'</span>, <span class="kw">unknown</span>],
+  ],
+  [],
+  BooksSlice
+&gt; = (set) =&gt; ({
+  books: [],
+  addBook: (input) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ books: [...s.books, { ...input, id: crypto.randomUUID(), createdAt: <span class="fn">Date.now</span>() }] }),
+    <span class="kw">false</span>, <span class="str">'books/add'</span>,
+  ),
+  updateBook: (id, patch) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ books: s.books.<span class="fn">map</span>((b) =&gt; (b.id === id ? { ...b, ...patch } : b)) }),
+    <span class="kw">false</span>, <span class="str">'books/update'</span>,
+  ),
+  deleteBook: (id) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ books: s.books.<span class="fn">filter</span>((b) =&gt; b.id !== id) }),
+    <span class="kw">false</span>, <span class="str">'books/delete'</span>,
+  ),
+});
+
+<span class="cmt">// --- slice 2: reading ---</span>
+<span class="kw">export interface</span> <span class="ty">ReadingSlice</span> {
+  currentlyReading: <span class="kw">string</span> | <span class="kw">null</span>;
+  startReading: (bookId: <span class="kw">string</span>) =&gt; <span class="kw">void</span>;
+  finishBook: (bookId: <span class="kw">string</span>) =&gt; <span class="kw">void</span>;
+  progressByBook: Record&lt;<span class="kw">string</span>, <span class="kw">number</span>&gt;;
+  setProgress: (bookId: <span class="kw">string</span>, pct: <span class="kw">number</span>) =&gt; <span class="kw">void</span>;
+}
+
+<span class="kw">const</span> <span class="fn">createReadingSlice</span>: StateCreator&lt;
+  AppState,
+  [['zustand/devtools', <span class="kw">never</span>], ['zustand/persist', <span class="kw">unknown</span>]],
+  [],
+  ReadingSlice
+&gt; = (set) =&gt; ({
+  currentlyReading: <span class="kw">null</span>,
+  progressByBook: {},
+  startReading: (bookId) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ currentlyReading: bookId, progressByBook: { ...s.progressByBook, [bookId]: <span class="num">0</span> } }),
+    <span class="kw">false</span>, <span class="str">'reading/start'</span>,
+  ),
+  <span class="fn">finishBook</span>: (bookId) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ currentlyReading: <span class="kw">null</span>, progressByBook: { ...s.progressByBook, [bookId]: <span class="num">1</span> } }),
+    <span class="kw">false</span>, <span class="str">'reading/finish'</span>,
+  ),
+  <span class="fn">setProgress</span>: (bookId, pct) =&gt; <span class="fn">set</span>(
+    (s) =&gt; ({ progressByBook: { ...s.progressByBook, [bookId]: pct } }),
+    <span class="kw">false</span>, <span class="str">'reading/progress'</span>,
+  ),
+});
+
+<span class="cmt">// --- 合并 ---</span>
+<span class="kw">export type</span> <span class="ty">AppState</span> = BooksSlice &amp; ReadingSlice;
+
+<span class="kw">export const</span> useStore = create&lt;AppState&gt;()<span class="fn">(</span>
+  <span class="fn">devtools</span>(
+    <span class="fn">persist</span>(
+      <span class="fn">subscribeWithSelector</span>(
+        (...a) =&gt; ({
+          ...<span class="fn">createBooksSlice</span>(...a),
+          ...<span class="fn">createReadingSlice</span>(...a),
+        }),
+      ),
+      {
+        name: <span class="str">'shelf'</span>,
+        version: <span class="num">1</span>,
+        partialize: (s) =&gt; ({ books: s.books, progressByBook: s.progressByBook }),
+      },
+    ),
+    { name: <span class="str">'Shelf'</span> },
+  ),
+);
+
+<span class="cmt">// 暴露给组件使用</span>
+<span class="kw">export const</span> useBooks = () =&gt; useStore((s) =&gt; s.books);
+<span class="kw">export const</span> useReading = () =&gt; useStore((s) =&gt; s.currentlyReading);</code></pre>
+
+<h3>6.3 StateCreator 的四个泛型是什么</h3>
+
+<pre><code>StateCreator&lt;
+  TFullState,                            <span class="cmt">// 整个 store 合并后的类型</span>
+  [Mutators, Mutators, ...],             <span class="cmt">// 中间件元组</span>
+  [],                                    <span class="cmt">// 额外中间件(目前保留 [] 即可)</span>
+  TThisSlice                             <span class="cmt">// 本 slice 自己导出的字段</span>
+&gt;</code></pre>
+
+<p>其中 <code>Mutators</code> 必须显式列出用到的每个 middleware,否则 slice 内部调 <code>set(...)</code> 时类型会丢。最常见的三个元组项就是上面写法。</p>
+
+<blockquote class="callout danger">
+  <p><strong>常见坑</strong>:mutators 元组漏写一个,TypeScript 不报错,但 slice 里 <code>set</code> 的签名退化成基础 <code>set</code>(不带 immer draft、不带 action type)。看起来能跑,debug 起来怀疑人生。每次加 middleware,检查一遍元组。</p>
+</blockquote>
+
+<h3>6.4 middleware 堆叠顺序</h3>
+
+<p>从内到外(从 create 往外)逐层包,运行时从外到内穿透。直觉上:</p>
+
+<pre><code><span class="cmt">// create() 最右是核心 state creator</span>
+<span class="cmt">// 每向左一层包一层 middleware</span>
+create&lt;T&gt;()<span class="fn">(</span>
+  <span class="hl">devtools</span>(
+    <span class="hl">persist</span>(
+      <span class="hl">subscribeWithSelector</span>(
+        <span class="hl">immer</span>(stateCreator),
+        { ... },
+      ),
+      { name: <span class="str">'shelf'</span> },
+    ),
+    { name: <span class="str">'Shelf'</span> },
+  ),
+);</code></pre>
+
+<p>顺序建议:<strong>immer 在最里</strong>(最先处理 draft,最贴近业务逻辑),<strong>persist 包住 immer</strong>(持久化的是 immer 生成的 immutable 结果),<strong>subscribeWithSelector 在 persist 外</strong>(让订阅者看到的是"已 rehydrate"的状态),<strong>devtools 最外</strong>(让所有 set 都进入时间旅行)。</p>
+
+<h2>7. React Router loader × Zustand —— 边界与协作</h2>
+
+<h3>7.1 谁该负责什么</h3>
+
+<table>
+  <tr><th>场景</th><th>用谁</th><th>理由</th></tr>
+  <tr><td>用户能改的东西(books、reading progress)</td><td>Zustand</td><td>需要 client-side mutation + 持久化 + 跨标签同步</td></tr>
+  <tr><td>只读配置(主题预设、快捷键列表)</td><td>Zustand</td><td>也想跨标签同步,放 loader 每次刷新都重新拉没必要</td></tr>
+  <tr><td>首次加载种子数据(初始书籍 / 内置书单)</td><td>Loader</td><td>一次性,SSR 友好,loader 完成后可以丢掉</td></tr>
+  <tr><td>URL 参数(分页、筛选、搜索词)</td><td>URL / loader</td><td>可分享、可后退,不该在 Store</td></tr>
+  <tr><td>Form 提交中状态(loading / error)</td><td>useActionState</td><td>本课后面会讲</td></tr>
+</table>
+
+<p>核心原则:<strong>可序列化的用户数据 → Zustand + persist;URL/参数 → loader/URL;临时 UI 状态 → useState</strong>。</p>
+
+<h3>7.2 Loader 给 Zustand 一次性种子</h3>
+
+<p>假设 Shelf 第一次打开时想塞 5 本示例书:</p>
+
+<pre><code><span class="cmt">// src/router.tsx</span>
+{
+  path: <span class="str">'/'</span>,
+  loader: <span class="kw">async</span> () =&gt; {
+    <span class="kw">const</span> seed = <span class="kw">await</span> <span class="fn">loadSeedBooks</span>();
+    <span class="kw">return</span> { seed };
+  },
+  Component: RootLayout,
+}</code></pre>
+
+<pre><code><span class="cmt">// src/app/RootLayout.tsx</span>
+<span class="kw">import</span> { useLoaderData } <span class="kw">from</span> <span class="str">'react-router'</span>;
+<span class="kw">import</span> { useEffect, useRef } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+
+<span class="kw">function</span> <span class="fn">RootLayout</span>() {
+  <span class="kw">const</span> { seed } = useLoaderData() <span class="kw">as</span> { seed: Book[] };
+  <span class="kw">const</span> seeded = <span class="fn">useRef</span>(<span class="kw">false</span>);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="hl">if</span> (seeded.current) <span class="kw">return</span>;
+    seeded.current = <span class="kw">true</span>;
+    <span class="kw">const</span> { books } = useStore.<span class="fn">getState</span>();
+    <span class="kw">if</span> (books.length === <span class="num">0</span>) {
+      useStore.<span class="fn">setState</span>({ books: seed });
+    }
+  }, [seed]);
+
+  <span class="kw">return</span> &lt;Outlet /&gt;;
+}</code></pre>
+
+<p>三件事保证不重复:</p>
+<ol>
+  <li><code>useRef(false)</code> 防止 React Strict Mode 双调用重复种子</li>
+  <li>检查 <code>books.length === 0</code> —— 用户已经手动加过书就不覆盖</li>
+  <li><code>setState</code> 而不是 action:这是"初始化",不该进 Redux DevTools 时间旅行</li>
+</ol>
+
+<h3>7.3 反模式:同一份数据双源</h3>
+
+<blockquote class="callout danger">
+  <p>不要让 loader 和 Zustand 各自维护一份相同的数据。<strong>一本书只能有一个真相源</strong>:用户能改 → Zustand;不能改 → loader。结果 = Zustand books ∪ loader 只读元数据。</p>
+</blockquote>
+
+<p>判断方法:如果你的组件里同时看到 <code>useLoaderData().books</code> 和 <code>useStore(s =&gt; s.books)</code>,你就有双源风险。</p>
+
+<h2>8. SSR 安全与测试基线</h2>
+
+<h3>8.1 SSR 安全的两个开关</h3>
+
+<p>Vite SPA 不用担心,但如果将来 Shelf 部署成预渲染:</p>
+
+<pre><code><span class="cmt">// 1. 让 storage 在服务端 noop</span>
+storage: <span class="fn">createJSONStorage</span>(() =&gt;
+  <span class="kw">typeof</span> window !== <span class="str">'undefined'</span> ? localStorage : <span class="kw">undefined</span> <span class="kw">as any</span>,
+),
+
+<span class="cmt">// 2. 让创建时不同步 rehydrate</span>
+{ name: <span class="str">'shelf'</span>, <span class="hl">skipHydration: true</span> }</code></pre>
+
+<p>更彻底的方案是为每个请求创建独立 store factory(Next/Remix 推荐),但对 Shelf 用不到。</p>
+
+<h3>8.2 测试:每个用例前重置</h3>
+
+<pre><code><span class="cmt">// src/features/store.test.ts</span>
+<span class="kw">import</span> { beforeEach, describe, expect, it } <span class="kw">from</span> <span class="str">'vitest'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'./store'</span>;
+
+<span class="fn">beforeEach</span>(() =&gt; {
+  useStore.<span class="fn">setState</span>({
+    books: [],
+    currentlyReading: <span class="kw">null</span>,
+    progressByBook: {},
+  });
+});
+
+<span class="fn">describe</span>(<span class="str">'books slice'</span>, () =&gt; {
+  <span class="fn">it</span>(<span class="str">'addBook prepends with id and timestamp'</span>, () =&gt; {
+    useStore.<span class="fn">getState</span>().<span class="fn">addBook</span>({ title: <span class="str">'Crafting Interpreters'</span>, author: <span class="str">'Robert Nystrom'</span> });
+    <span class="kw">const</span> { books } = useStore.<span class="fn">getState</span>();
+    <span class="fn">expect</span>(books).<span class="fn">toHaveLength</span>(<span class="num">1</span>);
+    <span class="fn">expect</span>(books[<span class="num">0</span>].id).<span class="fn">toMatch</span>(<span class="str">/^[0-9a-f-]{36}$/</span>);
+  });
+});</code></pre>
+
+<blockquote class="callout">
+  <p><strong>永远不要</strong>在测试里直接 <code>localStorage.clear()</code> 然后依赖 persist 自动重置 —— persist 是异步副作用,时机不可控。<code>setState(initial)</code> 同步、可读、可重复。</p>
+</blockquote>
+
+<h2>9. 自测题</h2>
+
+<p>做完下面 5 题再翻答案。给自己 1 分钟一题。</p>
+
+<details>
+  <summary><strong>Q1</strong> · 为什么 v5 之后即便只选两个字段也强烈建议加 <code>useShallow</code>?不写会怎样?</summary>
+  <p>因为 v5 的 selector 是 <strong>严格相等</strong> 比较(<code>Object.is</code>)。返回新对象时,每次状态变更都视为"变了",触发不必要的重渲染。<code>useShallow</code> 改用浅比较,只在对象顶层字段引用变化时才触发更新。不写的后果:小规模无感,组件多 + 渲染成本高的子树里会出现明显的性能塌陷。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · Shelf 里 <code>books</code> 是顶层数组 + 单字段更新,<code>notes</code> 是 books 里的数组。哪边该上 immer?</summary>
+  <p><code>notes</code> 那条更新路径要 book 嵌套 + note 嵌套 = 三层展开,上 immer。<code>books</code> 自身的 append / filter / map 一层就够,手写 spread 更便宜也更好读。immer 的成本在大对象上才显现,而 Shelf 单本 note 数量小,immer 完全可接受。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · <code>persist</code> 的 <code>version</code> 改了,用户刷新后会发生什么?<code>migrate</code> 写错了会怎样?</summary>
+  <p>用户刷新 → persist 读 localStorage 发现 <code>version</code> 旧 → 调用 <code>migrate(persistedState, oldVersion)</code> 一次 → 拿到的新 state 进入 store,同时把新 version 写回 localStorage。<code>migrate</code> 写错(throw / 返回 undefined / 返回错结构)的后果:用户数据丢失或 store 初始化失败,降级到初始值。所以 migrate 必须 <strong>幂等 + 容错 + 不 throw</strong>,并且尽量做"加字段而不是改字段"。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · 你有一个 store 同时管 <code>books</code>(低频,每本几百字节)和 <code>readingProgress</code>(高频,每翻页一次 setProgress)。为什么不该放一起?</summary>
+  <p>两个字段的变更频率差几个数量级。放一起时,任何 progress 更新都让 books 所在的 store 对象引用变化 → 所有 selector 了 <code>books</code> 的组件被通知"可能变了" → 走浅比较 → 没真变 → 但通知成本已经付出。拆成两个 store(或用 slices + 各自 selector)能让变更通知精确到切片,books 那边彻底不被打扰。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · 一个列表页用 React Router loader 拉数据,同时也想让用户能加 / 删项。怎么分工不踩双源?</summary>
+  <p>Loader 只负责 <strong>首次拉取 + 塞种子</strong>(用 <code>useRef</code> 防重复、判 <code>books.length === 0</code> 才写入)。之后所有 add / delete / update 全部走 Zustand action。loader 在组件里只是 <strong>一次性初始化器</strong>,渲染只用 <code>useStore(s =&gt; s.books)</code>。永远不要写 <code>{...loaderData.books, ...storeBooks}</code> 之类的合并 —— 那是在制造双源真相。</p>
+</details>
+
+<h2>10. 完成清单</h2>
+
+<ul class="checklist">
+  <li>改写 <code>src/features/store.ts</code>:<code>devtools(persist(subscribeWithSelector(immer(...))))</code> 嵌套结构,Books + Reading 两个 slice</li>
+  <li>在 <code>RootLayout</code> 里实现 loader → Zustand 一次性种子,<code>useRef</code> + <code>books.length === 0</code> 双保险</li>
+  <li>在 <code>src/main.tsx</code> 加 <code>storage</code> 事件监听 + <code>persist.rehydrate()</code>,验证跨标签同步</li>
+  <li>每个 <code>set</code> 加 action type(<code>books/add</code>、<code>reading/start</code> ...),打开 Redux DevTools 验证时间旅行</li>
+  <li>写一个 <code>store.test.ts</code>,<code>beforeEach</code> 重置,验证 addBook 行为</li>
+  <li>F5 刷新页面 → Shelf 的书还在 → ✓</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Tailwind 是 Shelf 的皮肤。在那之前,把 Store 的边界收拾干净 —— 之后所有 UI 都从 <code>useStore</code> 取数,不绕路。Lesson 0008 见 →</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0006-zustand-basics.html">Lesson 0006 · Zustand 基础</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0008-tailwind-basics.html">Lesson 0008 · Tailwind 基础 →</a>
+  </p>
+  <p>引用:Zustand 官方文档 <a href="https://zustand.docs.pmnd.rs/integrations/persisting-store-data">Persisting store data</a> · <a href="https://zustand.docs.pmnd.rs/guides/slices-pattern">Slices pattern</a> · <a href="https://zustand.docs.pmnd.rs/middlewares/devtools">devtools middleware</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0008-tailwind-basics.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0008(Tailwind 基础:utility-first / 设计 tokens / 响应式)</li>
+    <li><strong>"我想看 slices 完整迁移"</strong> —— 把 Lesson 0006 的单文件 store 拆成 Books + Reading 两个 slice,完整 diff</li>
+    <li><strong>"我想先看 React 19 Actions"</strong> —— 把 Lesson 0012(并发 + Actions)提前,与 Zustand action 区别讲清楚</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

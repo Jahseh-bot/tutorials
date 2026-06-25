@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0009 · Tailwind 进阶 (cn / cva / semantic tokens / 主题系统)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0009 · Tailwind CSS</div>
+  <h1>Tailwind 进阶:cn / cva / semantic tokens / 主题系统</h1>
+  <div class="sub">把零散的 className 收拢成可复用的设计系统 —— 离 shadcn/ui 只差一步</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>Lesson 0008 留下的"className 字符串噩梦"</li>
+    <li><code>cn()</code>:clsx + tailwind-merge 合并函数</li>
+    <li><code>cva()</code>:组件变体系统</li>
+    <li><code>compoundVariants</code>:组合变体</li>
+    <li>semantic tokens:从具体颜色到语义角色</li>
+    <li>完整 dark mode 闭环:useTheme + storage + system 偏好</li>
+    <li>第一个真组件:Button 实战</li>
+    <li>设计 token 参考表</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0008 的 BookCard / LibraryPage 已经"能看",但 className 字符串越来越长、变体越来越多时就要崩。本课引入 <strong>cn + cva</strong> 让样式可组合、可类型化,引入 <strong>semantic tokens</strong> 让主题切换零成本,最后做出 <strong>第一个完整 Button 组件</strong> —— 这就是 shadcn/ui Button 的全部,Lesson 0010 直接上 Radix。</p>
+</blockquote>
+
+<h2>1. Lesson 0008 留下的"className 字符串噩梦"</h2>
+
+<p>回想一下当前的 LibraryPage:</p>
+
+<pre><code>className=
+  <span class="str">"mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"</span></code></pre>
+
+<p>还能忍。但是当 BookCard 要支持 hover 态、focus 态、dark mode 变体、用户传入自定义 className 覆盖时:</p>
+
+<pre><code><span class="cmt">// BookCard 的 className 现状</span>
+className=
+  <span class="str">"group relative flex flex-col gap-3 rounded-xl border border-zinc-200
+   bg-white p-5 shadow-sm transition-all
+   hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md
+   dark:border-zinc-800 dark:bg-zinc-900
+   "
+  + (selected ? <span class="str">' ring-2 ring-brand-500'</span> : <span class="str">''</span>)
+  + (compact ? <span class="str">' p-3'</span> : <span class="str">''</span>)
+  + (className ?? <span class="str">''</span>)</code></pre>
+
+<p>三个问题已经在敲门:</p>
+<ol>
+  <li><strong>字符串拼接易错</strong>:<code>selected</code> 时的 <code>ring-2 ring-brand-500</code> 顺序对吗?空格多了会断 class。</li>
+  <li><strong>冲突无法解决</strong>:<code>compact</code> 加的 <code>p-3</code> 想覆盖默认的 <code>p-5</code>,但 CSS 顺序由字母表决定,可能 <code>p-5</code> 还在 <code>p-3</code> 之后生效,被覆盖掉,行为反直觉。</li>
+  <li><strong>类型不安全</strong>:<code>selected</code> / <code>compact</code> 是 boolean 还是有预设值?组件接口混乱。</li>
+</ol>
+
+<p>本课的三件武器:<strong>clsx</strong>(条件 class 拼接)、<strong>tailwind-merge</strong>(解决冲突)、<strong>cva</strong>(结构化变体)。</p>
+
+<h2>2. <code>cn()</code>:clsx + tailwind-merge 合并函数</h2>
+
+<h3>2.1 装包</h3>
+
+<pre><code>npm install clsx tailwind-merge
+pnpm add clsx tailwind-merge</code></pre>
+
+<p>两个包加起来 ~3KB,零依赖,可以放心用。</p>
+
+<h3>2.2 写 cn()</h3>
+
+<p>放在 <code>src/lib/utils.ts</code>(shadcn/ui 的标准位置):</p>
+
+<pre><code><span class="cmt">// src/lib/utils.ts</span>
+<span class="kw">import</span> { clsx, type ClassValue } <span class="kw">from</span> <span class="str">'clsx'</span>;
+<span class="kw">import</span> { twMerge } <span class="kw">from</span> <span class="str">'tailwind-merge'</span>;
+
+<span class="kw">export function</span> <span class="fn">cn</span>(...inputs: ClassValue[]) {
+  <span class="kw">return</span> <span class="fn">twMerge</span>(<span class="fn">clsx</span>(inputs));
+}</code></pre>
+
+<h3>2.3 clsx 解决条件 class</h3>
+
+<pre><code><span class="fn">cn</span>(
+  <span class="str">'p-4'</span>,                                   <span class="cmt">// 总是</span>
+  isActive &amp;&amp; <span class="str">'bg-brand-500 text-white'</span>,     <span class="cmt">// 条件</span>
+  isLoading ? <span class="str">'opacity-50'</span> : <span class="str">'opacity-100'</span>,  <span class="cmt">// 三元</span>
+  { <span class="str">'border-zinc-300'</span>: hasError },         <span class="cmt">// 对象语法</span>
+  [<span class="str">'text-sm'</span>, isLarge &amp;&amp; <span class="str">'text-lg'</span>],     <span class="cmt">// 数组也行</span>
+  className,                                     <span class="cmt">// 外部覆盖</span>
+)</code></pre>
+
+<p>clsx 接收 truthy / falsy 各种值,自动过滤掉 <code>false</code> / <code>null</code> / <code>undefined</code> / <code>0</code>。三种语法(字符串 / 对象 / 数组)可以混着用。</p>
+
+<h3>2.4 twMerge 解决 Tailwind 类冲突</h3>
+
+<p>Tailwind 的 <code>p-4</code> 和 <code>p-6</code> 在 CSS 输出上都是 <code>padding</code> 属性,后写的胜。但 className 拼接时,顺序往往不可控(用户传进来的 className 谁知道在哪)。twMerge 解决这个:</p>
+
+<pre><code><span class="fn">cn</span>(<span class="str">'p-4 px-2 py-1'</span>, <span class="str">'p-6'</span>);
+<span class="cmt">// clsx 输出: "p-4 px-2 py-1 p-6"</span>
+<span class="cmt">// twMerge 输出: "px-2 py-1 p-6"</span>
+<span class="cmt">//                ↑ p-4 被 p-6 覆盖;px/py 没冲突,保留</span>
+
+<span class="fn">cn</span>(<span class="str">'text-red-500'</span>, <span class="str">'text-blue-500'</span>);
+<span class="cmt">// 输出: "text-blue-500" (后者胜)</span>
+
+<span class="fn">cn</span>(<span class="str">'bg-zinc-100 hover:bg-zinc-200'</span>, <span class="str">'bg-white'</span>);
+<span class="cmt">// 输出: "hover:bg-zinc-200 bg-white"</span></code></pre>
+
+<p>实现原理:twMerge 内部维护了一张 Tailwind utility 的"分组表"—— 同组(都是 <code>padding</code>、都是 <code>text-color</code>)的类,只留最后一个;不同组的都保留。</p>
+
+<blockquote class="callout tip">
+  <p><strong>cn() 永远作为 className 的最后一步</strong>。cva 输出 / 用户传入 / 条件拼接都喂给 cn,cn 统一合并 + 去冲突 + 拼字符串。</p>
+</blockquote>
+
+<h3>2.5 cva 输出和外部 className 的冲突</h3>
+
+<p>这才是 cn 的杀手锏:shadcn Button 内部用 cva 算出基础 className,用户还能再传一个 className 覆盖,cn 保证外部传入的优先级最高:</p>
+
+<pre><code><span class="cmt">// 用户调用</span>
+&lt;Button variant=<span class="str">"primary"</span> className=<span class="str">"bg-red-500"</span>&gt;删除&lt;/Button&gt;
+
+<span class="cmt">// Button 内部</span>
+&lt;button className={<span class="fn">cn</span>(<span class="fn">buttonVariants</span>({ variant: <span class="str">'primary'</span> }), className)}&gt;
+
+<span class="cmt">// buttonVariants({ variant: 'primary' }) → "bg-brand-500 text-white ..."</span>
+<span class="cmt">// 外部 className → "bg-red-500"</span>
+<span class="cmt">// cn 合并后 → "text-white ... bg-red-500"  ← 红色覆盖了 brand 色</span></code></pre>
+
+<p>没 twMerge 的话,外部 <code>bg-red-500</code> 写前面还是后面都不一定生效。cn + cva + twMerge 三件套是 shadcn/ui 的根。</p>
+
+<h2>3. <code>cva()</code>:组件变体系统</h2>
+
+<h3>3.1 装 cva</h3>
+
+<pre><code>npm install class-variance-authority
+pnpm add class-variance-authority</code></pre>
+
+<h3>3.2 写第一个 cva 定义</h3>
+
+<pre><code><span class="cmt">// src/components/ui/button.variants.ts</span>
+<span class="kw">import</span> { cva, type VariantProps } <span class="kw">from</span> <span class="str">'class-variance-authority'</span>;
+
+<span class="kw">export const</span> buttonVariants = <span class="fn">cva</span>(
+  <span class="cmt">// ① 基础类(所有变体都包含)</span>
+  <span class="str">"inline-flex items-center justify-center gap-2 rounded-md
+   font-medium whitespace-nowrap
+   transition-colors
+   focus-visible:outline-2 focus-visible:outline-offset-2
+   focus-visible:outline-brand-500
+   disabled:pointer-events-none disabled:opacity-50"</span>,
+  {
+    <span class="cmt">// ② 变体定义</span>
+    variants: {
+      variant: {
+        primary:    <span class="str">"bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700"</span>,
+        secondary:  <span class="str">"bg-zinc-100 text-zinc-900 hover:bg-zinc-200
+                     dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"</span>,
+        ghost:      <span class="str">"hover:bg-zinc-100 dark:hover:bg-zinc-800"</span>,
+        destructive:<span class="str">"bg-red-500 text-white hover:bg-red-600"</span>,
+      },
+      size: {
+        sm: <span class="str">"h-8 px-3 text-sm"</span>,
+        md: <span class="str">"h-10 px-4 text-base"</span>,
+        lg: <span class="str">"h-12 px-6 text-lg"</span>,
+        icon: <span class="str">"size-9"</span>,   <span class="cmt">// 方形,只放图标</span>,
+      },
+    },
+    <span class="cmt">// ③ 默认变体</span>
+    defaultVariants: {
+      variant: <span class="str">'primary'</span>,
+      size: <span class="str">'md'</span>,
+    },
+  }
+);
+
+<span class="cmt">// ④ 提取 props 类型</span>
+<span class="kw">export type</span> <span class="ty">ButtonVariants</span> = VariantProps&lt;<span class="kw">typeof</span> buttonVariants&gt;;</code></pre>
+
+<h3>3.3 用法</h3>
+
+<pre><code><span class="cmt">// buttonVariants() 返回 className 字符串</span>
+buttonVariants()                                  <span class="cmt">// → 默认变体的 class</span>
+buttonVariants({ variant: <span class="str">'secondary'</span> })   <span class="cmt">// → secondary 变体</span>
+buttonVariants({ variant: <span class="str">'ghost'</span>, size: <span class="str">'sm'</span> })  <span class="cmt">// → 两个变体合并</span></code></pre>
+
+<h3>3.4 用在组件里</h3>
+
+<pre><code><span class="cmt">// src/components/ui/Button.tsx</span>
+<span class="kw">import</span> { forwardRef, type ButtonHTMLAttributes } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { cn } <span class="kw">from</span> <span class="str">'@/lib/utils'</span>;
+<span class="kw">import</span> { buttonVariants, type ButtonVariants } <span class="kw">from</span> <span class="str">'./button.variants'</span>;
+
+<span class="kw">interface</span> <span class="ty">ButtonProps</span>
+  <span class="kw">extends</span> ButtonHTMLAttributes&lt;HTMLButtonElement&gt;,
+    ButtonVariants {}
+
+<span class="kw">export const</span> Button = <span class="fn">forwardRef</span>&lt;HTMLButtonElement, ButtonProps&gt;(
+  ({ className, variant, size, ...props }, ref) =&gt; (
+    &lt;button
+      ref={ref}
+      className={<span class="fn">cn</span>(<span class="fn">buttonVariants</span>({ variant, size }), className)}
+      {...props}
+    /&gt;
+  )
+);
+Button.displayName = <span class="str">'Button'</span>;</code></pre>
+
+<p>现在 <code>&lt;Button&gt;</code> 自动获得 <code>variant</code> / <code>size</code> props,IDE 自动补全所有变体值,类型全错就报红。</p>
+
+<h2>4. <code>compoundVariants</code>:组合变体</h2>
+
+<p>有时候"组合"才会出现特殊样式。比如 <code>variant=primary &amp; size=sm</code> 时希望字号略大一点(小按钮里文字不能太挤):</p>
+
+<pre><code><span class="fn">cva</span>(base, {
+  variants: { variant: { ... }, size: { ... } },
+  <span class="hl">compoundVariants</span>: [
+    {
+      variant: <span class="str">'primary'</span>,
+      size: <span class="str">'sm'</span>,
+      class: <span class="str">'text-base tracking-wide'</span>,   <span class="cmt">// 两者同时才生效</span>,
+    },
+    {
+      variant: <span class="str">'destructive'</span>,
+      size: <span class="str">'icon'</span>,
+      class: <span class="str">'text-red-600'</span>,
+    },
+  ],
+  defaultVariants: { ... },
+});</code></pre>
+
+<p>compoundVariants 接收一个数组,每个对象是"前置条件 + 附加 class"。匹配时是 <strong>逻辑 AND</strong>(所有条件都得满足)。</p>
+
+<blockquote class="callout">
+  <p><strong>常见用法</strong>:primary 按钮加 focus ring、destructive 在所有 size 下都有特殊图标、disabled 态需要 cursor-not-allowed 而不只靠 base。Lesson 0010 写 shadcn Button 时会再看到。</p>
+</blockquote>
+
+<h2>5. semantic tokens:从具体颜色到语义角色</h2>
+
+<h3>5.1 当前的痛</h3>
+
+<p>当前 Shelf 用 <code>bg-brand-500</code>、<code>bg-zinc-100</code> 写死。换主题、换品牌色时,要满项目找替换。</p>
+
+<h3>5.2 用 semantic token 解耦</h3>
+
+<p>思路:组件不直接说"我是 brand 色",而是说"我是 primary 背景"或"我是 muted 文字"。具体颜色由 <code>@theme</code> 决定:</p>
+
+<pre><code><span class="cmt">/* src/styles/app.css */</span>
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  <span class="cmt">/* --- primitive 颜色:不直接用,只作为原料 --- */</span>
+  --color-zinc-50:  oklch(0.985 0 0);
+  --color-zinc-100: oklch(0.967 0.001 286);
+  --color-zinc-200: oklch(0.92  0.004 286);
+  --color-zinc-500: oklch(0.55  0.013 286);
+  --color-zinc-700: oklch(0.37  0.013 286);
+  --color-zinc-800: oklch(0.27  0.006 286);
+  --color-zinc-900: oklch(0.18  0.006 286);
+  --color-zinc-950: oklch(0.10  0.006 286);
+
+  --color-brand-300: oklch(0.78 0.10 50);
+  --color-brand-500: oklch(0.62 0.18 50);
+  --color-brand-600: oklch(0.55 0.20 50);
+  --color-brand-700: oklch(0.48 0.20 50);
+
+  <span class="cmt">/* --- semantic 颜色:组件用这些 --- */</span>
+  <span class="hl">--color-background</span>:        <span class="fn">var</span>(--color-zinc-50);
+  <span class="hl">--color-foreground</span>:        <span class="fn">var</span>(--color-zinc-900);
+  <span class="hl">--color-card</span>:              <span class="fn">var</span>(--color-white);
+  <span class="hl">--color-card-foreground</span>:   <span class="fn">var</span>(--color-zinc-900);
+  <span class="hl">--color-muted</span>:             <span class="fn">var</span>(--color-zinc-100);
+  <span class="hl">--color-muted-foreground</span>:  <span class="fn">var</span>(--color-zinc-500);
+  <span class="hl">--color-border</span>:            <span class="fn">var</span>(--color-zinc-200);
+  <span class="hl">--color-input</span>:             <span class="fn">var</span>(--color-zinc-200);
+  <span class="hl">--color-primary</span>:           <span class="fn">var</span>(--color-brand-500);
+  <span class="hl">--color-primary-foreground</span>:<span class="fn">var</span>(--color-white);
+  <span class="hl">--color-destructive</span>:       <span class="fn">var</span>(--color-red-500);
+  <span class="hl">--color-destructive-foreground</span>: <span class="fn">var</span>(--color-white);
+}
+
+<span class="cmt">/* --- 暗色覆盖 --- */</span>
+<span class="hl">@layer base</span> {
+  <span class="hl">.dark</span> {
+    --color-background:        <span class="fn">var</span>(--color-zinc-950);
+    --color-foreground:        <span class="fn">var</span>(--color-zinc-50);
+    --color-card:              <span class="fn">var</span>(--color-zinc-900);
+    --color-card-foreground:   <span class="fn">var</span>(--color-zinc-50);
+    --color-muted:             <span class="fn">var</span>(--color-zinc-800);
+    --color-muted-foreground:  <span class="fn">var</span>(--color-zinc-400);
+    --color-border:            <span class="fn">var</span>(--color-zinc-800);
+    --color-input:             <span class="fn">var</span>(--color-zinc-800);
+    --color-primary-foreground: <span class="fn">var</span>(--color-zinc-50);
+  }
+}</code></pre>
+
+<p>组件里写 <code>bg-background</code> / <code>text-foreground</code> / <code>border-border</code> / <code>bg-primary text-primary-foreground</code> —— 切暗色时 <strong>零组件改动</strong>,只翻 CSS 变量。</p>
+
+<h3>5.3 semantic token 命名约定</h3>
+
+<p>shadcn 用的命名(从 Radix 继承):</p>
+
+<table>
+  <tr><th>角色</th><th>用途</th><th>亮色 / 暗色参考</th></tr>
+  <tr><td><code>background</code></td><td>页面底色</td><td>白 / 深灰</td></tr>
+  <tr><td><code>foreground</code></td><td>页面文字</td><td>深 / 浅</td></tr>
+  <tr><td><code>card</code> / <code>card-foreground</code></td><td>卡片底 / 卡片文字</td><td>白 / 深</td></tr>
+  <tr><td><code>muted</code> / <code>muted-foreground</code></td><td>次要区域 / 次要文字</td><td>灰 / 暗灰</td></tr>
+  <tr><td><code>primary</code> / <code>primary-foreground</code></td><td>主操作 / 主操作文字</td><td>brand / 白</td></tr>
+  <tr><td><code>secondary</code> / <code>secondary-foreground</code></td><td>次操作 / 次操作文字</td><td>浅灰 / 深</td></tr>
+  <tr><td><code>accent</code> / <code>accent-foreground</code></td><td>强调(hover、selected)</td><td>浅色 / 亮色</td></tr>
+  <tr><td><code>destructive</code></td><td>删除、警告</td><td>红 / 浅红</td></tr>
+  <tr><td><code>border</code></td><td>边框</td><td>浅灰 / 深灰</td></tr>
+  <tr><td><code>input</code></td><td>输入框边框</td><td>浅灰 / 深灰</td></tr>
+  <tr><td><code>ring</code></td><td>焦点环</td><td>brand / brand</td></tr>
+</table>
+
+<p>Shelf 当前精简到上面前 8 个就够用,后面 Lesson 0010 接 shadcn 时再补全。</p>
+
+<h3>5.4 全局应用基础色</h3>
+
+<pre><code><span class="cmt">/* app.css 末尾 */</span>
+@layer base {
+  * { <span class="fn">@apply</span> border-border; }  <span class="cmt">/* 所有元素默认边框用 border 变量 */</span>
+  body {
+    <span class="fn">@apply</span> bg-background text-foreground;
+    font-feature-settings: <span class="str">"rlig"</span> <span class="num">1</span>, <span class="str">"calt"</span> <span class="num">1</span>;
+  }
+}</code></pre>
+
+<blockquote class="callout tip">
+  <p><code>@apply</code> 在 <code>@layer base</code> 里写"全局默认"是被认可的用法,只在这里用一次即可,不要在组件里写 <code>@apply p-4</code> —— 那等于绕回 CSS 时代。</p>
+</blockquote>
+
+<h2>6. 完整 dark mode 闭环</h2>
+
+<p>Lesson 0008 我们手动给 <code>&lt;html&gt;</code> 加 <code>dark</code> class。生产里需要持久化、跟随系统、运行时切换三件套。</p>
+
+<h3>6.1 加 theme slice 到 store</h3>
+
+<pre><code><span class="cmt">// src/features/store.ts(Lesson 0007 的 slices 模式里加一个 settings slice)</span>
+<span class="kw">type</span> <span class="ty">Theme</span> = <span class="str">'light'</span> | <span class="str">'dark'</span> | <span class="str">'system'</span>;
+
+<span class="kw">interface</span> <span class="ty">SettingsSlice</span> {
+  theme: Theme;
+  setTheme: (t: Theme) =&gt; <span class="kw">void</span>;
+}
+
+<span class="kw">const</span> <span class="fn">createSettingsSlice</span>: StateCreator&lt;AppState, ...&gt; = (set) =&gt; ({
+  theme: <span class="str">'system'</span>,
+  setTheme: (theme) =&gt; <span class="fn">set</span>(() =&gt; ({ theme }), <span class="kw">false</span>, <span class="str">'settings/setTheme'</span>),
+});</code></pre>
+
+<h3>6.2 ThemeProvider:订阅 theme + 应用到 DOM</h3>
+
+<pre><code><span class="cmt">// src/components/theme/ThemeProvider.tsx</span>
+<span class="kw">import</span> { useEffect } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+
+<span class="kw">export function</span> <span class="fn">ThemeProvider</span>({ children }: { children: React.ReactNode }) {
+  <span class="kw">const</span> theme = <span class="fn">useStore</span>((s) =&gt; s.theme);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> root = document.documentElement;
+    <span class="kw">const</span> media = window.<span class="fn">matchMedia</span>(<span class="str">'(prefers-color-scheme: dark)'</span>);
+
+    <span class="kw">const</span> <span class="fn">apply</span> = () =&gt; {
+      <span class="kw">const</span> isDark = theme === <span class="str">'dark'</span> || (theme === <span class="str">'system'</span> &amp;&amp; media.matches);
+      root.classList.<span class="fn">toggle</span>(<span class="str">'dark'</span>, isDark);
+    };
+
+    <span class="fn">apply</span>();
+    media.<span class="fn">addEventListener</span>(<span class="str">'change'</span>, apply);
+    <span class="kw">return</span> () =&gt; media.<span class="fn">removeEventListener</span>(<span class="str">'change'</span>, apply);
+  }, [theme]);
+
+  <span class="kw">return</span> &lt;&gt;{children}&lt;/&gt;;
+}</code></pre>
+
+<p>放在 <code>main.tsx</code> 包住 <code>&lt;App /&gt;</code>:</p>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+&lt;ThemeProvider&gt;
+  &lt;RouterProvider router={router} /&gt;
+&lt;/ThemeProvider&gt;</code></pre>
+
+<h3>6.3 切换按钮</h3>
+
+<pre><code><span class="cmt">// src/components/theme/ThemeToggle.tsx</span>
+<span class="kw">function</span> <span class="fn">ThemeToggle</span>() {
+  <span class="kw">const</span> theme = <span class="fn">useStore</span>((s) =&gt; s.theme);
+  <span class="kw">const</span> setTheme = <span class="fn">useStore</span>((s) =&gt; s.setTheme);
+  <span class="kw">const</span> next = theme === <span class="str">'light'</span> ? <span class="str">'dark'</span> : theme === <span class="str">'dark'</span> ? <span class="str">'system'</span> : <span class="str">'light'</span>;
+
+  <span class="kw">return</span> (
+    &lt;Button variant=<span class="str">"ghost"</span> size=<span class="str">"icon"</span> onClick={() =&gt; <span class="fn">setTheme</span>(next)} aria-label=<span class="str">"切换主题"</span>&gt;
+      {theme === <span class="str">'light'</span> ? <span class="str">'☀️'</span> : theme === <span class="str">'dark'</span> ? <span class="str">'🌙'</span> : <span class="str">'💻'</span>}
+    &lt;/Button&gt;
+  );
+}</code></pre>
+
+<blockquote class="callout warn">
+  <p><strong>避免首屏闪烁(FOUC)</strong>:dark mode 在 React 挂载后才生效,期间用户会看到一闪而过的亮色页面。解决方法:在 <code>index.html</code> 的 <code>&lt;head&gt;</code> 里加一段同步脚本,读 localStorage 提前给 <code>&lt;html&gt;</code> 加 <code>dark</code> class:</p>
+  <pre><code>&lt;script&gt;
+  (function () {
+    <span class="kw">const</span> t = localStorage.getItem(<span class="str">'theme'</span>);
+    <span class="kw">if</span> (t === <span class="str">'dark'</span> || (t !== <span class="str">'light'</span> &amp;&amp; matchMedia(<span class="str">'(prefers-color-scheme: dark)'</span>).matches)) {
+      document.documentElement.classList.add(<span class="str">'dark'</span>);
+    }
+  })();
+&lt;/script&gt;</code></pre>
+  <p>但因为 theme 存在 Zustand persist 里(不是 localStorage 直接),需要先打通 —— Lesson 0010 用 shadcn 的 <code>useTheme</code> 时再彻底解决。</p>
+</blockquote>
+
+<h2>7. 第一个真组件:Button 实战</h2>
+
+<p>把上面所有东西串起来:</p>
+
+<pre><code><span class="cmt">// src/components/ui/Button.tsx</span>
+<span class="kw">import</span> { forwardRef, type ButtonHTMLAttributes } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { cn } <span class="kw">from</span> <span class="str">'@/lib/utils'</span>;
+<span class="kw">import</span> { cva, type VariantProps } <span class="kw">from</span> <span class="str">'class-variance-authority'</span>;
+
+<span class="kw">const</span> <span class="fn">buttonVariants</span> = <span class="fn">cva</span>(
+  <span class="str">"inline-flex items-center justify-center gap-2 rounded-md
+   font-medium whitespace-nowrap
+   transition-colors
+   focus-visible:outline-2 focus-visible:outline-offset-2
+   focus-visible:outline-ring
+   disabled:pointer-events-none disabled:opacity-50"</span>,
+  {
+    variants: {
+      variant: {
+        primary:
+          <span class="str">"bg-primary text-primary-foreground hover:bg-primary/90"</span>,
+        secondary:
+          <span class="str">"bg-secondary text-secondary-foreground hover:bg-secondary/80"</span>,
+        outline:
+          <span class="str">"border border-input bg-background hover:bg-accent hover:text-accent-foreground"</span>,
+        ghost:
+          <span class="str">"hover:bg-accent hover:text-accent-foreground"</span>,
+        destructive:
+          <span class="str">"bg-destructive text-destructive-foreground hover:bg-destructive/90"</span>,
+        link:
+          <span class="str">"text-primary underline-offset-4 hover:underline"</span>,
+      },
+      size: {
+        sm: <span class="str">"h-8 rounded-md px-3 text-xs"</span>,
+        md: <span class="str">"h-10 px-4 py-2 text-sm"</span>,
+        lg: <span class="str">"h-12 rounded-md px-8 text-base"</span>,
+        icon: <span class="str">"size-9"</span>,
+      },
+    },
+    defaultVariants: {
+      variant: <span class="str">'primary'</span>,
+      size: <span class="str">'md'</span>,
+    },
+  }
+);
+
+<span class="kw">interface</span> <span class="ty">ButtonProps</span>
+  <span class="kw">extends</span> ButtonHTMLAttributes&lt;HTMLButtonElement&gt;,
+    VariantProps&lt;<span class="kw">typeof</span> buttonVariants&gt; {}
+
+<span class="kw">export const</span> Button = <span class="fn">forwardRef</span>&lt;HTMLButtonElement, ButtonProps&gt;(
+  ({ className, variant, size, type = <span class="str">'button'</span>, ...props }, ref) =&gt; (
+    &lt;button
+      ref={ref}
+      type={type}
+      className={<span class="fn">cn</span>(<span class="fn">buttonVariants</span>({ variant, size }), className)}
+      {...props}
+    /&gt;
+  )
+);
+Button.displayName = <span class="str">'Button'</span>;</code></pre>
+
+<p>这就是 shadcn/ui Button 的"裸版",Lesson 0010 加上 Radix Slot 才算"完整 shadcn 版"。</p>
+
+<p>注意几个细节:</p>
+<ul>
+  <li><code>type = 'button'</code> 默认值:防止嵌在 <code>&lt;form&gt;</code> 里变成 submit</li>
+  <li><code>focus-visible:outline-ring</code> 用了 semantic token(需在 <code>@theme</code> 配 <code>--color-ring</code>)</li>
+  <li><code>bg-primary/90</code>:Tailwind v4 支持 <code>color/opacity</code> 简写,90% 透明度 —— 不再需要单独写一个 <code>--color-primary-hover</code> 变量</li>
+  <li><code>whitespace-nowrap</code>:按钮里的文字不会换行(避免布局抖动)</li>
+</ul>
+
+<h3>7.1 用在 Shelf 上</h3>
+
+<pre><code><span class="cmt">// LibraryPage.tsx</span>
+&lt;Button onClick={() =&gt; <span class="fn">navigate</span>(<span class="str">'/books/new'</span>)}&gt;+ 新增书&lt;/Button&gt;
+&lt;Button variant=<span class="str">"ghost"</span> size=<span class="str">"sm"</span> onClick={...}&gt;编辑&lt;/Button&gt;
+&lt;Button variant=<span class="str">"destructive"</span> onClick={...}&gt;删除&lt;/Button&gt;</code></pre>
+
+<p>所有按钮统一外观,加新页面不用重写 button 样式。</p>
+
+<h2>8. 设计 token 参考表</h2>
+
+<p>这是 Shelf 当前的设计系统,后续所有组件都从这里取色 / 间距 / 圆角 / 字号。打印或贴显示器旁边备查。</p>
+
+<h3>8.1 颜色(semantic)</h3>
+
+<table>
+  <tr><th>角色</th><th>亮色 (HSL/OKLCH 概)</th><th>暗色</th><th>utility</th></tr>
+  <tr><td>background</td><td>zinc-50</td><td>zinc-950</td><td><code>bg-background</code></td></tr>
+  <tr><td>foreground</td><td>zinc-900</td><td>zinc-50</td><td><code>text-foreground</code></td></tr>
+  <tr><td>card</td><td>white</td><td>zinc-900</td><td><code>bg-card</code></td></tr>
+  <tr><td>card-foreground</td><td>zinc-900</td><td>zinc-50</td><td><code>text-card-foreground</code></td></tr>
+  <tr><td>muted</td><td>zinc-100</td><td>zinc-800</td><td><code>bg-muted</code></td></tr>
+  <tr><td>muted-foreground</td><td>zinc-500</td><td>zinc-400</td><td><code>text-muted-foreground</code></td></tr>
+  <tr><td>primary</td><td>brand-500</td><td>brand-500</td><td><code>bg-primary</code></td></tr>
+  <tr><td>primary-foreground</td><td>white</td><td>zinc-50</td><td><code>text-primary-foreground</code></td></tr>
+  <tr><td>border</td><td>zinc-200</td><td>zinc-800</td><td><code>border-border</code></td></tr>
+  <tr><td>input</td><td>zinc-200</td><td>zinc-800</td><td><code>border-input</code></td></tr>
+  <tr><td>ring</td><td>brand-500</td><td>brand-500</td><td><code>outline-ring</code></td></tr>
+  <tr><td>destructive</td><td>red-500</td><td>red-500</td><td><code>bg-destructive</code></td></tr>
+</table>
+
+<h3>8.2 间距(基于 <code>--spacing: 0.25rem</code>)</h3>
+
+<table>
+  <tr><th>utility</th><th>实际</th><th>典型用途</th></tr>
+  <tr><td><code>p-2</code> / <code>gap-2</code></td><td>0.5rem / 8px</td><td>紧凑内联(标签、chip)</td></tr>
+  <tr><td><code>p-4</code> / <code>gap-4</code></td><td>1rem / 16px</td><td>常规 padding</td></tr>
+  <tr><td><code>p-6</code></td><td>1.5rem / 24px</td><td>卡片内</td></tr>
+  <tr><td><code>p-8</code></td><td>2rem / 32px</td><td>section 间距</td></tr>
+  <tr><td><code>py-12</code></td><td>3rem / 48px</td><td>页面头尾呼吸</td></tr>
+</table>
+
+<h3>8.3 圆角</h3>
+
+<table>
+  <tr><th>utility</th><th>值</th><th>典型用途</th></tr>
+  <tr><td><code>rounded-md</code></td><td>0.375rem</td><td>按钮、输入框</td></tr>
+  <tr><td><code>rounded-lg</code></td><td>0.5rem</td><td>卡片</td></tr>
+  <tr><td><code>rounded-xl</code></td><td>0.75rem</td><td>大卡片、模态框</td></tr>
+  <tr><td><code>rounded-full</code></td><td>9999px</td><td>头像、tag</td></tr>
+</table>
+
+<h3>8.4 字号</h3>
+
+<table>
+  <tr><th>utility</th><th>px / line-height</th><th>典型用途</th></tr>
+  <tr><td><code>text-xs</code></td><td>12 / 16</td><td>辅助文字、badge</td></tr>
+  <tr><td><code>text-sm</code></td><td>14 / 20</td><td>正文、按钮</td></tr>
+  <tr><td><code>text-base</code></td><td>16 / 24</td><td>长文阅读</td></tr>
+  <tr><td><code>text-lg</code></td><td>18 / 28</td><td>卡片标题</td></tr>
+  <tr><td><code>text-xl</code></td><td>20 / 28</td><td>section 标题</td></tr>
+  <tr><td><code>text-2xl</code></td><td>24 / 32</td><td>页面大标题</td></tr>
+  <tr><td><code>text-3xl</code></td><td>30 / 36</td><td>主 H1</td></tr>
+</table>
+
+<h3>8.5 阴影</h3>
+
+<table>
+  <tr><th>utility</th><th>典型用途</th></tr>
+  <tr><td><code>shadow-sm</code></td><td>默认卡片、输入框</td></tr>
+  <tr><td><code>shadow</code></td><td>hover 抬升的卡片</td></tr>
+  <tr><td><code>shadow-md</code></td><td>下拉、popover</td></tr>
+  <tr><td><code>shadow-lg</code></td><td>dialog</td></tr>
+</table>
+
+<h2>9. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 业务组件直接用 primitive 颜色</strong></p>
+  <pre><code><span class="cmt">// ❌ 写死 zinc-100,以后切暗色要满项目改</span>
+&lt;Card className=<span class="str">"bg-zinc-100"</span> /&gt;
+
+<span class="cmt">// ✅ 用 semantic</span>
+&lt;Card className=<span class="str">"bg-muted"</span> /&gt;</code></pre>
+  <p>primitive 颜色(zinc-500、brand-500)只在 <code>@theme</code> 里用一次,业务组件一律 semantic。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. cva 里写 size=icon 期望接受 <code>aria-label</code> 但不强制</strong></p>
+  <p>size=icon 是无障碍雷区:只有图标没有文字,屏幕阅读器读不出来。<code>Button</code> 组件应该有:</p>
+  <pre><code><span class="cmt">// Button.tsx</span>
+{size === <span class="str">'icon'</span> &amp;&amp; !props[<span class="str">'aria-label'</span>] &amp;&amp; !children &amp;&amp;
+  console.warn(<span class="str">'icon-only Button 需要 aria-label'</span>)}</code></pre>
+  <p>或者用 <code>eslint-plugin-jsx-a11y</code> 配规则禁止无 label 的 icon button。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>3. 把 cva 当 CSS Module 用</strong></p>
+  <p>cva 是 <strong>变体</strong> 工具,不是 <strong>样式收纳</strong> 工具。如果只是"想给某组件写一堆 className",直接写文件里就行;只有当 <strong>同一组件有 ≥ 2 个变体维度(variant × size × state ...)</strong> 时,才上 cva。</p>
+</blockquote>
+
+<h2>10. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · <code>cn('p-4', 'p-6')</code> 输出什么?<code>cn('text-red-500 hover:text-red-600', 'text-blue-500')</code> 呢?</summary>
+  <p>第一组:clsx 直接拼 → <code>"p-4 p-6"</code>;twMerge 去重 → <code>"p-6"</code>(同组 p 类,后者胜)。<br>
+  第二组:twMerge 把整个 <code>hover:text-red-600</code> 保留(它没冲突),<code>text-red-500</code> 被 <code>text-blue-500</code> 替换 → <code>"hover:text-red-600 text-blue-500"</code>。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · <code>cn(buttonVariants({ variant: 'primary' }), 'bg-red-500')</code> 输出什么?为什么这正是我们想要的?</summary>
+  <p>内部 cva 输出 <code>"bg-primary text-primary-foreground ..."</code>,外部 <code>"bg-red-500"</code>。twMerge 后 <code>bg-primary</code> 被 <code>bg-red-500</code> 替换 → <code>"text-primary-foreground ... bg-red-500"</code>。这正是 <strong>用户传入 className 可以覆盖默认</strong> 的实现方式。shadcn 的"完全可定制"全靠这个机制。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · 为什么要引入 semantic token(<code>--color-primary</code>)?直接用 <code>--color-brand-500</code> 不行吗?</summary>
+  <p>引入 semantic token 把 <strong>"什么颜色"</strong> 和 <strong>"什么角色"</strong> 解耦。组件写 <code>bg-primary</code>,而不是 <code>bg-brand-500</code> —— 切暗色 / 换品牌色时,只改 <code>@theme</code> 里 <code>--color-primary</code> 映射到哪个 primitive,组件零修改。如果直接用 <code>bg-brand-500</code>,换品牌色要满项目 search & replace,暗色更没法做(brand-500 不一定有暗色版本)。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · <code>compoundVariants</code> 解决什么问题?举一个具体例子。</summary>
+  <p>解决"变体组合"的额外样式。比如 <code>variant=primary &amp; size=sm</code> 时希望按钮略宽一点(<code>px-4</code> 替代默认 <code>px-3</code>),或者 <code>variant=destructive</code> 在所有 size 下都加一个警告图标。compoundVariants 让这种"组合才出现"的样式有处可放,不用塞回 base 然后用更多变体枚举笛卡尔积。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · dark mode 第一次加载有闪烁(FOUC),根因是什么?Vite SPA 里最直接的解决思路?</summary>
+  <p>根因:React 挂载之前 <code>&lt;html&gt;</code> 上没有 <code>dark</code> class,浏览器按亮色渲染了首屏;挂载之后 ThemeProvider 的 useEffect 加上 class,触发重绘。解决思路:在 <code>index.html</code> 的 <code>&lt;head&gt;</code> 里加一段 <strong>同步</strong> 的 inline script,在 React 加载前就读 localStorage 决定加不加 <code>dark</code> class。代价:index.html 里多一段脚本,需要在 theme 持久化方案(localStorage 还是 cookie)和读法上对齐。Lesson 0010 接 shadcn 时会做完整方案。</p>
+</details>
+
+<h2>11. 完成清单</h2>
+
+<ul class="checklist">
+  <li>装 <code>clsx</code> + <code>tailwind-merge</code> + <code>class-variance-authority</code></li>
+  <li>建 <code>src/lib/utils.ts</code>,写 <code>cn()</code></li>
+  <li>在 <code>app.css</code> 配 semantic token + <code>.dark</code> 覆盖</li>
+  <li>建 <code>src/components/ui/Button.tsx</code> + <code>button.variants.ts</code>(或合并)</li>
+  <li>把 <code>LibraryPage</code> / <code>BookCard</code> 里的"裸 button"换成 <code>&lt;Button&gt;</code></li>
+  <li>加 <code>ThemeProvider</code>,包装 <code>&lt;App /&gt;</code></li>
+  <li>手动给 <code>&lt;html&gt;</code> 加 <code>dark</code> class,看 <code>bg-background</code> / <code>text-foreground</code> 是否联动</li>
+  <li>写一个 <code>ThemeToggle</code> 按钮,运行时切换 light / dark / system</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0010 把 Button 升级为真正的 shadcn/ui —— 用 <code>class-variance-authority</code> + <code>tailwind-merge</code> + Radix Slot + 一个 CLI 工具,你能"下载"任何需要的组件(Dialog / Form / Command / Toast ...)。Shelf 的 UI 仓库就此建好。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0008-tailwind-basics.html">Lesson 0008 · Tailwind 基础</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0010-shadcn-init.html">Lesson 0010 · shadcn/ui 原理与初始化 →</a>
+  </p>
+  <p>引用:<a href="https://tailwindcss.com/docs/theme">@theme</a> · <a href="https://cva.style/docs">class-variance-authority</a> · <a href="https://github.com/dcastil/tailwind-merge">tailwind-merge</a> · <a href="https://ui.shadcn.com/docs/theming">shadcn/ui Theming</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0010-shadcn-init.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0010(shadcn 原理:copy-paste 模型 / Radix 角色 / CLI 初始化 / 第一个 Button / Theme 闭环)</li>
+    <li><strong>"我想看 shadcn 完整 Button 源码"</strong> —— 对比 Lesson 0009 写的 Button 与官方版,讲差异在哪里</li>
+    <li><strong>"我想看 cn + cva 单元测试"</strong> —— 用 Vitest 覆盖 cva 的所有变体组合,防回归</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

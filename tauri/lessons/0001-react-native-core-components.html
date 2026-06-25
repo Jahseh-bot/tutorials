@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0001-react-native-core-components: React Native 的第一层迁移：从 DOM 到 Native Components</title>
+  <style>
+  :root {
+    color-scheme: light;
+    --ink: #18212a;
+    --muted: #5a6570;
+    --line: #d7dee5;
+    --paper: #fffdf8;
+    --surface: #ffffff;
+    --soft: #edf6f4;
+    --accent: #0f766e;
+    --accent-2: #8b5e34;
+    --bad: #9f2d20;
+    --good: #146c43;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 44px 22px 72px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 28px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.12; letter-spacing: 0; }
+  h2 { margin: 34px 0 12px; font-size: 22px; line-height: 1.25; letter-spacing: 0; }
+  h3 { margin: 0 0 10px; font-size: 16px; line-height: 1.3; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  .lede { max-width: 760px; color: var(--muted); font-size: 18px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; color: var(--muted); font-size: 14px; }
+  .pill { border: 1px solid var(--line); background: var(--surface); padding: 4px 9px; border-radius: 999px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 18px 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .flow { display: grid; gap: 10px; margin: 16px 0; }
+  .step { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .label { color: var(--accent); font-weight: 750; }
+  pre { overflow-x: auto; margin: 0; padding: 14px; border-radius: 7px; background: var(--code); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); margin-top: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { background: var(--soft); color: #254d48; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  .quiz { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  button { min-height: 44px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 10px 12px; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 3px solid #94d5cc; outline-offset: 2px; }
+  .feedback { min-height: 28px; margin-top: 12px; font-weight: 650; }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .callout { margin-top: 22px; padding: 16px 18px; border-left: 4px solid var(--accent); background: var(--soft); }
+  .sources { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .next { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; font-size: 14px; }
+  @media (max-width: 720px) {
+    main { padding: 32px 16px 56px; }
+    h1 { font-size: 28px; }
+    .grid, .choices { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 1fr; }
+    .next { flex-direction: column; }
+  }
+  @media print {
+    body { background: white; }
+    main { padding: 24px; }
+    nav, button, .next { display: none; }
+    .quiz, .panel { break-inside: avoid; }
+    a { color: black; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <nav><a href="../index.html">课程目录</a> / React Native</nav>
+    <header>
+      <h1>React Native 的第一层迁移：从 DOM 到 Native Components</h1>
+      <p class="lede">你已经会 React 和 TypeScript，所以第一步不是重新学组件，而是改掉一个默认假设：RN 里的 JSX 不是浏览器 DOM，而是在描述平台原生视图。</p>
+      <div class="meta">
+        <span class="pill">React Native</span>
+        <span class="pill">8 分钟</span>
+        <span class="pill">目标：看到 RN JSX 时，能判断它最终是在描述哪个平台视图，而不是把它当成 HTML。</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. 本节抓住什么</h2>
+      <p>看到 RN JSX 时，能判断它最终是在描述哪个平台视图，而不是把它当成 HTML。</p>
+      <div class="flow">
+      <div class="step">
+        <div class="label">View</div>
+        <div>通用容器，接近 Web 里的 div，但没有完整 DOM 与 CSS cascade。</div>
+      </div>
+      <div class="step">
+        <div class="label">Text</div>
+        <div>文本必须放进 Text；裸文本不能直接挂在 View 下。</div>
+      </div>
+      <div class="step">
+        <div class="label">Image</div>
+        <div>图片组件，资源声明、尺寸和移动端加载策略比 Web 更显性。</div>
+      </div>
+      <div class="step">
+        <div class="label">TextInput</div>
+        <div>输入组件，键盘、焦点、平台输入法会进入组件设计。</div>
+      </div></div>
+    </section>
+
+    <section>
+      <h2>2. 从你已有的前端经验迁移</h2>
+      <div class="grid">
+        <div class="panel">
+          <h3>Web 写法</h3>
+          <pre><code>&lt;div className="card"&gt;
+  &lt;p&gt;Deploy preview&lt;/p&gt;
+  &lt;img src="/rocket.png" /&gt;
+  &lt;input placeholder="Version" /&gt;
+&lt;/div&gt;</code></pre>
+        </div>
+        <div class="panel">
+          <h3>RN 写法</h3>
+          <pre><code>&lt;View style={styles.card}&gt;
+  &lt;Text&gt;Deploy preview&lt;/Text&gt;
+  &lt;Image source={rocket} /&gt;
+  &lt;TextInput placeholder="Version" /&gt;
+&lt;/View&gt;</code></pre>
+        </div>
+      </div>
+      <div class="callout"><strong>判断规则：</strong>看到 RN 代码时，先问“这个 JSX 最后会变成哪个平台视图？”不要先问“它像哪个 HTML 标签？”</div>
+    </section>
+
+    <section>
+      <h2>3. 快速检索练习</h2>
+      <p>在 RN 里显示一段文本，应该优先用哪个组件？</p>
+      <div class="quiz" data-answer="Text" data-good="正确。RN 的文本内容应该放在 Text 组件里。" data-bad="再想一下：RN 不是 DOM，显示文本有专门组件。">
+        <div class="choices" role="group" aria-label="retrieval quiz">
+          <button type="button" data-choice="View">View</button>
+<button type="button" data-choice="Text">Text</button>
+<button type="button" data-choice="Node">Node</button>
+<button type="button" data-choice="HTML">HTML</button>
+        </div>
+        <div class="feedback" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. 下一步实践</h2>
+      <p>把本节的判断规则写到你自己的项目笔记里，然后打开主资料读 5 分钟。遇到不清楚的地方，直接问我，我会按当前学习记录继续接下去。</p>
+      <p>配套参考：<a href="../reference/0001-cross-platform-runtime-map.html">跨端运行时地图</a>、<a href="../reference/0004-runtime-decision-matrix.html">选择矩阵</a>。</p>
+    </section>
+
+    <div class="next">
+      <span></span>
+      <span><a href="./0002-react-native-expo-project.html">下一节：React Native</a></span>
+    </div>
+
+    <footer class="sources">
+      <p>主资料：</p>
+      <ul><li><a href="https://reactnative.dev/docs/intro-react-native-components">React Native: Core Components</a></li>
+<li><a href="https://reactnative.dev/docs/getting-started">React Native: Introduction</a></li></ul>
+    </footer>
+  </main>
+  <script>
+    const quiz = document.querySelector(".quiz");
+    const feedback = quiz.querySelector(".feedback");
+    quiz.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-choice]");
+      if (!button) return;
+      const correct = button.dataset.choice === quiz.dataset.answer;
+      feedback.className = "feedback " + (correct ? "good" : "bad");
+      feedback.textContent = correct ? quiz.dataset.good : quiz.dataset.bad;
+    });
+  </script>
+</body>
+</html>

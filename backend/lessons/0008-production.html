@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0008 · 生产交付</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0008 · L6</span>
+<h1>生产交付</h1>
+<p class="subtitle">从本地 localhost 到生产环境：容器化、信号处理、零停机部署。</p>
+
+<h2><span class="num">§1</span>本课要解决的问题</h2>
+<p class="lead">代码在本地跑得好好的，上生产第一天就出问题。这一课解决四类问题：</p>
+<ul>
+  <li>环境差异：本地是 Node 18，生产是 Node 16，依赖装不上</li>
+  <li>升级事故：发布新版本时旧进程被强杀，正在处理的请求 502</li>
+  <li>配置泄露：JWT secret 写在代码里进了 git</li>
+  <li>监控空白：服务挂了没人知道，直到用户来报</li>
+</ul>
+
+<h2><span class="num">§2</span>Dockerfile：多阶段构建</h2>
+<p>新手最常见的 Dockerfile：</p>
+<pre><span class="k">FROM</span> node:18
+<span class="k">COPY</span> . .
+<span class="k">RUN</span> npm install
+<span class="k">CMD</span> npm start</pre>
+<p>镜像 1.5GB，启动 30 秒，生产环境一堆问题。原因是把 dev 依赖、源码、node_modules 全塞进去了。</p>
+<p>企业级多阶段构建：</p>
+<pre><span class="c"># 阶段 1：构建（包含 dev 依赖）</span>
+<span class="k">FROM</span> node:18-alpine <span class="k">AS</span> builder
+<span class="k">WORKDIR</span> /app
+<span class="k">COPY</span> package*.json ./
+<span class="k">RUN</span> npm ci
+<span class="k">COPY</span> . .
+<span class="k">RUN</span> npm run build
+
+<span class="c"># 阶段 2：生产（只包含 runtime）</span>
+<span class="k">FROM</span> node:18-alpine
+<span class="k">WORKDIR</span> /app
+<span class="k">RUN</span> addgroup -g 1001 -S nodejs && adduser -S nestjs -u 1001
+<span class="k">COPY</span> --from=builder --chown=nestjs:nodejs /app/dist ./dist
+<span class="k">COPY</span> --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
+<span class="k">COPY</span> --from=builder --chown=nestjs:nodejs /app/package.json ./
+<span class="k">USER</span> nestjs
+<span class="k">EXPOSE</span> 3000
+<span class="k">CMD</span> [<span class="c">"node"</span>, <span class="c">"dist/main.js"</span>]</pre>
+<p>关键点：</p>
+<ul>
+  <li><strong>多阶段</strong>：构建和运行分开，最终镜像只含 dist + production node_modules</li>
+  <li><strong>非 root 用户</strong>：容器内进程不应是 root，K8s 安全策略会拒绝</li>
+  <li><strong>alpine 基础镜像</strong>：node:18-alpine 比 node:18 小 10 倍</li>
+  <li><strong>先 copy package 再 copy 源码</strong>：利用 Docker 层缓存，依赖不变时不重新 npm ci</li>
+</ul>
+
+<h2><span class="num">§3</span>优雅停机：处理 SIGTERM</h2>
+<p>新人最容易忽略的事：K8s 升级时发 SIGTERM（不是 SIGKILL）。如果你不处理，进程立刻被强杀，正在处理的数据库事务中断，连接未关闭。</p>
+<p>正确处理：</p>
+<pre>process.on(<span class="c">'SIGTERM'</span>, () =&gt; {
+  logger.info(<span class="c">'SIGTERM received, shutting down'</span>)
+  server.close(() =&gt; {       <span class="c">// 1. 停止接新请求</span>
+    prisma.$disconnect()     <span class="c">// 2. 等正在处理的请求完成</span>
+      .then(() =&gt; process.exit(0))  <span class="c">// 3. 关闭数据库连接</span>
+  })
+  <span class="c">// 兜底：30 秒还没结束，强杀</span>
+  setTimeout(() =&gt; process.exit(1), 30000).unref()
+})</pre>
+<p>NestJS 在 v9 之后内置 <code>enableShutdownHooks()</code>：</p>
+<pre>app.enableShutdownHooks()   <span class="c">// 一行启用 SIGTERM 优雅停机</span></pre>
+
+<h2><span class="num">§4</span>配置：12-Factor 的第一条</h2>
+<p>12-Factor App 是后端服务的方法论基石。第一条就是<strong>配置与代码分离</strong>。</p>
+<p>反例：</p>
+<pre><span class="c">// config.ts —— 错误</span>
+<span class="k">export const</span> config = {
+  jwtSecret: <span class="c">'my-super-secret-key'</span>,
+  dbUrl: <span class="c">'postgresql://localhost/mydb'</span>
+}</pre>
+<p>正确：</p>
+<pre><span class="c">// config.ts —— 正确</span>
+<span class="k">import</span> { z } <span class="k">from</span> <span class="c">'zod'</span>
+
+<span class="k">const</span> schema = z.object({
+  NODE_ENV: z.enum([<span class="c">'development'</span>, <span class="c">'production'</span>, <span class="c">'test'</span>]),
+  PORT: z.coerce.number().default(3000),
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(32),  <span class="c">// 强制长度，防止弱密钥</span>
+  REDIS_URL: z.string().url().optional()
+})
+
+<span class="k">export const</span> config = schema.parse(process.env)</pre>
+<p><strong>启动时验证</strong>，而不是运行时才报错。少一个环境变量直接启动失败，比上线后 500 强。</p>
+
+<h2><span class="num">§5</span>健康检查（K8s 视角）</h2>
+<p>Lesson 0006 已经讲过 liveness / readiness。这里从 K8s 角度回顾：</p>
+<pre><span class="c"># deployment.yaml</span>
+livenessProbe:
+  httpGet: { path: /health/live, port: 3000 }
+  periodSeconds: 10
+  failureThreshold: 3
+readinessProbe:
+  httpGet: { path: /health/ready, port: 3000 }
+  periodSeconds: 5
+  timeoutSeconds: 3</pre>
+<p>配合滚动升级策略：</p>
+<pre>strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0      <span class="c"># 升级期间可用副本不减</span>
+    maxSurge: 1            <span class="c"># 多启动 1 个新副本</span></pre>
+<p>升级流程：K8s 起新 Pod → 等 readiness 通过 → 把流量切过来 → 杀旧 Pod（发 SIGTERM）→ 等优雅停机 → 删旧 Pod。整个过程用户无感知。</p>
+
+<h2><span class="num">§6</span>CI/CD 最小集</h2>
+<p>不需要复杂的 Jenkins。一个 GitHub Actions 足够：</p>
+<pre><span class="c"># .github/workflows/ci.yml</span>
+name: CI
+on: [pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 18 }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build</pre>
+<p>每个 PR 必须通过：lint + type check + test + build。任何一项失败不能合并。</p>
+<p>部署流水线（CD）：</p>
+<ol>
+  <li>main 分支合并 → 触发 CI</li>
+  <li>CI 通过 → 构建 Docker 镜像并推送到镜像仓库</li>
+  <li>更新 K8s manifest 的镜像 tag → 触发 ArgoCD / Flux 自动部署</li>
+  <li>K8s 滚动升级</li>
+</ol>
+
+<h2><span class="num">§7</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能写一个企业级多阶段 Dockerfile、用 enableShutdownHooks 处理 SIGTERM、用 zod 校验环境配置、配置 K8s 健康检查与滚动升级、搭建 GitHub Actions 最小 CI 流水线。你的服务具备了"能上生产"的最低门槛。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>为 shop-api 写一个多阶段 Dockerfile，构建镜像 &lt; 200MB</li>
+  <li>集成 zod，启动时验证所有环境变量</li>
+  <li>在 main.ts 里加 <code>enableShutdownHooks()</code>，本地用 kill -TERM 测试</li>
+  <li>写一个 GitHub Actions，跑 lint + test + build</li>
+  <li>（进阶）用 docker-compose 起 Postgres + Redis + shop-api，一键启动本地开发环境</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://12factor.net">12-Factor App</a> 为方法论锚点。Dockerfile 最佳实践参考 <a href="https://docs.docker.com/develop/develop-images/dockerfile_best-practices/">Docker 官方文档</a>。Node.js 进程信号参考 <a href="https://github.com/goldbergyoni/nodebestpractices#-3-process-management">Node.js Best Practices §3</a>。</p>
+</div>
+
+<div class="nav">
+  <a href="0007-cache-queue.html">← 0007 缓存与队列</a>
+  <a href="0001-the-enterprise-gap-map.html" class="next">↩ 回到差距地图</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0008 · L6 · Production</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

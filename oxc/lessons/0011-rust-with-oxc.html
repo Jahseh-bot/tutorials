@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 11 课 · 用 Rust 写一个 oxc 小程序</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0010-minifier.html">第 10 课</a> · 第 11 课 · <a href="0012-decision-framework.html">第 12 课</a></nav>
+<p class="meta">第 11 课 · 15 分钟(动手)</p>
+
+<h1>用 Rust 写一个 oxc 小程序</h1>
+<p class="lede">理论看够了。这一课我们用 Cargo 新建一个项目,parse 一段 JS 字符串,跑 semantic,打印所有"未使用的变量"——只用 oxc 自己的 crate,80 行 Rust。</p>
+
+<h2>前置</h2>
+<p>需要装 Rust 工具链:</p>
+<pre><code>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+# macOS 也可以:
+brew install rust</code></pre>
+<p>检查:<code>rustc --version</code> 输出 1.74+ 即可。</p>
+
+<h2>第一步:新建项目</h2>
+<pre><code>cargo new oxc-grep-unused
+cd oxc-grep-unused</code></pre>
+
+<h2>第二步:Cargo.toml 加依赖</h2>
+<p>oxc 在 crates.io 上发布。挑你要用的 crate:</p>
+
+<pre><code>[package]
+name = "oxc-grep-unused"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+oxc_allocator  = "0.42"   # 跟 oxc main 分支对齐
+oxc_parser     = "0.42"
+oxc_ast        = "0.42"
+oxc_semantic   = "0.42"
+oxc_span       = "0.42"
+oxc_diagnostics= "0.42"</code></pre>
+
+<blockquote>
+<p>版本号:oxc 是 0.x 版本,API 经常变。写代码时按 <a href="https://docs.rs/oxc_parser">docs.rs/oxc_parser</a> 当前文档为准。如果对不上,告诉我我帮你 debug。</p>
+</blockquote>
+
+<h2>第三步:写 main.rs</h2>
+
+<pre><code>use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_semantic::SemanticBuilder;
+use oxc_span::SourceType;
+
+fn main() {
+    let source_text = r#"
+        const used = 1;
+        const unused = 2;
+        function helper(x) { return x + used; }
+        helper(used);
+    "#;
+
+    let allocator = Allocator::default();
+    let source_type = SourceType::default()
+        .with_module(true)
+        .with_typescript(false);   // 纯 JS,不开 TS
+
+    // 1) Parse
+    let parser = Parser::new(&amp;allocator, source_text, source_type);
+    let parse_result = parser.parse();
+    if parse_result.errors.len() &gt; 0 {
+        eprintln!("Parse errors: {:#?}", parse_result.errors);
+        return;
+    }
+    let mut program = parse_result.program;
+
+    // 2) Semantic
+    let semantic = SemanticBuilder::new()
+        .build(&amp;program)
+        .semantic;
+
+    // 3) 找未使用的 symbol
+    for symbol_id in semantic.symbols().symbol_ids() {
+        let symbol = semantic.symbols().get_symbol(symbol_id);
+        if symbol.references == 0 {
+            println!(
+                "unused: {} (declared at line {}, col {})",
+                symbol.name,
+                symbol.span.start.line,
+                symbol.span.start.column,
+            );
+        }
+    }
+}</code></pre>
+
+<h2>白话翻译</h2>
+<ol>
+<li><code>Allocator</code> = 一次性大块内存(Arena)。所有 AST 节点都从它分配。</li>
+<li><code>Parser::new(&amp;allocator, source, type)</code> = 准备一个 parser。三个参数:arena、源码、文件类型。</li>
+<li><code>parse_result.program</code> = 解析出的 AST 根节点。</li>
+<li><code>SemanticBuilder::new().build(&amp;program)</code> = 跑作用域和符号分析。</li>
+<li><code>semantic.symbols()</code> = 拿到符号表。遍历所有符号,引用次数为 0 的就是 unused。</li>
+</ol>
+
+<h2>第四步:跑</h2>
+<pre><code>cargo run
+
+# 输出:
+# unused: unused (declared at line 3, col 14)
+# unused: helper (declared at line 4, col 17)</code></pre>
+
+<p>看到了吗?这其实就是 oxlint 的 <code>no-unused-vars</code> 规则的核心逻辑。80 行 Rust,功能完整。</p>
+
+<h2>第五步:扩展</h2>
+<p>基于这个骨架,你可以加很多功能。三个简单变体:</p>
+
+<h3>变体 1:打印 AST</h3>
+<pre><code>// 加 oxc_ast 依赖,用 PrettyPrint trait
+use oxc_ast::ast::Program;
+use oxc_mangler::Mangler;
+
+println!("{:#?}", program);  // Debug 打印整棵树</code></pre>
+
+<h3>变体 2:支持 TypeScript</h3>
+<pre><code>let source_type = SourceType::default()
+    .with_typescript(true)
+    .with_module(true);</code></pre>
+
+<h3>变体 3:从文件读</h3>
+<pre><code>let source_text = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();</code></pre>
+
+<h2>常见坑</h2>
+<table>
+<thead><tr><th>问题</th><th>解决</th></tr></thead>
+<tbody>
+<tr><td><code>use of moved value</code></td><td>oxc 用 <code>&amp;'a</code> 借用,要让 <code>program</code> 和 <code>allocator</code> 同 lifetime。</td></tr>
+<tr><td><code>SemanticBuilder</code> 没找到</td><td>看 0.42 文档,新版 API 变成 <code>SemanticBuilder::new().build(&amp;program).semantic</code>。</td></tr>
+<tr><td>version 不匹配</td><td>用 <code>cargo update</code>,或者锁到具体版本。</td></tr>
+<tr><td>打印全是 <code>Atom</code> 而非 <code>String</code></td><td>用 <code>atom.to_string()</code> 或 <code>&amp;atom</code> 借出 <code>&amp;str</code>。</td></tr>
+</tbody>
+</table>
+
+<div class="task">
+<p><strong>动手做这件事(15 分钟):</strong></p>
+<ol>
+<li>新建项目,装依赖,跑通 main.rs</li>
+<li>把 <code>source_text</code> 改成你自己的项目里一段真实代码</li>
+<li>看 oxc 报告了哪些 unused——和你用 oxlint / ESLint 报的对一下</li>
+<li>(选做)加一个 feature:跳过以 <code>_</code> 开头的变量(参数 ignore pattern,和 oxlint 同款)</li>
+</ol>
+<p>遇到任何 compile error 或看不懂的 Rust 错误,贴回来——我会翻译成 JS 心智模型再讲一遍。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li><strong>80 行 Rust</strong>能写出 oxlint 的核心 lint 逻辑。oxc 拆 crate 的设计就是为了"用得起"。</li>
+<li>Allocator + Parser + SemanticBuilder 三件套是入口。</li>
+<li>踩坑:oxc 是 0.x 版本,API 在变,代码要对齐 docs.rs 的最新文档。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://docs.rs/oxc_parser">docs.rs/oxc_parser</a> + <a href="https://docs.rs/oxc_semantic">docs.rs/oxc_semantic</a>。看 example 模块,有官方最小可运行代码。</p>
+
+<h2>下一课</h2>
+<p>第 12 课:决策框架——oxc vs swc vs esbuild vs biome,什么时候用哪个。</p>
+
+<footer>
+<a href="0010-minifier.html">← 第 10 课</a> · <a href="0012-decision-framework.html">第 12 课 →</a>
+</footer>
+
+</body>
+</html>

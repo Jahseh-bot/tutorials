@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0020 · Commit 阶段 + 副作用执行时序</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+  .phase { display: grid; grid-template-columns: 110px 1fr; gap: 0; margin: 12px 0; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; font-size: 14.5px; }
+  .phase .label { background: #1e1e1e; color: #ffd66e; padding: 10px 14px; font-weight: 600; font-family: "JetBrains Mono", monospace; }
+  .phase .body { padding: 10px 14px; background: #fafaf7; }
+  .phase .body p:first-child { margin-top: 0; }
+  .phase .body p:last-child { margin-bottom: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0020 · React 内部</div>
+  <h1>Commit 阶段 + 副作用执行时序</h1>
+  <p class="sub">从"workInProgress 渲染完"到"用户看到画面"之间发生了什么。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:<a href="0018-fiber-reconciliation.html">0018</a> Fiber + Reconciliation、<a href="0019-scheduler-priority.html">0019</a> Scheduler。本节是 React 内部三课的最后一节。</p>
+</blockquote>
+
+<h2>0. 一图看完整个流程</h2>
+
+<p>React 的一次更新有 4 个阶段:</p>
+
+<div class="phase">
+<div class="label">1. Schedule</div>
+<div class="body"><p>用户事件 / setState 触发。Lane 标记优先级,Scheduler 排队。</p></div>
+</div>
+<div class="phase">
+<div class="label">2. Render</div>
+<div class="body"><p>在 <code>workInProgress</code> 树上跑 beginWork / completeWork,产出 effect list 和 fiber flags。<strong>此阶段不碰 DOM,完全可中断</strong>。</p></div>
+</div>
+<div class="phase">
+<div class="label">3. Commit</div>
+<div class="body"><p>原子切换 <code>root.current = workInProgress</code>。同步执行 mutation effects → layout effects。<strong>此阶段不可中断</strong>。</p></div>
+</div>
+<div class="phase">
+<div class="label">4. Post-commit</div>
+<div class="body"><p>浏览器 paint。Paint 之后调度 passive effects(useEffect)。</p></div>
+</div>
+
+<p>本节讲第 3 阶段 —— Commit。</p>
+
+<h2>1. Commit 阶段为什么不可中断</h2>
+
+<p>Render 阶段在 workInProgress 上工作,React 可以随时扔掉重来。但 Commit 要改<strong>真实 DOM</strong>。如果改到一半 yield:</p>
+<ul>
+  <li>用户会看到"半新半旧"的 UI。</li>
+  <li>DOM 处于不一致状态,某些 ref 拿不到对应节点。</li>
+  <li>浏览器可能 paint 一个"中间态",卡顿 + 闪烁。</li>
+</ul>
+<p>所以 Commit 阶段是<strong>同步、原子、不可中断</strong>的。React 必须保证"要么全做完,要么还没开始"。</p>
+
+<h2>2. Commit 的三步走</h2>
+
+<p>Commit 内部细分为三个子阶段,顺序固定:</p>
+
+<div class="phase">
+<div class="label">A. Before</div>
+<div class="body"><p>调用 <code>getSnapshotBeforeUpdate</code>(class 组件生命周期,极少用)。<br>调度 <code>useLayoutEffect</code> 清理函数。</p></div>
+</div>
+<div class="phase">
+<div class="label">B. Mutation</div>
+<div class="body"><p>遍历 effect list,对每个有 <code>Placement | Update | Deletion</code> flag 的 fiber 改真实 DOM。<br>执行 <code>componentWillUnmount</code>(class)。</p></div>
+</div>
+<div class="phase">
+<div class="label">C. Layout</div>
+<div class="body"><p>DOM 改完后,同步执行 <code>useLayoutEffect</code> 回调。<br>执行 <code>componentDidMount / componentDidUpdate</code>(class)。<br>调用 refs 回调 / 同步更新 ref.current。</p></div>
+</div>
+
+<p>三个子阶段是<strong>同步顺序执行</strong>,中途不会切到浏览器的 paint。</p>
+
+<h3>Mutation 阶段具体做什么</h3>
+
+<pre><code><span class="cmt">// React 内部 commitMutationEffects 简化</span>
+<span class="kw">function</span> <span class="fn">commitMutationEffects</span>(fiber, root) {
+  <span class="kw">switch</span> (fiber.flags) {
+    <span class="kw">case</span> <span class="ty">Placement</span>:
+      <span class="cmt">// 插入或移动 DOM 节点</span>
+      <span class="fn">commitPlacement</span>(fiber);
+      <span class="kw">break</span>;
+    <span class="kw">case</span> <span class="ty">Update</span>:
+      <span class="cmt">// 更新 DOM 属性(textContent / style / dataset)</span>
+      <span class="fn">commitWork</span>(fiber);
+      <span class="kw">break</span>;
+    <span class="kw">case</span> <span class="ty">Deletion</span>:
+      <span class="cmt">// 卸载 DOM 节点,递归调用 effect cleanup</span>
+      <span class="fn">commitDeletion</span>(fiber, root);
+      <span class="kw">break</span>;
+  }
+}</code></pre>
+
+<p>对于 Shelf 的 BookList:删除一本书时,React 在 Mutation 阶段把那个 <code>&lt;div data-index="42"&gt;</code> 从 parent 移除,然后在 commit 阶段最后,虚拟列表库通过 ResizeObserver 感知高度变化,重新计算布局。</p>
+
+<h2>3. useLayoutEffect:在 paint 之前</h2>
+
+<p>时序:</p>
+<div class="phase">
+<div class="label">Render 完</div>
+<div class="body"><p>workInProgress 树构建完成,fiber flags 标记完毕。</p></div>
+</div>
+<div class="phase">
+<div class="label">Mutation</div>
+<div class="body"><p>真实 DOM 已经更新。</p></div>
+</div>
+<div class="phase">
+<div class="label">Layout</div>
+<div class="body"><p>★ <code>useLayoutEffect</code> 同步执行。浏览器还没 paint。</p></div>
+</div>
+<div class="phase">
+<div class="label">Paint</div>
+<div class="body"><p>浏览器把当前 DOM 状态绘制到屏幕。</p></div>
+</div>
+<div class="phase">
+<div class="label">Post-paint</div>
+<div class="body"><p><code>useEffect</code> 异步调度,等 paint 完才执行。</p></div>
+</div>
+
+<p><code>useLayoutEffect</code> 的关键特性:<strong>浏览器还没渲染,我就能读 DOM 并修改</strong>。用户永远不会看到"中间态"。</p>
+
+<h3>典型用例 1:测量 DOM 尺寸</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">Tooltip</span>({ targetRef }: { targetRef: <span class="ty">RefObject</span>&lt;<span class="ty">HTMLElement</span>&gt; }) {
+  <span class="kw">const</span> [pos, setPos] = <span class="fn">useState</span>({ top: <span class="num">0</span>, left: <span class="num">0</span> });
+
+  <span class="cmt">// ✅ useLayoutEffect:同步读 DOM,同步 setState,React 会再 render 一次</span>
+  <span class="cmt">//    这次 render 在 paint 之前完成,用户看不到闪烁</span>
+  <span class="fn">useLayoutEffect</span>(() =&gt; {
+    <span class="kw">if</span> (!targetRef.current) <span class="kw">return</span>;
+    <span class="kw">const</span> rect = targetRef.current.<span class="fn">getBoundingClientRect</span>();
+    <span class="fn">setPos</span>({ top: rect.bottom + <span class="num">8</span>, left: rect.left });
+  }, [targetRef.current]);
+
+  <span class="kw">return</span> &lt;<span class="ty">div</span> style={{ position: <span class="str">"fixed"</span>, ...pos }}&gt;tooltip&lt;/<span class="ty">div</span>&gt;;
+}</code></pre>
+
+<h3>典型用例 2:同步滚动位置</h3>
+
+<pre><code><span class="cmt">// Shelf:在 BookDetailPage mount 时,滚动到上次阅读位置</span>
+<span class="kw">function</span> <span class="fn">BookDetailPage</span>({ bookId }: { bookId: <span class="kw">string</span> }) {
+  <span class="kw">const</span> ref = <span class="fn">useRef</span>&lt;<span class="ty">HTMLDivElement</span>&gt;(<span class="kw">null</span>);
+
+  <span class="fn">useLayoutEffect</span>(() =&gt; {
+    <span class="kw">const</span> scrollY = <span class="ty">localStorage</span>.<span class="fn">getItem</span>(<span class="str">`book:<span class="hl">${bookId}</span>:scroll`</span>);
+    <span class="kw">if</span> (scrollY &amp;&amp; ref.current) {
+      <span class="hl">ref.current.scrollTop = Number(scrollY);</span>  <span class="cmt">// 同步滚动,paint 时已经在正确位置</span>
+    }
+  }, [bookId]);
+
+  <span class="kw">return</span> &lt;<span class="ty">div</span> ref={ref}&gt;...&lt;/<span class="ty">div</span>&gt;;
+}</code></pre>
+
+<blockquote class="callout danger">
+<p><strong>警告</strong>:useLayoutEffect 里跑<strong>耗时操作</strong>会阻塞 paint。如果超过 50ms,浏览器 paint 被推迟,体感就是"卡住"。所有 layout effect 总耗时应该 &lt; 5ms。</p>
+</blockquote>
+
+<h2>4. useEffect:在 paint 之后</h2>
+
+<p>useEffect 在 commit 完成后,通过 Scheduler 调度到下个 idle 周期执行:</p>
+
+<pre><code><span class="cmt">// Shelf:全局搜索,输入后 debounce 300ms 再触发搜索</span>
+<span class="kw">function</span> <span class="fn">BookSearch</span>() {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="cmt">// 300ms 后执行,paint 完之后</span>
+    <span class="kw">const</span> timer = <span class="fn">setTimeout</span>(() =&gt; {
+      <span class="fn">search</span>(query);
+    }, <span class="num">300</span>);
+
+    <span class="cmt">// cleanup:下次 query 变,先清上一次的 timer</span>
+    <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(timer);
+  }, [query]);
+
+  <span class="kw">return</span> &lt;<span class="ty">input</span> value={query} onChange={...} /&gt;;
+}</code></pre>
+
+<p>useEffect 的执行时机(从 React 19 起,React 内部用 <code>MessageChannel</code> 而非 <code>requestIdleCallback</code>):</p>
+<ol>
+  <li>commit 完成,DOM 已经在屏幕上。</li>
+  <li>浏览器 paint 这一帧。</li>
+  <li>React 通过 <code>MessageChannel.postMessage</code> 通知"可以跑 effect 了"。</li>
+  <li>下个宏任务执行 effect 回调。</li>
+</ol>
+<p>也就是说,useEffect <strong>至少比 paint 晚一帧</strong>。</p>
+
+<h2>5. effect 的清理时机</h2>
+
+<p>这是最容易踩坑的地方。看一个完整的生命周期:</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">BookDetail</span>({ id }: { id: <span class="kw">string</span> }) {
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="cmt">// 1. effect 跑</span>
+    <span class="kw">const</span> conn = <span class="fn">subscribeToBook</span>(id);
+    <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">"effect mounted"</span>);
+
+    <span class="kw">return</span> () =&gt; {
+      <span class="cmt">// 2. cleanup:下次 id 变 或组件卸载时跑</span>
+      conn.<span class="fn">unsubscribe</span>();
+      <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">"effect cleanup"</span>);
+    };
+  }, [id]);
+
+  <span class="kw">return</span> ...;
+}</code></pre>
+
+<p>从 id="a" 切到 id="b" 时,顺序:</p>
+<ol>
+  <li>Render 阶段:开始构建 workInProgress(新 id="b")。</li>
+  <li>Commit Before 阶段:<strong>调度</strong>旧 effect 的 cleanup(<em>还没跑</em>)。</li>
+  <li>Mutation:DOM 切换(BookDetail 内部的 children 跟着 id 变化重新生成)。</li>
+  <li>Layout:跑 layout effect 的 cleanup → 跑新 layout effect。</li>
+  <li>Paint。</li>
+  <li>Post-paint:<strong>此时才跑</strong>旧 effect 的 cleanup。<br>然后<strong>再跑</strong>新 effect 的 setup。</li>
+</ol>
+
+<p><strong>关键观察</strong>:</p>
+<ul>
+  <li>useEffect 的 cleanup 和 setup 都在 paint 之后跑。</li>
+  <li>cleanup 是<strong>先跑旧的、再跑新的 setup</strong>。</li>
+  <li>useLayoutEffect 的 cleanup 和 setup 都在 paint 之前跑(也是先 cleanup 再 setup)。</li>
+</ul>
+
+<h3>图示</h3>
+
+<pre><code>useLayoutEffect(旧) → mutation DOM → useLayoutEffect(新) → paint
+       cleanup ──┘                              setup ──┘
+                                              ▲
+                                              │ 全部 paint 之前
+
+useEffect(旧) ──── paint ──── useEffect(旧) cleanup → useEffect(新) setup
+                                                  ▲
+                                                  │ paint 之后,异步</code></pre>
+
+<h2>6. React 19 新 Hook:useEffectEvent</h2>
+
+<p>React 19 引入了 <code>useEffectEvent</code> —— 把 effect 里的"逻辑"和"依赖"解耦:</p>
+
+<pre><code><span class="kw">import</span> { useEffect, useEffectEvent } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">function</span> <span class="fn">BookSearch</span>({ onSearch }: { onSearch: (q: <span class="kw">string</span>) =&gt; <span class="kw">void</span> }) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+
+  <span class="cmt">// onSearch 是 prop,每次 render 都可能是新函数引用</span>
+  <span class="cmt">// 传统写法:把 onSearch 放进 dep 数组 → effect 每次 render 都重跑</span>
+  <span class="cmt">// 不放 → eslint 警告 + 闭包陷阱</span>
+
+  <span class="cmt">// ✅ React 19 解法</span>
+  <span class="kw">const</span> onSearchEvent = <span class="fn">useEffectEvent</span>((q: <span class="kw">string</span>) =&gt; {
+    <span class="fn">onSearch</span>(q);  <span class="cmt">// 闭包总能拿到最新的 onSearch</span>
+  });
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> timer = <span class="fn">setTimeout</span>(() =&gt; {
+      <span class="hl">onSearchEvent</span>(query);  <span class="cmt">// 调的是 effect event,不是 onSearch</span>
+    }, <span class="num">300</span>);
+    <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(timer);
+  }, [query]);  <span class="cmt">// dep 数组只需要 query,onSearch 变化不触发 effect</span>
+
+  ...
+}</code></pre>
+
+<p><code>useEffectEvent</code> 的内部实现:React 把它包裹的函数用一个 ref 存住"最新版本",effect 里调用时永远走 ref,绕开 dep 数组。</p>
+
+<blockquote class="callout warn">
+<p><strong>注意</strong>:<code>useEffectEvent</code> 在 React 19 仍处于 canary / experimental 阶段,API 名称可能再变。<strong>生产用法</strong>:用 <code>useRef</code> + <code>useEvent</code> 社区 polyfill(<code>usehooks-ts</code> 的 <code>useEvent</code>,或 <code>@react-hooks</code> 系列)。</p>
+</blockquote>
+
+<h2>7. Strict Mode 的双调用</h2>
+
+<p>开发模式下,<code>&lt;StrictMode&gt;</code> 会<strong>故意把 effect 跑两次</strong>(mount → unmount → mount),模拟"组件被卸载再重挂"的情况,帮你发现 cleanup 漏写:</p>
+
+<pre><code><span class="cmt">// 开发模式(StrictMode)实际执行顺序</span>
+useEffect(() =&gt; {
+  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">"A: subscribe"</span>);
+  <span class="kw">return</span> () =&gt; <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">"A: cleanup"</span>);
+}, []);
+<span class="cmt">// 输出:</span>
+<span class="cmt">// A: subscribe   ← 第一次 mount</span>
+<span class="cmt">// A: cleanup     ← 模拟 unmount</span>
+<span class="cmt">// A: subscribe   ← 模拟重新 mount</span>
+
+<span class="cmt">// 你的组件不能依赖"只跑一次"假设</span>
+<span class="cmt">// 比如这样写就漏 cleanup 了:</span>
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">const</span> id = <span class="fn">setInterval</span>(tick, <span class="num">1000</span>);
+  <span class="cmt">// ❌ 没 return cleanup</span>
+}, []);</code></pre>
+
+<p>React 19 的新功能 —— Owner Stack 变化 —— 让 Strict Mode 报的警告更精准。</p>
+
+<h2>8. flushSync:跳过批处理,同步 commit</h2>
+
+<p>默认 React 18+ 是 automatic batching —— 多次 setState 在一个 commit 里完成。<code>flushSync</code> 强制立即 commit:</p>
+
+<pre><code><span class="kw">import</span> { flushSync } <span class="kw">from</span> <span class="str">"react-dom"</span>;
+
+<span class="kw">function</span> <span class="fn">BookCard</span>({ book }: { book: <span class="ty">Book</span> }) {
+  <span class="kw">const</span> ref = <span class="fn">useRef</span>&lt;<span class="ty">HTMLDivElement</span>&gt;(<span class="kw">null</span>);
+
+  <span class="cmt">// 比如:点击卡片后要立刻拿到 DOM 节点做 transform 动画</span>
+  <span class="cmt">// 不 flushSync,setState 还在 pending,DOM 没更新,ref 拿不到</span>
+  <span class="kw">const</span> <span class="fn">handleClick</span> = () =&gt; {
+    <span class="fn">flushSync</span>(() =&gt; {
+      <span class="fn">setExpanded</span>(<span class="kw">true</span>);  <span class="cmt">// commit 立即发生</span>
+    });
+    <span class="cmt">// 现在 ref.current 已经反映 expanded 状态</span>
+    ref.current?.<span class="fn">animate</span>([{ transform: <span class="str">"scale(1)"</span> }, { transform: <span class="str">"scale(1.05)"</span> }], {
+      duration: <span class="num">150</span>,
+    });
+  };
+
+  <span class="kw">return</span> (
+    &lt;<span class="ty">div</span> ref={ref} onClick={handleClick}&gt;
+      {book.title}
+    &lt;/<span class="ty">div</span>&gt;
+  );
+}</code></pre>
+
+<p><strong>慎用</strong>:flushSync 强制同步 commit,打断了 Scheduler 的批处理和 transition 优化。用得多会让 app 退回"React 17 之前的同步模式"。Shelf 里只在"DOM 测量 + 立即动画"这种 case 才用。</p>
+
+<blockquote class="callout tip">
+<p><strong>替代方案</strong>:能用 <code>useLayoutEffect</code> 解决的不要用 <code>flushSync</code>。前者是"layout 阶段同步执行",后者是"跳出批处理"。</p>
+</blockquote>
+
+<h2>9. refs 的更新时机</h2>
+
+<p>React 19 起,ref 是普通 prop(不再需要 <code>forwardRef</code>)。ref 的赋值时机在 Layout 阶段:</p>
+
+<pre><code><span class="cmt">// React 19:ref 作为 prop</span>
+<span class="kw">function</span> <span class="fn">BookCard</span>({ book, <span class="hl">ref</span> }: { book: <span class="ty">Book</span>; ref?: <span class="ty">Ref</span>&lt;<span class="ty">HTMLDivElement</span>&gt; }) {
+  <span class="kw">return</span> &lt;<span class="ty">div</span> ref={ref}&gt;{book.title}&lt;/<span class="ty">div</span>&gt;;
+}
+
+<span class="cmt">// 使用</span>
+&lt;<span class="ty">BookCard</span> book={book} ref={cardRef} /&gt;;</code></pre>
+
+<p>ref 赋值的顺序:</p>
+<ol>
+  <li>Mutation:DOM 节点创建 / 更新。</li>
+  <li>Layout 阶段(commit 内):同步执行 ref 回调 / 设置 <code>ref.current</code>。</li>
+  <li>Layout effect 跑。</li>
+  <li>Paint。</li>
+</ol>
+<p>所以 <code>useLayoutEffect</code> 里 <code>ref.current</code> 一定可用,<code>useEffect</code> 里 <code>ref.current</code> 也一定可用(都是 paint 之前完成)。</p>
+
+<h2>10. Shelf 实战:effect 使用规范</h2>
+
+<p>一份给 Shelf 的 effect 选型清单:</p>
+
+<table>
+  <thead><tr><th>场景</th><th>用</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>读 DOM 尺寸 / scroll 位置</td><td>useLayoutEffect</td><td>避免 paint 后位置跳变</td></tr>
+    <tr><td>同步动画 / 焦点</td><td>useLayoutEffect</td><td>必须 paint 之前</td></tr>
+    <tr><td>订阅 / 取消订阅(WebSocket、EventSource)</td><td>useEffect</td><td>副作用放异步</td></tr>
+    <tr><td>数据获取 / fetch</td><td>useEffect</td><td>不阻塞 paint</td></tr>
+    <tr><td>埋点 / 日志</td><td>useEffect</td><td>不阻塞 paint</td></tr>
+    <tr><td>订阅 localStorage 变化</td><td>useEffect</td><td>放异步</td></tr>
+    <tr><td>同步 imperative DOM 修改(如 focus)</td><td>useLayoutEffect</td><td>用户感知不到</td></tr>
+    <tr><td>注册全局快捷键</td><td>useEffect</td><td>异步即可</td></tr>
+  </tbody>
+</table>
+
+<h2>11. 反模式</h2>
+
+<h3>反模式 1:用 useEffect 同步状态</h3>
+
+<pre><code><span class="cmt">// ❌ 多余的 useEffect 同步</span>
+<span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+<span class="kw">const</span> [debouncedQuery, setDebouncedQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">const</span> t = <span class="fn">setTimeout</span>(() =&gt; <span class="fn">setDebouncedQuery</span>(query), <span class="num">300</span>);
+  <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(t);
+}, [query]);
+
+<span class="cmt">// ✅ 派生状态直接计算,别存 state</span>
+<span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+<span class="kw">const</span> debouncedQuery = <span class="fn">useDeferredValue</span>(query);  <span class="cmt">// 看 0012 课</span></code></pre>
+
+<p>"derived state 应当派生,不该存" —— React 官方反复强调。</p>
+
+<h3>反模式 2:用 useEffect 调用父组件的方法</h3>
+
+<pre><code><span class="cmt">// ❌ 子组件用 effect 通知父</span>
+<span class="kw">function</span> <span class="fn">Child</span>({ onReady }: { onReady: () =&gt; <span class="kw">void</span> }) {
+  <span class="fn">useEffect</span>(() =&gt; { <span class="fn">onReady</span>(); }, [onReady]);  <span class="cmt">// 跑两次,StrictMode 下四次</span>
+  ...
+}
+
+<span class="cmt">// ✅ 在事件回调里直接调</span>
+<span class="kw">function</span> <span class="fn">Child</span>({ onReady }: { onReady: () =&gt; <span class="kw">void</span> }) {
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="cmt">// 父已经知道子 mount 了,根本不用通知</span>
+    <span="cmt">// 父用 children 就能拿到,或者干脆不关心 mount 时机</span>
+  }, []);
+  ...
+}</code></pre>
+
+<h3>反模式 3:在 useEffect 里 setState 触发无限循环</h3>
+
+<pre><code><span class="cmt">// ❌ 每次 render 都会触发 → 无限循环</span>
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="fn">setCount</span>(count + <span class="num">1</span>);
+});  <span class="cmt">// 没传 dep 数组!</span>
+
+<span class="cmt">// ✅ 加 dep,或用派生</span>
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="fn">setCount</span>(c =&gt; c + <span class="num">1</span>);  <span class="cmt">// 只跑一次</span>
+}, []);</code></pre>
+
+<h2>12. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>为什么 commit 阶段不可中断?具体风险是什么?</summary>
+    <p>commit 改真实 DOM。如果改到一半 yield,用户会看到"半新半旧"的 UI,DOM 处于不一致状态(ref 拿不到对应节点),浏览器可能 paint 出一个"中间态"画面。React 必须保证 commit 是原子的 —— 要么全做完、要么还没开始。代价是长 commit 会卡 paint,所以 commit 阶段所有逻辑要尽量轻(尤其 useLayoutEffect)。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>useLayoutEffect 和 useEffect 的本质区别是什么?什么时候必须用 layout?</summary>
+    <p>本质区别是执行时机:layout 在 paint 之前同步执行,effect 在 paint 之后异步调度。必须用 layout 的场景:读 DOM 尺寸后立即修改布局、设置焦点、同步滚动、避免 paint 闪烁。其他副作用(fetch / 订阅 / 埋点)都用 effect。判断标准:用户会看到"我改之前 → 改之后"的中间态吗?会 → layout,不会 → effect。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>effect 的 cleanup 什么时候跑?</summary>
+    <p>useLayoutEffect 的 cleanup:commit 阶段(Layout 子阶段)跑,在 paint 之前。useEffect 的 cleanup:post-paint 跑,异步。两者都遵循"先 cleanup 旧的、再 setup 新的"原则。如果 cleanup 没写,StrictMode 下会暴露 leak(开发模式双调用,console 警告)。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>useEffectEvent 解决了什么问题?为什么不能直接在 useEffect 的 dep 数组里放 onSearch?</summary>
+    <p>解决了"effect 依赖了回调,但回调每次 render 都是新引用 → effect 每次都重跑"的经典问题。直接把 onSearch 放 dep 数组会导致 effect 频繁执行;不放又会触发 eslint warning,且闭包陷阱拿不到最新 onSearch。useEffectEvent 把"函数逻辑"从 dep 中解耦,内部用 ref 永远拿到最新引用。React 19 仍处实验阶段,生产可考虑 usehooks-ts 的 useEvent。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>flushSync 适合什么时候用?为什么 React 官方不推荐?</summary>
+    <p>适合"setState 之后必须立即读 DOM"的场景,如 setExpanded(true) 后立即 animate。React 不推荐是因为:它强制跳出批处理、强制同步 commit、阻塞 paint。等于把 React 退回"同步模式",丢掉了 Scheduler 的优化。能用 useLayoutEffect 解决不要用 flushSync。Shelf 几乎用不到。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>13. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 能画 4 阶段流程图(Schedule / Render / Commit / Post-commit)</li>
+  <li><input type="checkbox" disabled> 知道 commit 不可中断的原因</li>
+  <li><input type="checkbox" disabled> 能区分 Mutation / Layout / Post-commit 三子阶段</li>
+  <li><input type="checkbox" disabled> 能在 useLayoutEffect 和 useEffect 之间做出正确选择</li>
+  <li><input type="checkbox" disabled> 知道 effect cleanup 的执行时机</li>
+  <li><input type="checkbox" disabled> 知道 useEffectEvent 解决的问题(React 19)</li>
+  <li><input type="checkbox" disabled> 理解 Strict Mode 双调用的目的</li>
+  <li><input type="checkbox" disabled> 知道 flushSync 的代价</li>
+  <li><input type="checkbox" disabled> 能在 Shelf 给出 8+ 场景的 effect 选型</li>
+</ul>
+
+<div class="next">
+<h3>本系列收尾</h3>
+<p>从 <a href="0018-fiber-reconciliation.html">0018</a> Fiber、<a href="0019-scheduler-priority.html">0019</a> Scheduler、到本节 Commit phase,React 内部三讲告一段落。</p>
+<p>Shelf 项目的 React 生态已经全部覆盖(0007–0020 共 14 节课):</p>
+<ul>
+  <li>Zustand 进阶(0007)</li>
+  <li>Tailwind v4 基础 + 进阶(0008–0009)</li>
+  <li>shadcn/ui 入门 + 实践(0010–0011)</li>
+  <li>Concurrent React(0012)</li>
+  <li>Actions + useOptimistic(0013–0014)</li>
+  <li>memo 三件套 + Profiler(0015–0016)</li>
+  <li>代码分割 + 虚拟列表(0017)</li>
+  <li>React 内部三讲(0018–0020)</li>
+</ul>
+<p>接下来可以走:</p>
+<ul>
+  <li><code>"我想看 React Router v7 高级特性"</code> —— Data Router 的 loader/action 完整模式、defer、<code>useNavigation</code>、error boundary 路由级</li>
+  <li><code>"我想看 Zustand 持久化进阶"</code> —— 跨 tab 同步、IndexedDB 持久化、version 迁移、加密</li>
+  <li><code>"我想看测试"</code> —— Vitest + React Testing Library,Shelf 关键组件(BookCard、AddBookDialog、BookList)的测试套件</li>
+  <li><code>"我想看 a11y"</code> —— WCAG、ARIA、shadcn/ui 的 a11y、键盘可达性、屏幕阅读器实战</li>
+  <li><code>"我想看性能监控"</code> —— web-vitals + 自建监控面板、Profiler API 生产化、Lighthouse CI</li>
+  <li><code>"我想换主题"</code> —— 你来定</li>
+</ul>
+<p>有任何不清楚的随时问我,我会用 Shelf 的真实代码片段帮你解释。</p>
+</div>
+
+<div class="footer">
+<a href="0019-scheduler-priority.html">← Lesson 0019 · Scheduler + 调度策略</a>
+·
+<a href="index.html">回到目录 →</a>
+</div>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 18 课：Webpack vs Vite vs Rspack 决策矩阵（深度）</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  table{width:100%;border-collapse:collapse;margin:1.2rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule)}
+  th{background:#f3ede1;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 18 课 · Phase 3 构建与基础设施</div>
+  <h1>Webpack vs Vite vs Rspack 决策矩阵<br>深度版</h1>
+  <div class="subtitle">从"用啥"到"为什么用"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 30 分钟</div>
+</header>
+
+<p>第 8 课讲了选型概览。本课<em>深入到 4 个真实维度</em>，让你面对任何场景都能给出有依据的答案。</p>
+
+<h2>一、性能实测对比（基于 2025-2026 数据）</h2>
+
+<table>
+<thead>
+<tr><th>工具</th><th>冷启动（10k 模块）</th><th>HMR 响应</th><th>生产构建</th><th>内存占用</th></tr>
+</thead>
+<tbody>
+<tr><td>Webpack 5</td><td>30-60s</td><td>500ms-2s</td><td>基准</td><td>高</td></tr>
+<tr><td>Vite 5</td><td>1-3s</td><td>50-200ms</td><td>略慢（Rollup）</td><td>低</td></tr>
+<tr><td>Rspack</td><td>3-8s</td><td>100-300ms</td><td>略快</td><td>中</td></tr>
+<tr><td>Turbopack</td><td>2-5s</td><td>50-150ms</td><td>未稳定</td><td>低</td></tr>
+</tbody>
+</table>
+
+<p>注意：<em>数字会随项目规模/机器配置大幅变化</em>。这里给出量级感，不是绝对值。</p>
+
+<h2>二、4 个真实决策维度</h2>
+
+<h3>维度 1 · 团队规模</h3>
+<p>3-5 人团队：<strong>Vite</strong>。配置最少，DX 最好，5 分钟起步。<br>
+10+ 人团队：<strong>Vite 或 Rspack</strong>。如果已有 Webpack 基建，Rspack 迁移成本低。</p>
+
+<h3>维度 2 · 项目规模</h3>
+<p>页面 &lt; 50 / 模块 &lt; 2000：三者差异不大，<em>看团队熟悉度</em>。<br>
+页面 &gt; 100 / 模块 &gt; 5000：<strong>Rspack 或 Vite + 调优</strong>。Webpack 在这个量级会显著变慢。</p>
+
+<h3>维度 3 · 存量依赖</h3>
+<p>用了大量 Webpack 专属 loader（如 custom-loader、自己写的 plugin）：<strong>Rspack</strong>。兼容性最好。<br>
+用 Rollup 生态（Vue、SVG 库）：<strong>Vite</strong>。<br>
+新项目、依赖主流：<strong>Vite</strong>。</p>
+
+<h3>维度 4 · SSR / SSG / 库</h3>
+<p>做库发布：<strong>Vite（Rollup）</strong>。<br>
+做 SSR：<strong>Vite / Next.js</strong>。<br>
+做静态站点：<strong>Vite + 静态部署</strong>。</p>
+
+<h2>三、混合策略：单仓多构建</h2>
+
+<p>大公司常见：<em>单仓多构建</em>。monorepo 中：</p>
+<ul>
+  <li>组件库 → Vite/Rollup（库模式）</li>
+  <li>主应用 → Rspack（性能 + Webpack 兼容）</li>
+  <li>管理后台 → Vite（轻量）</li>
+</ul>
+<p>这是"工具按场景配"的真实工程实践。</p>
+
+<h2>四、迁移路径</h2>
+
+<p>存量 Webpack 项目想升级，3 条路径：</p>
+
+<div class="callout">
+<div class="callout-label">路径 1 · Webpack 5 + 持续集成优化</div>
+<p>先不加新工具，profile 现有配置。经常是<em>配置问题</em>而非工具问题：cache、thread-loader、source map 优化能把构建时间砍 50%。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">路径 2 · Webpack → Rspack</div>
+<p>成本最低。配置 90% 兼容，loader 复用。性能提升 5-10 倍。<em>推荐作为第一步</em>。</p>
+</div>
+
+<div class="callout">
+<div class="call-out-label">路径 3 · Webpack → Vite</div>
+<p>收益最大（DX 飞跃），但需要：</p>
+<ul style="margin-left:1.3rem">
+  <li>环境变量处理差异（Vite 用 <code>import.meta.env</code> 而非 <code>process.env</code>）</li>
+  <li>CSS Modules 语法差异</li>
+  <li>自定义 plugin 重写</li>
+  <li>旧 loader 替换</li>
+</ul>
+<p>适合中型项目或愿意投入的团队。</p>
+</div>
+
+<h2>五、配置示例：常见 Rspack/Vite 兼容点</h2>
+
+<p>Rspack 配置和 Webpack 几乎一样：</p>
+<pre><code>// rspack.config.js
+module.exports = {
+  entry: './src/index.tsx',
+  module: {
+    rules: [
+      { test: /\.tsx?$/, use: 'swc-loader' },
+      { test: /\.css$/, use: ['style-loader', 'css-loader'] }
+    ]
+  }
+};</code></pre>
+<p>从 Webpack 迁 Rspack 经常只需要改一行：</p>
+<pre><code>- module.exports = require('./webpack.config.js');
++ module.exports = require('@rspack/cli/built-in/webpack-compat').default;</code></pre>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：Rspack 相比 Webpack 的核心优势是？</div>
+<label class="quiz-opt">A. 改 API 了</label>
+<label class="quiz-opt">B. Rust 性能 + Webpack 配置兼容</label>
+<label class="quiz-opt">C. 完全免费</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Rspack 是用 Rust 重写的 Webpack，配置和 loader 高度兼容。迁移成本极低，性能提升 5-10 倍。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：什么情况下不应该立刻换工具？</div>
+<label class="quiz-opt">A. 项目用 Webpack</label>
+<label class="quiz-opt">B. 当前构建时间在可接受范围</label>
+<label class="quiz-opt">C. 团队没学过新工具</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。如果当前构建能接受，先 profile 优化（cache、loader、source map）。换工具是有成本的，不要为了"用新工具"而换。</p>
+</details>
+</div>
+
+<h2>今日行动（30 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 30 分钟可执行</div>
+<ol>
+  <li>在你项目里加 <code>webpack-bundle-analyzer</code> 或 <code>vite-bundle-visualizer</code>。</li>
+  <li>跑一遍构建，看哪个依赖最大。</li>
+  <li>问：<em>这个依赖真有必要吗？</em>能 tree-shake 掉吗？能 lazy import 吗？</li>
+  <li>用 4 个维度评估你当前工具是否合理。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学 Monorepo——什么时候上、用什么工具。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Rspack 官方文档 "从 Webpack 迁移"</strong>（<a href="https://rspack.dev/guide/migration/webpack">rspack.dev</a>）—— 最权威的迁移指南。</p>
+<p>对比视角：<em>Vite 官方文档 "Why Vite"</em> —— 设计哲学。</p>
+<p>实战数据：<a href="https://github.com/privatenumber/tsx-benchmark">tsx-benchmark</a> 类的性能测试项目。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 19 课 · Monorepo 工程化 — Pnpm / Turborepo / Nx / Rush</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

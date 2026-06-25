@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 15 课：领域模型与前端 — DDD 在前端的应用</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 15 课 · Phase 2 模块化与边界设计</div>
+  <h1>领域模型与前端<br>DDD 在前端的应用</h1>
+  <div class="subtitle">业务概念和前端组件怎么对应？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>你项目里有没有这种对话：</p>
+<blockquote>
+PM："我们做一个订单功能。"<br>
+你："好。需要哪些字段？"<br>
+PM："就是订单啊。商品、价格、用户、状态。"<br>
+你："那折扣、优惠券、运费、退款呢？"<br>
+PM："……"
+</blockquote>
+<p>这就是<em>没有领域模型</em>的典型表现。DDD（Domain-Driven Design）解决的就是"业务概念和代码如何对齐"的问题。</p>
+
+<h2>一、DDD 的核心思想</h2>
+
+<p>Eric Evans 2003 年提出。三个核心：</p>
+
+<div class="callout">
+<div class="callout-label">限界上下文（Bounded Context）</div>
+<p><em>一个业务概念在不同上下文里含义不同</em>。例："订单"在购物车上下文（待支付）、在仓储上下文（待发货）、在财务上下文（已结算），字段和操作完全不同。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">聚合（Aggregate）</div>
+<p>把"强关联的对象"作为整体管理。例：订单 = 订单头 + 订单明细 + 支付信息。它们一起创建、一起修改、一起删除。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">值对象（Value Object）</div>
+<p>没有身份只有值的对象。例：地址（"北京市朝阳区 xx" vs 另一个"北京市朝阳区 xx"是同一地址）、金额、日期范围。</p>
+</div>
+
+<h2>二、前端如何借鉴 DDD</h2>
+
+<p>前端 DDD 不是"硬搬后端"——是<em>借鉴"业务边界"思维</em>：</p>
+
+<h3>应用 1 · Feature-based 目录结构</h3>
+<p>前面学的 feature-based 本质就是 DDD 思想：按业务功能而非技术类型组织。 <code>features/order/</code>、<code>features/payment/</code>——每个 feature 是一个限界上下文。</p>
+
+<h3>应用 2 · API 契约与前端 Model 解耦</h3>
+<p>后端返回的 JSON 结构不一定等于前端的业务概念。例：后端返回 <code>order_id, items, total, status, created_at</code>，前端可能在不同页面关心不同切片：</p>
+<ul>
+  <li>列表页：<code>{id, total, status, itemCount}</code></li>
+  <li>详情页：<code>{...all, address, payment}</code></li>
+  <li>结算页：<code>{items, discount, shipping, finalPrice}</code></li>
+</ul>
+<p>前端应该有"适配层"把后端 DTO 转为前端的 ViewModel，<em>而不是把后端字段直接渲染</em>。</p>
+
+<h3>应用 3 · 业务规则封装</h3>
+<p>复杂的业务规则不放在组件里，而是放在 domain 层。例：</p>
+<pre><code>// domain/order.ts
+export function canCancel(order: Order, user: User): boolean {
+  if (order.status !== 'paid') return false;
+  if (user.role === 'admin') return true;
+  return Date.now() - order.createdAt &lt; 24 * 60 * 60 * 1000;
+}</code></pre>
+<p>组件层只问"能取消吗？"，业务规则集中可测。</p>
+
+<h2>三、BFF 模式（Backend for Frontend）</h2>
+
+<p>在多端应用（Web / iOS / Android / 小程序），每个端有不同需求。后端一个 API 满足所有端会越来越乱。BFF 模式是<em>为每个端定制一个"前端后端"</em>：</p>
+<ul>
+  <li>Web BFF：聚合多个微服务，输出 Web 需要的 ViewModel</li>
+  <li>Mobile BFF：聚合 + 减少请求 + 适配移动端</li>
+</ul>
+<p>这是<em>前端深入到后端</em>的关键架构能力。架构师必须懂。</p>
+
+<h2>四、避免过度 DDD</h2>
+
+<p>DDD 也有反模式：</p>
+<ul>
+  <li>把简单项目当复杂系统设计 → 增加无谓的间接层</li>
+  <li>Domain 抽象到 10 层 → 调用栈深不见底</li>
+  <li>强行 Aggregate → 该灵活的单字段被绑死</li>
+</ul>
+<p>判断：<em>业务复杂到"光看 UI 不知道发生了什么"时，才需要 DDD</em>。简单 CRUD 系统用了反而更累。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：限界上下文的本质是？</div>
+<label class="quiz-opt">A. 不同业务概念的边界</label>
+<label class="quiz-opt">B. 后端微服务的边界</label>
+<label class="quiz-opt">C. 前端组件的边界</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。限界上下文 = 一个业务概念在不同上下文中含义不同。例：订单在购物车、仓储、财务三个上下文里含义不同。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：BFF 模式适合什么场景？</div>
+<label class="quiz-opt">A. 单端应用</label>
+<label class="quiz-opt">B. 多端应用且各端需求差异大</label>
+<label class="quiz-opt">C. 性能优化</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。BFF = Backend for Frontend。多端应用（Web / iOS / Android / 小程序）且各端 ViewModel 差异大时，BFF 是最佳实践。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>用 10 分钟画出你项目的"业务领域图"——主要业务实体（订单、用户、商品……）和它们的关系。</li>
+  <li>问：这些实体在你代码里是按"业务"组织（feature-based）还是按"技术类型"组织（components/services）？</li>
+  <li>如果"业务概念"散落在 components/utils/types 中——记下 1 个最严重的，准备下次重构。</li>
+  <li>检查 1 个页面，列出"我直接渲染了后端字段的位置"——这些是 BFF 适配层的候选。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"公共代码的两难"——抽早 vs 重复的取舍。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Vaughn Vernon《Implementing Domain-Driven Design》</strong>——DDD 实操圣经，前端重点看"限界上下文"和"聚合"。</p>
+<p>前端视角：<em>Nick Tune《Domain-Driven Design for Front-End Developers》</em>（<a href="https://medium.com/@n_horn_/domain-driven-design-for-front-end-developers-5404bb52a0ad">medium 链接</a>）—— 把 DDD 翻译成前端语言。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 16 课 · 公共代码的两难 — 三次法则与反向抽象</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

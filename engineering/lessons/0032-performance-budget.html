@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 32 课：性能预算与回归 — Lighthouse CI</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 32 课 · Phase 4 质量与稳定性（完结）</div>
+  <h1>性能预算与回归<br>Lighthouse CI 实战</h1>
+  <div class="subtitle">让性能问题被 CI 自动拦截</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>性能优化最尴尬的事："刚优化完又慢了"。<em>性能预算</em> = 让性能指标有"红线"，被 CI 自动拦截。</p>
+
+<h2>一、什么是性能预算</h2>
+
+<p>性能预算（Performance Budget）= <em>为关键指标设定上限</em>，超过则 fail CI。</p>
+
+<p>常见预算项：</p>
+<ul>
+  <li>主 chunk &lt; 200KB gzipped</li>
+  <li>所有 JS 总量 &lt; 500KB gzipped</li>
+  <li>所有 CSS 总量 &lt; 100KB gzipped</li>
+  <li>图片总量 &lt; 1MB（首屏）</li>
+  <li>Web Vitals：LCP &lt; 2.5s, INP &lt; 200ms, CLS &lt; 0.1</li>
+  <li>第三方请求数 &lt; 10</li>
+</ul>
+
+<h2>二、为什么需要预算</h2>
+
+<p>没有预算 = <em>没有约束 = 慢慢腐烂</em>。预算的真正价值不是"卡住某些 PR"，而是：</p>
+<ol>
+  <li>建立<em>"性能是产品需求"</em>的共识</li>
+  <li>强制每次 PR <em>看性能影响</em></li>
+  <li>长期<em>防止性能熵增</em></li>
+</ol>
+
+<h2>三、Lighthouse CI 实战</h2>
+
+<p>Lighthouse CI 是 Google 官方的性能 CI 工具。配置：</p>
+
+<pre><code>// .lighthouserc.json
+{
+  "ci": {
+    "collect": {
+      "url": ["http://localhost:3000/", "http://localhost:3000/dashboard"],
+      "startServerCommand": "npm run preview"
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9 }],
+        "first-contentful-paint": ["error", { "maxNumericValue": 2000 }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 300 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 200000 }],
+        "resource-summary:stylesheet:size": ["error", { "maxNumericValue": 50000 }],
+        "resource-summary:image:size": ["error", { "maxNumericValue": 500000 }]
+      }
+    }
+  }
+}</code></pre>
+
+<p>运行：</p>
+<pre><code>npx lhci autorun</code></pre>
+
+<h2>四、Bundle 预算（size-limit）</h2>
+
+<p>用 <code>size-limit</code> 库控制 bundle 大小：</p>
+<pre><code>// package.json
+"size-limit": [
+  {
+    "path": "dist/index.js",
+    "limit": "200 KB"
+  }
+]</code></pre>
+
+<p>CI 加：</p>
+<pre><code>"scripts": {
+  "size": "size-limit"
+}</code></pre>
+
+<p>PR 超预算 → CI fail → 阻止合并。</p>
+
+<h2>五、性能预算的渐进建立</h2>
+
+<p>不要一次定太严。3 步：</p>
+<ol>
+  <li><strong>第 1 步</strong>：测当前基线，<em>把基线 + 20%</em> 作为第一版预算。</li>
+  <li><strong>第 2 步</strong>：连续 1 个月观察，<em>逐步收紧</em>到目标值。</li>
+  <li><strong>第 3 步</strong>：稳定后，<em>纳入 CI</em>，卡住后续 PR。</li>
+</ol>
+
+<h2>六、3 个常见误解</h2>
+
+<div class="callout">
+<div class="callout-label">误解 1 · "性能预算会让团队写得更慢"</div>
+<p>恰恰相反。<em>预算让所有人知道"不能增加"</em>，迫使大家找<em>更聪明</em>的方案（懒加载、tree-shake、第三方替换）。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误解 2 · "我们项目小不需要"</div>
+<p>小项目<em>最容易堆积技术债</em>，因为没人盯。预算 = 早期约束，长期受益。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误解 3 · "Lighthouse 分数高 = 性能好"</div>
+<p>Lighthouse 是<em>合成测试</em>，不能完全代表 RUM。<em>两者结合</em>用：Lighthouse 看回归，RUM 看真实用户。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：性能预算的核心价值是？</div>
+<label class="quiz-opt">A. 让代码更短</label>
+<label class="quiz-opt">B. 建立"性能是产品需求"的约束</label>
+<label class="quiz-opt">C. 加快构建</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。性能预算 = 性能被当成产品需求对待。超预算 = PR 不让合，强制所有人把性能当成硬约束。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Lighthouse 分数高的项目就一定性能好？</div>
+<label class="quiz-opt">A. 是</label>
+<label class="quiz-opt">B. 否，Lighthouse 是合成测试，RUM 才是真实</label>
+<label class="quiz-opt">C. 视情况</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Lighthouse 用模拟器跑，不能完全代表真实用户（不同网络、设备、地区）。RUM 数据是真实用户行为。两者结合用最准确。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>用 Lighthouse 跑 3 个关键页面，记录 LCP/INP/CLS。</li>
+  <li>基于这 3 个页面，<em>设定你的"基线预算"</em>（基线 + 20%）。</li>
+  <li>配置 size-limit 在 CI 中跑。</li>
+  <li>如果已经有预算——看现在超了多少，准备下个迭代优化。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">Phase 4 完结 🎉。你已掌握"质量与稳定性"的完整体系。下一阶段是"决策与领导力"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Lighthouse 官方文档 "Performance Budgets"》</strong>（<a href="https://developer.chrome.com/docs/lighthouse/performance/performance-budgets/">developer.chrome.com</a>）—— 完整指南。</p>
+<p>size-limit：<a href="https://github.com/ai/size-limit">github.com/ai/size-limit</a> —— bundle 预算工具。</p>
+</div>
+
+<hr>
+<p style="color:var(--soft);font-size:.95rem">🎉 <strong>Phase 4 完结</strong>。8 课已学完：RUM 监控 / 错误治理 / 灰度发布 / 性能方法论 / 虚拟列表 / 内存排查 / 可观测性 / 性能预算。</p>
+
+<div class="next">
+<strong>下个阶段预告</strong>：<br>
+<em>Phase 5 · 决策与领导力（6 课）</em><br>
+最后一阶段。我们从"工程能力"过渡到"领导力"——技术选型、跨团队协作、团队文化、技术写作、面试晋升。成为真正的"决策者"。
+</div>
+
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

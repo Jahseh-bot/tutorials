@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L2 · 工程脚手架 & 开发工作流</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #555; --rule: #d8d8d8; --bg: #fdfdfb;
+    --accent: #b04a2e; --accent-soft: #f4e1d8; --code-bg: #f6f2ec;
+    --quote-bg: #f7f5f0; --ok: #2c6e3f; --warn: #b8860b;
+    --font: "Source Serif Pro", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
+    --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--font); font-size: 17px; line-height: 1.65;
+    max-width: 720px; margin: 0 auto; padding: 56px 32px 96px;
+    background: var(--bg); color: var(--ink);
+  }
+  h1 { font-size: 34px; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 56px 0 16px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 18px; margin: 32px 0 8px; color: var(--accent); }
+  .lede { font-size: 19px; color: var(--ink-soft); margin-bottom: 32px; font-style: italic; }
+  .meta { font-size: 13px; color: var(--ink-soft); font-family: var(--mono); margin-bottom: 40px; }
+  code { font-family: var(--mono); font-size: 14.5px; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: 13.5px; background: var(--code-bg); padding: 14px 16px; border-radius: 4px; overflow-x: auto; line-height: 1.55; margin: 12px 0 20px; border-left: 3px solid var(--accent); }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  blockquote { background: var(--quote-bg); border-left: 3px solid var(--accent); margin: 16px 0; padding: 12px 18px; color: var(--ink-soft); }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--accent); }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  .ok { color: var(--ok); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .step { background: #fff; border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 3px; padding: 14px 18px; margin: 12px 0; }
+  .step-num { display: inline-block; font-family: var(--mono); font-size: 12px; background: var(--accent); color: #fff; border-radius: 10px; padding: 2px 10px; margin-right: 8px; }
+  .ask { background: #fff7e6; border: 1px solid #e8c97a; border-radius: 4px; padding: 14px 18px; margin: 40px 0 0; font-size: 15px; }
+  .ask strong { color: var(--accent); }
+  .nav { font-size: 14px; color: var(--ink-soft); margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 2px 8px; background: var(--code-bg); border-radius: 10px; color: var(--ink-soft); }
+  .tree { font-family: var(--mono); font-size: 13px; background: #fff; border: 1px solid var(--rule); padding: 14px 16px; border-radius: 4px; line-height: 1.6; }
+  .tree .c { color: var(--ink-soft); }
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0002 · 技能 · 预计 15 分钟(含动手)</p>
+
+<h1>工程脚手架 & 开发工作流</h1>
+<p class="lede">本节结束时,你要能在一个干净目录里 <code>git init</code> → 跑出"Hello uniapp" → 三端都能看到。这一节是后续所有课的地基。</p>
+
+<h2>1. 路线选择:HBuilderX vs CLI</h2>
+
+<table>
+  <tr><th>维度</th><th>HBuilderX(官方 IDE)</th><th>CLI + Vite + VSCode</th></tr>
+  <tr><td>上手</td><td>开箱即用,可视化运行</td><td>需要懂 <code>npm</code> / 配置文件</td></tr>
+  <tr><td>工程化</td><td>较弱,定制难</td><td>完整 Vite/Webpack 生态</td></tr>
+  <tr><td>Git 协作</td><td>容易出 <code>.idea</code> 类脏文件</td><td>标准前端项目</td></tr>
+  <tr><td>调试</td><td>内置模拟器</td><td>需手动开各端 IDE(微信开发者工具等)</td></tr>
+  <tr><td>适合</td><td>快速 demo、教学、原型</td><td>正式项目、长期维护</td></tr>
+</table>
+
+<blockquote>
+<strong>本课程立场</strong>:统一走 <strong>CLI + Vite + VSCode</strong>。你已经有 Vue3 + 前端工程化背景,这是你熟悉的工作方式,也是生产项目的标准。HBuilderX 只在你想"5 分钟跑个 demo"时用一下。
+</blockquote>
+
+<h2>2. 两种启动方式</h2>
+
+<h3>2.1 轻量:create-uni(从零脚手架)</h3>
+
+<pre><code>npm create uni@latest
+# 按提示选:Vue 3 / Vite / TS / ESLint</code></pre>
+
+<p>这是 uni-helper 维护的官方 CLI 工具,出来的项目结构清爽、依赖最小。</p>
+
+<h3>2.2 重型:vitesse-uni-app(社区推荐模板)</h3>
+
+<pre><code>git clone https://github.com/uni-helper/vitesse-uni-app.git my-app
+cd my-app
+pnpm install
+pnpm dev:h5
+pnpm dev:mp-weixin</code></pre>
+
+<p>这是 uni-helper 的明星模板,封装了:</p>
+<ul>
+  <li>基于文件的路由(<code>vite-plugin-uni-pages</code>)</li>
+  <li>Pinia 状态管理</li>
+  <li>UnoCSS(原子化 CSS)</li>
+  <li>TypeScript 完整类型</li>
+  <li>Prettier + ESLint + 提交规范</li>
+  <li><code>uni-use</code> / <code>uni-network</code> 等开箱即用的工具</li>
+</ul>
+
+<p><strong>本课建议</strong>:从 <code>vitesse-uni-app</code> 起步。如果你要自己造轮子,再用 <code>create-uni</code>。</p>
+
+<h2>3. 项目结构拆解</h2>
+
+<div class="tree">
+my-app/
+├── <span class="c">src/</span>
+│   ├── <span class="c">pages/</span>              <span class="c"># 页面目录(文件路由的源)</span>
+│   │   └── index.vue
+│   ├── <span class="c">components/</span>         <span class="c"># 自动注册到全局(easycom)</span>
+│   ├── <span class="c">layouts/</span>            <span class="c"># 布局组件</span>
+│   ├── <span class="c">stores/</span>             <span class="c"># Pinia stores</span>
+│   ├── <span class="c">static/</span>             <span class="c"># 静态资源(直接拷贝)</span>
+│   ├── <span class="c">utils/</span>              <span class="c"># 工具函数</span>
+│   ├── <span class="c">App.vue</span>             <span class="c"># 应用入口组件(等价于 main.js 的根)</span>
+│   ├── <span class="c">main.ts</span>             <span class="c"># 入口文件(createSSRApp + 插件挂载)</span>
+│   ├── <span class="c">manifest.json</span>       <span class="c"># 应用配置(appid、名称、图标、SDK 权限……)</span>
+│   ├── <span class="c">pages.json</span>          <span class="c"># 页面路由、tabBar、navigationBar 样式</span>
+│   ├── <span class="c">uni.scss</span>           <span class="c"># 全局 SCSS 变量(主题色、字号等)</span>
+│   └── <span class="c">env.d.ts</span>            <span class="c"># TS 类型增强(uni.* API 自动补全)</span>
+├── <span class="c">vite.config.ts</span>        <span class="c"># Vite 配置(插件、别名、H5 端 devServer)</span>
+├── <span class="c">index.html</span>           <span class="c"># H5 端入口 HTML(只 H5 用得到)</span>
+└── <span class="c">package.json</span>
+</div>
+
+<h2>4. 三个核心文件:L1 的"魔法"在这落地</h2>
+
+<h3>4.1 <code>manifest.json</code> —— "这个 app 是谁"</h3>
+
+<p>应用级配置。名字、<code>appid</code>(小程序必须有)、图标、启动图、SDK 权限声明、模块配置(分享、推送、地图 Key)……</p>
+
+<pre><code>{
+  "name": "my-app",
+  "appid": "__UNI__XXXXXXX",        // 微信小程序 appid
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "mp-weixin": {                    // 平台专属配置
+    "appid": "wx1234567890abcdef",
+    "setting": { "urlCheck": false }
+  },
+  "app-plus": {                     // App 端
+    "distribute": {
+      "android": { "permissions": ["<uses-permission android:name=\"android.permission.CAMERA\"/>"] }
+    }
+  },
+  "h5": { "router": { "mode": "history" } }
+}</code></pre>
+
+<blockquote>
+<strong>经验</strong>:很多时候"为什么我的权限没生效/为什么小程序上传失败",90% 是 <code>manifest.json</code> 没配对。改完记得<strong>重新编译</strong>(不是热重载)。
+</blockquote>
+
+<h3>4.2 <code>pages.json</code> —— "页面去哪"</h3>
+
+<p>声明所有页面、tabBar、全局样式。L3 会展开,这里先建立印象:</p>
+
+<pre><code>{
+  "pages": [
+    { "path": "pages/index/index", "style": { "navigationBarTitleText": "首页" } },
+    { "path": "pages/about/about", "style": { "navigationBarTitleText": "关于" } }
+  ],
+  "tabBar": {
+    "color": "#999",
+    "selectedColor": "#b04a2e",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/about/about", "text": "关于" }
+    ]
+  },
+  "globalStyle": { "navigationBarTextStyle": "white", "navigationBarTitleText": "默认标题" }
+}</code></pre>
+
+<h3>4.3 <code>main.ts</code> —— "启动脚本"</h3>
+
+<pre><code>import { createSSRApp } from 'vue'
+import { createPinia } from 'pinia'
+import App from './App.vue'
+
+export function createApp() {
+  const app = createSSRApp(App)              // ← 注意:SSR App,不是 createApp
+  app.use(createPinia())
+  return { app }
+}</code></pre>
+
+<blockquote>
+<strong>坑预警</strong>:为什么是 <code>createSSRApp</code>?因为小程序端编译产物要兼顾"逻辑层在 JS 沙箱、视图层在 webview/原生",SSR 模式能更好地对应这种分离。<span class="warn">绝对不要</span>改回 <code>createApp</code>。
+</blockquote>
+
+<h2>5. 三端的开发与构建命令</h2>
+
+<p>这是 Vite 模式 uniapp 项目的"日常动作表":</p>
+
+<table>
+  <tr><th>动作</th><th>命令</th><th>产物位置</th><th>下一步</th></tr>
+  <tr><td>开发 H5</td><td><code>pnpm dev:h5</code></td><td>本地 <code>http://localhost:5173</code></td><td>浏览器直接看</td></tr>
+  <tr><td>开发微信小程序</td><td><code>pnpm dev:mp-weixin</code></td><td><code>dist/dev/mp-weixin</code></td><td>微信开发者工具"导入项目"指向该目录</td></tr>
+  <tr><td>开发 App(标准基座)</td><td><code>pnpm dev:app</code></td><td>走 HBuilderX 标准基座</td><td>需要 HBuilderX 配合</td></tr>
+  <tr><td>构建 H5</td><td><code>pnpm build:h5</code></td><td><code>dist/build/h5</code></td><td>扔到任何静态服务器</td></tr>
+  <tr><td>构建微信小程序</td><td><code>pnpm build:mp-weixin</code></td><td><code>dist/build/mp-weixin</code></td><td>微信开发者工具上传发布</td></tr>
+  <tr><td>构建 App(发布包)</td><td><code>pnpm build:app</code></td><td>需要云打包或本地离线打包</td><td>提交到应用市场</td></tr>
+</table>
+
+<blockquote>
+<span class="warn">⚠ 实战注意</span>:小程序开发是<strong>"两端协同"</strong>的工作流——你改 <code>src/</code>,编译器在 <code>dist/dev/mp-weixin</code> 生成产物,你必须<strong>在微信开发者工具里指向这个目录</strong>,且工具的"自动刷新"开着。命令行只负责编译,真机预览靠微信工具。
+</blockquote>
+
+<h2>6. 动手做:三端 Hello Uniapp</h2>
+
+<div class="step">
+<span class="step-num">1</span><strong>拉模板</strong>
+<pre><code>git clone https://github.com/uni-helper/vitesse-uni-app.git hello-uniapp
+cd hello-uniapp
+pnpm install</code></pre>
+</div>
+
+<div class="step">
+<span class="step-num">2</span><strong>跑 H5 端</strong>
+<pre><code>pnpm dev:h5
+# 浏览器打开 http://localhost:5173,看到首页即可</code></pre>
+</div>
+
+<div class="step">
+<span class="step-num">3</span><strong>跑微信小程序端</strong>
+<pre><code>pnpm dev:mp-weixin
+# 打开微信开发者工具 → 导入项目 → 选 dist/dev/mp-weixin
+# (项目里可能没有这个目录,先跑一次命令,会生成)</code></pre>
+<p>没装微信开发者工具?去 <a href="https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html">微信开发者工具下载页</a>。</p>
+</div>
+
+<div class="step">
+<span class="step-num">4</span><strong>改一行验证热重载</strong>
+<p>在 <code>src/pages/index/index.vue</code> 里改一行字,保存。H5 浏览器自动刷,微信开发者工具也自动刷——这就是"双向编译 + 热重载"的体感。</p>
+</div>
+
+<div class="step">
+<span class="step-num">5</span><strong>配置 manifest</strong>
+<p>打开 <code>src/manifest.json</code>,把你的微信小程序 <code>appid</code> 填进 <code>mp-weixin.appid</code>(没有就去 <a href="https://mp.weixin.qq.com/">mp.weixin.qq.com</a> 申请个测试号),重新 <code>dev:mp-weixin</code>。</p>
+</div>
+
+<h2>7. 速记卡片</h2>
+
+<ul>
+  <li>工程路线:<strong>CLI + Vite + VSCode</strong>(HBuilderX 留作快速 demo)</li>
+  <li>推荐模板:<strong>vitesse-uni-app</strong>(uni-helper 出品,生态最全)</li>
+  <li>三个核心配置:<code>manifest.json</code>(app 是谁)/ <code>pages.json</code>(页面去哪)/ <code>main.ts</code>(怎么启动)</li>
+  <li>开发命令是 <code>dev:&lt;平台&gt;</code>,产物落在 <code>dist/dev/&lt;平台&gt;</code></li>
+  <li><code>createSSRApp</code> 不要改 <code>createApp</code></li>
+  <li>改 <code>manifest.json</code> / <code>pages.json</code> 后必须<strong>重新编译</strong>,HMR 不够</li>
+</ul>
+
+<div class="ask">
+<strong>🗣 跟你的 AI 老师对话</strong><br>
+踩坑了别死磕,直接问:"我跑了 dev:mp-weixin 但微信开发者工具里是空白页面";或者"我的 manifest.json 改了没生效"。这些真实错误信息比教程有效。
+</div>
+
+<p class="nav">
+<a href="0001-uniapp-compiler-mental-model.html">← L1 心智模型</a> · 下一节:<a href="0003-pages-routing-lifecycle.html">L3 页面、路由、生命周期</a> <span class="pill">未发布</span>
+</p>
+
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0009 · 模块化单体与 DDD 限界上下文</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 0.9rem; font-family: -apple-system, sans-serif; }
+  th { text-align: left; font-weight: 600; padding: 10px 8px; border-bottom: 2px solid var(--ink); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .compare {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0;
+  }
+  .compare > div {
+    background: var(--bg-soft); padding: 14px 16px;
+    border-radius: 3px; font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .compare .label {
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600; margin-bottom: 6px;
+  }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+  @media (max-width: 600px) { .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0009 · 进阶</span>
+<h1>模块化单体与 DDD 限界上下文</h1>
+<p class="subtitle">在你考虑微服务之前，先把它当作一个纪律问题。</p>
+
+<h2><span class="num">§1</span>为什么大多数微服务都失败了</h2>
+<p class="lead">"我们要拆微服务"——这是后端工程师最容易踩的坑。</p>
+<p>微服务的承诺：独立部署、技术异构、故障隔离、扩展灵活。这些都是真的。但代价被严重低估了：</p>
+<ul>
+  <li><strong>分布式事务</strong>：原本一个数据库事务搞定的事，跨服务后要 saga、outbox、最终一致性。</li>
+  <li><strong>网络不可靠</strong>：原本函数调用，跨服务变成 HTTP 调用，超时、重试、幂等等问题全冒出来。</li>
+  <li><strong>运维复杂度</strong>：原本 1 个进程，现在 20 个，监控、链路追踪、部署流水线全要重新搭。</li>
+  <li><strong>团队治理</strong>：服务边界一开始画错，改起来比单体难 10 倍。</li>
+</ul>
+<blockquote>Netflix、Uber 拆微服务有他们的前提——上千工程师、明确的业务边界、强大的平台团队。你大概率没有这些前提。</blockquote>
+
+<h2><span class="num">§2</span>模块化单体：默认的正确选择</h2>
+<p>"模块化单体"（Modular Monolith）是 2020 年后被广泛接受的中间形态：</p>
+<ul>
+  <li>代码层面<strong>严格按模块划分</strong>（NestJS Module 就是为此而生）</li>
+  <li>模块之间<strong>只能通过公开 API 通信</strong>，不能直接访问对方的数据库或私有 service</li>
+  <li>数据库<strong>可以共用一个 schema</strong>，但每个模块只读写自己的表</li>
+  <li>部署上仍是<strong>一个进程</strong>，保留分布式事务的简单性</li>
+</ul>
+<p>这套架构的优势：</p>
+<ul>
+  <li>开发快、调试简单、事务一致性强</li>
+  <li>模块边界天然清晰，未来要拆微服务时一拔就开</li>
+  <li>运维成本低</li>
+</ul>
+<p>你现在用的 <code>shop-api</code> 就是模块化单体。<code>UserModule</code>、<code>ProductModule</code>、<code>OrderModule</code> 各自有自己的 controller / service / repository，互不侵入。</p>
+
+<h2><span class="num">§3</span>DDD 限界上下文：5 分钟入门</h2>
+<p>领域驱动设计 (Domain-Driven Design) 由 Eric Evans 在 2003 年提出。我们只需要学它最有用的一个概念——<strong>限界上下文 (Bounded Context)</strong>。</p>
+<p>核心思想：一个业务领域在不同上下文里，<strong>同一个词可能含义不同</strong>。</p>
+<p>看"用户"这个词：</p>
+<table>
+  <thead><tr><th>上下文</th><th>"用户"的含义</th><th>关注的属性</th></tr></thead>
+  <tbody>
+    <tr><td>认证上下文</td><td>登录身份</td><td>email、passwordHash、role</td></tr>
+    <tr><td>订单上下文</td><td>下单人</td><td>id、收货地址</td></tr>
+    <tr><td>营销上下文</td><td>客户画像</td><td>id、标签、消费偏好</td></tr>
+    <tr><td>客服上下文</td><td>被服务的客户</td><td>id、联系方式、投诉历史</td></tr>
+  </tbody>
+</table>
+<p>"用户"在每个上下文里有不同含义、不同字段、不同生命周期。<strong>把不同上下文强行合并成一个 User 模型</strong>，就是经典的"上帝模型"反模式。</p>
+<p>限界上下文告诉你：<strong>每个上下文有自己的 User，自己的数据库表，自己的 service</strong>。它们通过用户 ID 互相引用，但不共享完整模型。</p>
+
+<h2><span class="num">§4</span>如何找到上下文边界</h2>
+<p>DDD 提供了一套分析方法，叫"子域 (Subdomain) 划分"。三个步骤：</p>
+<ol>
+  <li><strong>列出业务能力</strong>：用户能做什么？浏览商品、加购、下单、支付、查物流、退款。每个都是业务能力。</li>
+  <li><strong>归类子域</strong>：
+    <ul>
+      <li><strong>核心子域 (Core)</strong>：差异化竞争力，电商的"推荐算法"</li>
+      <li><strong>支撑子域 (Supporting)</strong>：必要但不差异化，"订单管理"</li>
+      <li><strong>通用子域 (Generic)</strong>：可以用第三方，"用户认证"</li>
+    </ul>
+  </li>
+  <li><strong>对应到限界上下文</strong>：每个子域通常对应一个或多个限界上下文。</li>
+</ol>
+
+<h2><span class="num">§5</span>shop-api 的限界上下文</h2>
+<p>用这个方法看 shop-api，自然得到：</p>
+<table>
+  <thead><tr><th>上下文</th><th>核心实体</th><th>NestJS Module</th><th>类型</th></tr></thead>
+  <tbody>
+    <tr><td>商品目录</td><td>Product</td><td>ProductModule</td><td>Core</td></tr>
+    <tr><td>交易</td><td>Order, OrderItem</td><td>OrderModule</td><td>Core</td></tr>
+    <tr><td>身份</td><td>User, Role</td><td>AuthModule + UserModule</td><td>Generic</td></tr>
+  </tbody>
+</table>
+<p>注意 Order 只引用 User 的 <code>id</code>，从不读 User 的 <code>name</code> 或 <code>email</code>。这就是边界——Order 在自己的上下文里，不知道也不关心 User 的其他字段。</p>
+
+<h2><span class="num">§6</span>什么时候真正拆微服务</h2>
+<p>三条判断标准，<strong>同时满足</strong>才值得拆：</p>
+<ol>
+  <li><strong>团队规模</strong>：超过 20 个后端工程师，单体代码冲突频发，PR 等合并等到天荒地老。</li>
+  <li><strong>明确的扩展点</strong>：某个上下文需要独立扩缩容（如秒杀服务 QPS 是其他 100 倍）。</li>
+  <li><strong>独立的发布节奏</strong>：某个上下文需要独立发版（如推荐算法团队每周迭代）。</li>
+</ol>
+<p>如果只满足一条或两条，模块化单体 + 进程内多实例部署（K8s 多副本）就够了。</p>
+
+<h2><span class="num">§7</span>通信模式：同步 vs 异步</h2>
+<p>真要拆开时，服务之间如何通信：</p>
+<div class="compare">
+  <div>
+    <div class="label">同步（REST / gRPC）</div>
+    <p>调用方等被调用方返回。简单、强一致。<br><br>适合：<strong>查询类</strong>（"查这个订单的状态"）<br><br>陷阱：被调用方挂掉会拖垮调用方。需要超时、重试、熔断。</p>
+  </div>
+  <div>
+    <div class="label">异步（消息队列）</div>
+    <p>调用方发完消息就返回。解耦、最终一致。<br><br>适合：<strong>事件类</strong>（"订单已支付"）<br><br>陷阱：消息丢失、重复、顺序问题。需幂等设计。</p>
+  </div>
+</div>
+<p>Lesson 0007 的 BullMQ 就是异步通信。Order 创建后发"send-confirmation"事件，不需要邮件服务同步返回。</p>
+
+<h2><span class="num">§8</span>Saga 模式：分布式事务的妥协</h2>
+<p>单体里一个事务搞定的事，跨服务后怎么办？Saga 是答案。</p>
+<p>核心思路：把大事务拆成<strong>小事务 + 补偿动作</strong>。</p>
+<p>下单场景拆开：</p>
+<pre>1. 订单服务：创建订单 (PENDING)
+2. 库存服务：扣库存
+   ↳ 失败 → 订单服务：取消订单
+3. 支付服务：扣款
+   ↳ 失败 → 库存服务：回滚库存 → 订单服务：取消订单</pre>
+<p>每一步都有"如果失败怎么做"对应的补偿动作。最终一致性，而非强一致性。</p>
+<p>Saga 实现复杂、调试困难。<strong>这是再强调一次：能不用就别用，先在模块化单体里玩</strong>。</p>
+
+<h2><span class="num">§9</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能在团队里讲清"为什么我们现在是模块化单体而不是微服务"；能用限界上下文的思维看 shop-api 的 User 模型在不同模块里的不同含义；知道微服务不是"高级"，而是"有适用前提"，避免被过度推销。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>在 shop-api 里为 User 增加一个 <code>marketingTags</code> 字段，思考：它应该属于哪个模块？</li>
+  <li>画一张图：shop-api 三个模块各自的边界、依赖方向、共享什么数据</li>
+  <li>把 ProductModule 强行让它依赖 OrderModule 的私有 service，观察 import 关系变化，体会"边界保护"的价值</li>
+  <li>（思考题）如果你公司 5 个后端，单体代码合并就开始打架了，下一步是什么？</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课核心来自 Eric Evans <em>Domain-Driven Design</em>（蓝皮书）的 Part II。快速入门推荐 Vaughn Vernon <em>Implementing Domain-Driven Design</em>。架构选型参考 <a href="https://simonbrown.jeanphilippe-ancel.com/books/Software-Architecture-for-Developers/">Simon Brown - Modular Monoliths</a>。微服务慎重论参考 Sam Newman <em>Building Microservices</em> 第 1 章。</p>
+</div>
+
+<div class="nav">
+  <a href="0008-production.html">← 0008 生产交付</a>
+  <a href="0001-the-enterprise-gap-map.html" class="next">↩ 回到差距地图</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0009 · 进阶 · Modular Monolith & DDD</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

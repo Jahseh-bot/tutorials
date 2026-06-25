@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 35 课：团队工程文化 — Code Review / Code Ownership</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 35 课 · Phase 5 决策与领导力</div>
+  <h1>团队工程文化<br>Code Review / Code Ownership</h1>
+  <div class="subtitle">从"个人英雄"到"团队能力"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 15 分钟</div>
+</header>
+
+<p>技术能力决定你能写多好的代码，<em>工程文化决定整个团队能写多好的代码</em>。本课讲 3 个最被低估的工程实践。</p>
+
+<h2>一、Code Review：不是"挑错"</h2>
+
+<p>常见误解：CR 是"找 bug 的"。<em>错</em>。CR 的真正价值是<em>知识共享</em>和<em>设计对齐</em>。</p>
+
+<h3>CR 看什么（按优先级）</h3>
+<ol>
+  <li><strong>设计</strong>：API 设计、模块划分、扩展性</li>
+  <li><strong>命名</strong>：可读性是给陌生人看的</li>
+  <li><strong>边界</strong>：错误处理、边界条件</li>
+  <li><strong>测试</strong>：是否覆盖关键路径</li>
+  <li><em>风格/格式</em>（最后看，让工具做）</li>
+</ol>
+
+<h3>CR 怎么说（3 个原则）</h3>
+<ul>
+  <li><em>问句</em>而非"指责"：不是"这写错了"，是"这里如果 X 情况会怎样？"</li>
+  <li><em>解释 why</em>：不只说"这样不行"，说"建议 Y 因为 Z"</li>
+  <li><em>区分严重度</em>：🔴必须改 / 🟡建议改 / 💬讨论</li>
+</ul>
+
+<h2>二、Code Ownership：谁负责这块代码</h2>
+
+<p>没有 Ownership 的代码 = <em>没人敢改、没人想碰</em>。Google 的实践是 CODEOWNERS 文件：</p>
+
+<pre><code># .github/CODEOWNERS
+/src/auth/          @security-team
+/src/payments/      @payments-team
+/src/monitoring/    @infra-team
+/src/shared/*       @frontend-leads
+/src/components/ui/ @design-system-team</code></pre>
+
+<p>PR 修改指定目录 = <em>自动指定 OWNER 评审</em>。GitHub/GitLab 都支持。</p>
+
+<p>关键原则：</p>
+<ul>
+  <li>Ownership 是<em>集体</em>的，不是"专属"的（避免单点风险）</li>
+  <li>OWNER 至少 2 人，避免"只剩我维护"</li>
+  <li>定期轮换，让更多人熟悉</li>
+</ul>
+
+<h2>三、On-call：值班机制</h2>
+
+<p>5 人以上团队必须有 on-call 机制：</p>
+<ul>
+  <li>每周 1 人值班，处理告警和紧急事故</li>
+  <li>补偿：调休或加班费</li>
+  <li>值班手册：常见问题处理 SOP</li>
+  <li><em>避免"全靠某一个人"</em></li>
+</ul>
+
+<h2>四、3 个文化原则</h2>
+
+<div class="callout">
+<div class="callout-label">原则 1 · Blameless（不追责）</div>
+<p>事故复盘对事不对人。<em>"系统为什么允许这个错误"</em> 而不是 "谁写的 bug"。Google SRE 的核心文化。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">原则 2 · 文档优先</div>
+<p>重要决策先写文档，再写代码。<em>文档不是给"以后看的"，是给"当下思考用的"</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">原则 3 · 工具化</div>
+<p>规则靠<em>工具强制</em>（CI/lint），不靠"自觉"。比如格式化用 Prettier 强制，不靠 review 检查。</p>
+</div>
+
+<h2>五、5 个可立即落地的实践</h2>
+
+<ol>
+  <li>CR 设<em>最小评审人数</em>（至少 1 人）</li>
+  <li>PR 模板：背景/方案/风险/测试</li>
+  <li>CI 自动跑 lint + test，不通过不能合</li>
+  <li>建 <code>CODEOWNERS</code> 文件</li>
+  <li>每周 1 次<em>技术分享</em>（30 分钟）</li>
+</ol>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：Code Review 最大的价值是？</div>
+<label class="quiz-opt">A. 找 bug</label>
+<label class="quiz-opt">B. 知识共享和设计对齐</label>
+<label class="quiz-opt">C. 防止低质量代码合入</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。找 bug 主要是测试和静态分析的事。CR 真正价值是"让团队对齐设计、了解不同模块"。新人通过 CR 学习系统，老人通过 CR 保持对系统的了解。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Code Ownership 应该？</div>
+<label class="quiz-opt">A. 1 人专属</label>
+<label class="quiz-opt">B. 至少 2 人集体负责</label>
+<label class="quiz-opt">C. 全员</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。1 人专属 = 单点风险（人离职 = 代码无人懂）。全员 = 没有责任主体。2+ 人 = 既有分工又能 backup。</p>
+</details>
+</div>
+
+<h2>今日行动（15 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 15 分钟可执行</div>
+<ol>
+  <li>检查你团队的 CR 流程：是否有 PR 模板？最小评审人数？</li>
+  <li>写 1 个 <code>CODEOWNERS</code> 文件草案（至少 2 人负责）。</li>
+  <li>回忆最近 1 次事故复盘——是 blameless 的吗？</li>
+  <li>写下 1 条"明天就能改的 CR 习惯"。</li>
+</ol>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Code Review Best Practices》</strong> Google Engineering（<a href="https://google.github.io/eng-practices/review/">google.github.io/eng-practices</a>）—— CR 圣经。</p>
+<p>实战：<em>《The Pragmatic Programmer》</em> 第 4 章 —— 团队工程文化的入门书。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 36 课 · 技术债管理 — 识别/量化/还款</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

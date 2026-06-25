@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0002 · Shelf 路由(React Router v7 Data Router)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0002 · 30–45 分钟 · 项目驱动</div>
+  <h1>React Router v7 多页面路由(Data Router)</h1>
+  <p class="sub">把 Shelf 的多视图落到 v7 的 Data Router 模式 —— loader / action 驱动数据流,不再是"useEffect 里 fetch"。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么是 Data Router(而不是 <code>&lt;BrowserRouter&gt;</code> 声明式)</li>
+    <li>Vite SPA 路由 fallback(兑现 Lesson 01 Q4 的承诺)</li>
+    <li>createBrowserRouter + RouterProvider 入口</li>
+    <li>Root Layout:NavLink 导航 + <code>&lt;Outlet /&gt;</code></li>
+    <li>嵌套路由 + 动态参数:<code>/books/:bookId</code></li>
+    <li>loader + <code>useLoaderData</code>:渲染前先有数据</li>
+    <li>action + <code>&lt;Form&gt;</code> + <code>useActionData</code>:表单提交新范式</li>
+    <li>错误边界与 useNavigation</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>Lesson 01 跑通了首屏,但只有一条路径 <code>/</code>。Shelf 需要 5 个视图(库、在读、统计、设置、详情),以及它们之间的导航。React Router 是这件事的事实标准,但<strong>v7 的核心变化</strong>是 Data Router 模式——把数据加载从"组件 mount 后 useEffect fetch"前移到"路由匹配后 loader 加载"。这一课把这件事落到代码上。</p>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong>React 组件、JSX、嵌套组件树。<strong>新工具</strong>是 React Router v7。Lesson 06/07 会引入 Zustand,届时数据来源切换到 store,loader/action 仍然适用。</p>
+</blockquote>
+
+<h2>1. 为什么是 Data Router(而不是 <code>&lt;BrowserRouter&gt;</code>)</h2>
+<p>React Router 有两种使用方式:</p>
+<table>
+  <thead><tr><th>方式</th><th>API</th><th>特点</th></tr></thead>
+  <tbody>
+    <tr><td>声明式</td><td><code>&lt;BrowserRouter&gt;</code> + <code>&lt;Routes&gt;</code> + <code>&lt;Route&gt;</code></td><td>组件树里声明路径,直观,但<strong>没有 loader/action</strong></td></tr>
+    <tr><td>Data Router</td><td><code>createBrowserRouter()</code> + <code>RouterProvider</code></td><td>路由配置作为对象,<strong>loader/action/errorElement</strong> 都在路由上</td></tr>
+  </tbody>
+</table>
+<p>v7 起,<strong>官方推荐 Data Router</strong>。声明式 API 仍然能用,但失去 loader/action —— 失去了 v7 的灵魂。</p>
+
+<p>Data Router 关键概念:</p>
+<ul>
+  <li><strong>loader</strong>:路由匹配后、组件渲染前<strong>先执行</strong>的函数。返回的数据通过 <code>useLoaderData()</code> 在组件里拿到。<strong>取代</strong>"组件 mount 后 useEffect fetch"。</li>
+  <li><strong>action</strong>:处理 <code>&lt;Form&gt;</code> 提交(或 <code>useSubmit</code>)的函数。处理完后路由自动重新触发 loader。</li>
+  <li><strong>errorElement</strong>:路由出错时(loader 抛错 / action 抛错 / 组件抛错)渲染的兜底 UI。</li>
+  <li><strong>useNavigation()</strong>:拿到 <code>idle | loading | submitting</code> 三态,用于全局加载指示器。</li>
+</ul>
+<blockquote class="callout tip">
+<p>完整 API 参考 <a href="https://reactrouter.com">reactrouter.com</a>。Data Router 的核心哲学来自 Remix 团队,在 v7 中正式统一。</p>
+</blockquote>
+
+<h2>2. Vite SPA 路由 fallback(兑现 Lesson 01 Q4)</h2>
+<p>在 Lesson 01 的 Q4 我承诺过:Lesson 02 会解决 <code>localhost:5173/books/123</code> 404 的问题。原因是 Vite dev server 默认<strong>找不到的路径直接 404</strong>,不会自动 fallback 到 <code>index.html</code>。两种解法:</p>
+
+<table>
+  <thead><tr><th>方案</th><th>代价</th><th>推荐</th></tr></thead>
+  <tbody>
+    <tr><td><code>vite.config.ts</code> 里用 <code>appType: "spa"</code>(Vite 5+ 默认就是)</td><td>无</td><td>✅ 已默认</td></tr>
+  </tbody>
+</table>
+
+<p>从 Vite 5 起,SPA fallback 是<strong>默认行为</strong>,不需要额外配置。<code>localhost:5173/books/123</code> 会正常返回 <code>index.html</code>,然后 React Router 接管。<strong>Lesson 01 Q4 的"404 假设"现在已经不存在</strong>,除非你用的是 Vite 4 或 SSR 配置。</p>
+
+<blockquote class="callout warn">
+<p><strong>生产环境 caveat:</strong>把构建产物部署到 Nginx / S3 / Vercel 时,<strong>仍需</strong>配置 SPA fallback(所有路径都返回 <code>index.html</code>)。Vercel 自动,Nginx 需要 <code>try_files $uri /index.html;</code>。这是个<strong>部署层</strong>问题,不是开发层问题。</p>
+</blockquote>
+
+<h2>3. 安装 + 入口</h2>
+<pre><code>pnpm add react-router
+</code></pre>
+<p>v7 起,<code>react-router-dom</code> 已并入 <code>react-router</code>。直接 import 一个包。</p>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+<span class="kw">import</span> { StrictMode } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { createRoot } <span class="kw">from</span> <span class="str">"react-dom/client"</span>;
+<span class="kw">import</span> { RouterProvider } <span class="kw">from</span> <span class="str">"react-router/dom"</span>;  <span class="cmt">// 注意路径</span>
+<span class="kw">import</span> { router } <span class="kw">from</span> <span class="str">"./app/router"</span>;
+<span class="kw">import</span> <span class="str">"./styles/globals.css"</span>;
+
+<span class="fn">createRoot</span>(document.<span class="fn">getElementById</span>(<span class="str">"root"</span>)!).<span class="fn">render</span>(
+  <span class="ty">&lt;StrictMode&gt;</span>
+    <span class="ty">&lt;RouterProvider</span> router={router} <span class="ty">/&gt;</span>
+  <span class="ty">&lt;/StrictMode&gt;</span>,
+);
+</code></pre>
+
+<h2>4. 路由配置:<code>createBrowserRouter</code></h2>
+<pre><code><span class="cmt">// src/app/router.tsx</span>
+<span class="kw">import</span> {
+  createBrowserRouter,
+  redirect,
+} <span class="kw">from</span> <span class="str">"react-router"</span>;
+<span class="kw">import</span> { RootLayout } <span class="kw">from</span> <span class="str">"./layouts/RootLayout"</span>;
+<span class="kw">import</span> { libraryRoute } <span class="kw">from</span> <span class="str">"@/features/library/routes"</span>;
+<span class="kw">import</span> { bookDetailRoute, bookEditRoute } <span class="kw">from</span> <span class="str">"@/features/books/routes"</span>;
+<span class="kw">import</span> { readingRoute } <span class="kw">from</span> <span class="str">"@/features/reading/routes"</span>;
+<span class="kw">import</span> { statsRoute } <span class="kw">from</span> <span class="str">"@/features/stats/routes"</span>;
+<span class="kw">import</span> { settingsRoute } <span class="kw">from</span> <span class="str">"@/features/settings/routes"</span>;
+<span class="kw">import</span> { NotFound } <span class="kw">from</span> <span class="str">"./components/NotFound"</span>;
+<span class="kw">import</span> { RootError } <span class="kw">from</span> <span class="str">"./components/RootError"</span>;
+
+<span class="kw">export const</span> router = <span class="fn">createBrowserRouter</span>([
+  {
+    path: <span class="str">"/"</span>,
+    Component: RootLayout,
+    errorElement: <span class="ty">&lt;RootError</span> <span class="ty">/&gt;</span>,
+    children: [
+      <span class="cmt">// 根路径 → 重定向到 /library</span>
+      { index: <span class="kw">true</span>, loader: () =&gt; <span class="fn">redirect</span>(<span class="str">"/library"</span>) },
+
+      libraryRoute,
+      {
+        path: <span class="str">"books"</span>,
+        children: [bookDetailRoute, bookEditRoute],
+      },
+      readingRoute,
+      statsRoute,
+      settingsRoute,
+    ],
+  },
+  { path: <span class="str">"*"</span>, Component: NotFound },
+]);
+</code></pre>
+
+<p>几个点:</p>
+<ul>
+  <li><strong>每个 feature 导出自己的 route 对象</strong>。这保持 feature-based 边界——路由配置归属业务域,不集中在 router.tsx。</li>
+  <li><strong>嵌套 children</strong> 表达 URL 嵌套:<code>books/:bookId</code> 是 <code>books</code> 的子路由。</li>
+  <li><code>{ index: true, loader: () =&gt; redirect("/library") }</code>:访问 <code>/</code> 时直接跳转到 <code>/library</code>。</li>
+  <li><code>"*"</code> 兜底 404 路由。</li>
+</ul>
+
+<h2>5. Root Layout:导航 + Outlet</h2>
+<pre><code><span class="cmt">// src/app/layouts/RootLayout.tsx</span>
+<span class="kw">import</span> { NavLink, Outlet } <span class="kw">from</span> <span class="str">"react-router"</span>;
+
+<span class="kw">const</span> navItems = [
+  { to: <span class="str">"/library"</span>, label: <span class="str">"Library"</span> },
+  { to: <span class="str">"/reading"</span>, label: <span class="str">"Reading"</span> },
+  { to: <span class="str">"/stats"</span>,    label: <span class="str">"Stats"</span> },
+  { to: <span class="str">"/settings"</span>, label: <span class="str">"Settings"</span> },
+] <span class="kw">as const</span>;
+
+<span class="kw">export function</span> <span class="fn">RootLayout</span>() {
+  <span class="kw">return</span> (
+    <span class="ty">&lt;div</span> className=<span class="str">"min-h-screen"</span><span class="ty">&gt;</span>
+      <span class="ty">&lt;header</span> className=<span class="str">"border-b"</span><span class="ty">&gt;</span>
+        <span class="ty">&lt;nav</span> className=<span class="str">"mx-auto flex max-w-5xl gap-6 px-6 py-4"</span><span class="ty">&gt;</span>
+          <span class="ty">&lt;span</span> className=<span class="str">"font-semibold"</span><span class="ty">&gt;</span>📚 Shelf<span class="ty">&lt;/span&gt;</span>
+          {navItems.<span class="fn">map</span>(({ to, label }) =&gt; (
+            <span class="ty">&lt;NavLink</span>
+              key={to}
+              to={to}
+              className={({ isActive }) =&gt;
+                isActive ? <span class="str">"font-medium text-zinc-900"</span> : <span class="str">"text-zinc-500 hover:text-zinc-900"</span>
+              }
+            <span class="ty">&gt;</span>
+              {label}
+            <span class="ty">&lt;/NavLink&gt;</span>
+          ))}
+        <span class="ty">&lt;/nav&gt;</span>
+      <span class="ty">&lt;/header&gt;</span>
+
+      <span class="ty">&lt;main</span> className=<span class="str">"mx-auto max-w-5xl px-6 py-8"</span><span class="ty">&gt;</span>
+        <span class="ty">&lt;Outlet</span> <span class="ty">/&gt;</span>
+      <span class="ty">&lt;/main&gt;</span>
+    <span class="ty">&lt;/div&gt;</span>
+  );
+}
+</code></pre>
+
+<h3>NavLink vs Link</h3>
+<ul>
+  <li><code>&lt;Link to="/library"&gt;</code>:纯跳转。</li>
+  <li><code>&lt;NavLink to="/library"&gt;</code>:额外给一个 <code>isActive</code> 状态(以及 <code>isPending</code>、<code>isTransitioning</code>),用于高亮当前页签。v7 起 <code>className</code> 接受函数 <code>(args) =&gt; string</code>。</li>
+  <li><code>isPending</code> 在<strong>目标路由正在 loader 加载</strong>时为 <code>true</code>——可以做"加载中就提前高亮"的优化。</li>
+</ul>
+
+<h2>6. feature 自己导出 route 对象</h2>
+<p>这是 feature-based 路由的核心约定。Shelf 的 <code>features/library/</code> 里:</p>
+<pre><code><span class="cmt">// src/features/library/routes.tsx</span>
+<span class="kw">import</span> { <span class="fn">libraryLoader</span> } <span class="kw">from</span> <span class="str">"./loader"</span>;
+<span class="kw">import</span> { LibraryPage } <span class="kw">from</span> <span class="str">"./components/LibraryPage"</span>;
+
+<span class="kw">export const</span> libraryRoute = {
+  path: <span class="str">"library"</span>,
+  Component: LibraryPage,
+  loader: libraryLoader,
+};
+</code></pre>
+
+<pre><code><span class="cmt">// src/features/library/loader.ts</span>
+<span class="cmt">// Lesson 06/07 会切到 Zustand store;这里先用模块级 mock</span>
+<span class="kw">import</span> { <span class="fn">getBooks</span> } <span class="kw">from</span> <span class="str">"@/features/books/mock-data"</span>;
+
+<span class="kw">export async function</span> <span class="fn">libraryLoader</span>() {
+  <span class="kw">const</span> books = <span class="kw">await</span> <span class="fn">getBooks</span>();
+  <span class="kw">return</span> { books };
+}
+</code></pre>
+
+<pre><code><span class="cmt">// src/features/library/components/LibraryPage.tsx</span>
+<span class="kw">import</span> { useLoaderData, Link } <span class="kw">from</span> <span class="str">"react-router"</span>;
+
+<span class="kw">export function</span> <span class="fn">LibraryPage</span>() {
+  <span class="kw">const</span> { books } = <span class="fn">useLoaderData</span>() <span class="kw">as</span> <span class="kw">Awaited</span>&lt;<span class="kw">ReturnType</span>&lt;<span class="kw">typeof</span> <span class="fn">import</span>(<span class="str">"../loader"</span>).libraryLoader&gt;&gt;;
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;section&gt;</span>
+      <span class="ty">&lt;h1</span> className=<span class="str">"text-2xl font-bold"</span><span class="ty">&gt;</span>Library<span class="ty">&lt;/h1&gt;</span>
+      <span class="ty">&lt;ul</span> className=<span class="str">"mt-4 divide-y"</span><span class="ty">&gt;</span>
+        {books.<span class="fn">map</span>((b) =&gt; (
+          <span class="ty">&lt;li</span> key={b.id} className=<span class="str">"py-3"</span><span class="ty">&gt;</span>
+            <span class="ty">&lt;Link</span> to={`/books/${b.id}`} className=<span class="str">"hover:underline"</span><span class="ty">&gt;</span>
+              {b.title}
+            <span class="ty">&lt;/Link&gt;</span>
+            <span class="ty">&lt;span</span> className=<span class="str">"ml-3 text-sm text-zinc-500"</span><span class="ty">&gt;</span>
+              {b.author}
+            <span class="ty">&lt;/span&gt;</span>
+          <span class="ty">&lt;/li&gt;</span>
+        ))}
+      <span class="ty">&lt;/ul&gt;</span>
+    <span class="ty">&lt;/section&gt;</span>
+  );
+}
+</code></pre>
+
+<blockquote class="callout warn">
+<p><strong>类型推导技巧:</strong><code>useLoaderData()</code> 在没有显式标注时返回 <code>unknown</code>。<code>as Awaited&lt;ReturnType&lt;typeof loader&gt;&gt;</code> 是 v7 推荐的"导入 loader 函数类型"写法。或者用 <code>typeof libraryLoader</code> 直接取类型。Lesson 04 讲自定义 hook 时我们会有更整洁的方案。</p>
+</blockquote>
+
+<h2>7. 动态参数:<code>:bookId</code></h2>
+<pre><code><span class="cmt">// src/features/books/routes.tsx</span>
+<span class="kw">import</span> { <span class="fn">bookDetailLoader</span>, <span class="fn">bookEditAction</span> } <span class="kw">from</span> <span class="str">"./loader"</span>;
+<span class="kw">import</span> { BookDetailPage } <span class="kw">from</span> <span class="str">"./components/BookDetailPage"</span>;
+<span class="kw">import</span> { BookEditPage } <span class="kw">from</span> <span class="str">"./components/BookEditPage"</span>;
+
+<span class="kw">export const</span> bookDetailRoute = {
+  path: <span class="str">":bookId"</span>,
+  Component: BookDetailPage,
+  loader: bookDetailLoader,
+};
+
+<span class="kw">export const</span> bookEditRoute = {
+  path: <span class="str">":bookId/edit"</span>,
+  Component: BookEditPage,
+  loader: bookDetailLoader,        <span class="cmt">// 编辑页也复用同一 loader</span>
+  action: bookEditAction,
+};
+</code></pre>
+
+<pre><code><span class="cmt">// src/features/books/loader.ts</span>
+<span class="kw">import</span> { redirect } <span class="kw">from</span> <span class="str">"react-router"</span>;
+<span class="kw">import</span> { <span class="fn">getBook</span>, <span class="fn">updateBook</span> } <span class="kw">from</span> <span class="str">"./mock-data"</span>;
+
+<span class="kw">export async function</span> <span class="fn">bookDetailLoader</span>({ params }: { params: <span class="ty">Promise</span>&lt;{ bookId: <span class="ty">string</span> }&gt; }) {
+  <span class="cmt">// v7 起 params 是 Promise,要 await</span>
+  <span class="kw">const</span> { bookId } = <span class="kw">await</span> params;
+  <span class="kw">const</span> book = <span class="kw">await</span> <span class="fn">getBook</span>(bookId);
+  <span class="kw">if</span> (!book) <span class="kw">throw new</span> <span class="fn">Response</span>(<span class="str">"Not Found"</span>, { status: <span class="num">404</span> });
+  <span class="kw">return</span> { book };
+}
+
+<span class="kw">export async function</span> <span class="fn">bookEditAction</span>({ request, params }: {
+  request: Request;
+  params: <span class="ty">Promise</span>&lt;{ bookId: <span class="ty">string</span> }&gt;;
+}) {
+  <span class="kw">const</span> { bookId } = <span class="kw">await</span> params;
+  <span class="kw">const</span> formData = <span class="kw">await</span> request.<span class="fn">formData</span>();
+  <span class="kw">const</span> title = formData.<span class="fn">get</span>(<span class="str">"title"</span>);
+  <span class="kw">if</span> (<span class="kw">typeof</span> title !== <span class="str">"string"</span> || title.<span class="fn">trim</span>() === <span class="str">""</span>) {
+    <span class="kw">return</span> { error: <span class="str">"标题不能为空"</span> };
+  }
+  <span class="kw">await</span> <span class="fn">updateBook</span>(bookId, { title });
+  <span class="kw">return</span> <span class="fn">redirect</span>(<span class="str">`/books/${bookId}`</span>);  <span class="cmt">// PRG 模式(Post-Redirect-Get)</span>
+}
+</code></pre>
+
+<blockquote class="callout warn">
+<p><strong>v7 重要 breaking change:</strong><code>params</code> 从对象变成 <code>Promise</code>。必须 <code>await params</code>。<a href="https://reactrouter.com/en/main/upgrading/v6">v6→v7 升级指南</a>里有完整变更。</p>
+</blockquote>
+
+<h2>8. action + <code>&lt;Form&gt;</code> + <code>useActionData</code></h2>
+<pre><code><span class="cmt">// src/features/books/components/BookEditPage.tsx</span>
+<span class="kw">import</span> { Form, useActionData, useLoaderData, useNavigation } <span class="kw">from</span> <span class="str">"react-router"</span>;
+
+<span class="kw">export function</span> <span class="fn">BookEditPage</span>() {
+  <span class="kw">const</span> { book } = <span class="fn">useLoaderData</span>() <span class="kw">as</span> { book: { id: <span class="ty">string</span>; title: <span class="ty">string</span> } };
+  <span class="kw">const</span> actionData = <span class="fn">useActionData</span>() <span class="kw">as</span> { error?: <span class="ty">string</span> } | <span class="kw">undefined</span>;
+  <span class="kw">const</span> navigation = <span class="fn">useNavigation</span>();
+  <span class="kw">const</span> isSubmitting = navigation.state === <span class="str">"submitting"</span>;
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;section&gt;</span>
+      <span class="ty">&lt;h1</span> className=<span class="str">"text-2xl font-bold"</span><span class="ty">&gt;</span>Edit: {book.title}<span class="ty">&lt;/h1&gt;</span>
+
+      <span class="ty">&lt;Form</span> method=<span class="str">"post"</span> className=<span class="str">"mt-6 space-y-4"</span><span class="ty">&gt;</span>
+        <span class="ty">&lt;label</span> className=<span class="str">"block"</span><span class="ty">&gt;</span>
+          <span class="ty">&lt;span</span> className=<span class="str">"text-sm text-zinc-600"</span><span class="ty">&gt;</span>Title<span class="ty">&lt;/span&gt;</span>
+          <span class="ty">&lt;input</span>
+            name=<span class="str">"title"</span>
+            defaultValue={book.title}
+            className=<span class="str">"mt-1 block w-full rounded border px-3 py-2"</span>
+          <span class="ty">/&gt;</span>
+        <span class="ty">&lt;/label&gt;</span>
+
+        {actionData?.error &amp;&amp; (
+          <span class="ty">&lt;p</span> className=<span class="str">"text-sm text-red-600"</span><span class="ty">&gt;</span>{actionData.error}<span class="ty">&lt;/p&gt;</span>
+        )}
+
+        <span class="ty">&lt;button</span>
+          type=<span class="str">"submit"</span>
+          disabled={isSubmitting}
+          className=<span class="str">"rounded bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"</span>
+        <span class="ty">&gt;</span>
+          {isSubmitting ? <span class="str">"Saving…"</span> : <span class="str">"Save"</span>}
+        <span class="ty">&lt;/button&gt;</span>
+      <span class="ty">&lt;/Form&gt;</span>
+    <span class="ty">&lt;/section&gt;</span>
+  );
+}
+</code></pre>
+
+<p>几个亮点:</p>
+<ul>
+  <li><strong><code>&lt;Form method="post"&gt;</code> 自动接 action</strong>——不需要 <code>onSubmit</code>、<code>fetch</code>、<code>event.preventDefault()</code>。React Router 帮你处理。</li>
+  <li><code>useActionData()</code> 拿到 action 返回的非 redirect 结果。redirect 不会出现在这里(浏览器已经被重定向走了)。</li>
+  <li><code>useNavigation().state === "submitting"</code>:在做表单 loading 态——比手动 <code>useState(false)</code> 干净。</li>
+  <li><strong>PRG 模式</strong>:<code>action</code> 用 <code>redirect()</code> 返回后,浏览器跳到详情页,刷新不会重复提交。这是 Web 表单的"老技巧",被 v7 原生吸收。</li>
+</ul>
+
+<blockquote class="callout tip">
+<p>Lesson 13/14 我们会用 React 19 的 <code>useActionState</code> + <code>useFormStatus</code> 替换这套写法,体验更现代。但概念一样——提交到 action,刷新 loader。<strong>Data Router 的心智模型不会变</strong>,变的只是 hooks。</p>
+</blockquote>
+
+<h2>9. 错误边界:errorElement</h2>
+<pre><code><span class="cmt">// src/app/components/RootError.tsx</span>
+<span class="kw">import</span> { isRouteErrorResponse, useRouteError, Link } <span class="kw">from</span> <span class="str">"react-router"</span>;
+
+<span class="kw">export function</span> <span class="fn">RootError</span>() {
+  <span class="kw">const</span> error = <span class="fn">useRouteError</span>();
+
+  <span class="cmt">// loader/action 里 throw new Response(...) 会被路由识别为 Response</span>
+  <span class="kw">if</span> (<span class="fn">isRouteErrorResponse</span>(error)) {
+    <span class="kw">return</span> (
+      <span class="ty">&lt;section</span> className=<span class="str">"mx-auto max-w-3xl px-6 py-16"</span><span class="ty">&gt;</span>
+        <span class="ty">&lt;h1</span> className=<span class="str">"text-3xl font-bold"</span><span class="ty">&gt;</span>
+          {error.status} {error.statusText}
+        <span class="ty">&lt;/h1&gt;</span>
+        <span class="ty">&lt;p</span> className=<span class="str">"mt-4 text-zinc-600"</span><span class="ty">&gt;</span>{error.data}<span class="ty">&lt;/p&gt;</span>
+        <span class="ty">&lt;Link</span> to=<span class="str">"/library"</span> className=<span class="str">"mt-6 inline-block underline"</span><span class="ty">&gt;</span>
+          ← Back to Library
+        <span class="ty">&lt;/Link&gt;</span>
+      <span class="ty">&lt;/section&gt;</span>
+    );
+  }
+
+  <span class="cmt">// 其他错误(组件抛错、loader 异常)</span>
+  <span class="kw">return</span> (
+    <span class="ty">&lt;section</span> className=<span class="str">"mx-auto max-w-3xl px-6 py-16"</span><span class="ty">&gt;</span>
+      <span class="ty">&lt;h1</span> className=<span class="str">"text-3xl font-bold"</span><span class="ty">&gt;</span>Something went wrong<span class="ty">&lt;/h1&gt;</span>
+      <span class="ty">&lt;pre</span> className=<span class="str">"mt-4 overflow-auto rounded bg-zinc-100 p-4 text-sm"</span><span class="ty">&gt;</span>
+        {error <span class="kw">instanceof</span> Error ? error.message : String(error)}
+      <span class="ty">&lt;/pre&gt;</span>
+    <span class="ty">&lt;/section&gt;</span>
+  );
+}
+</code></pre>
+
+<p>关键点:</p>
+<ul>
+  <li><code>isRouteErrorResponse(error)</code> 判断是不是"路由层抛出的 Response"(loader 里 <code>throw new Response(...)</code>)。</li>
+  <li>路由的 <code>errorElement</code> 是<strong>层级冒泡</strong>的:子路由没声明自己的 errorElement 就冒到父级;再没有就到 RootError。</li>
+  <li>可以给 <code>/books/:bookId</code> 单独配 <code>errorElement</code> —— 只在这个路由出错时显示"未找到",其他路由不受影响。</li>
+</ul>
+
+<h2>10. useNavigation 全局 pending</h2>
+<p>Lesson 11 shadcn 之后,你会想在顶栏加一个全局"加载中"指示器。v7 提供 <code>useNavigation()</code>:</p>
+<pre><code><span class="kw">const</span> navigation = <span class="fn">useNavigation</span>();
+<span class="cmt">// navigation.state: "idle" | "loading" | "submitting"</span>
+<span class="cmt">// navigation.location: 当前正在跳转的目标 URL</span>
+</code></pre>
+<p><code>loading</code> = "loader 在跑"(用户点链接/导航)。<code>submitting</code> = "action 在跑"(表单提交)。两者可以同时为 true,UI 处理得当可以非常顺滑。</p>
+
+<blockquote class="callout tip">
+<p>Lesson 12 我们会用 <code>useNavigation</code> 配合 React 19 的 <code>useTransition</code> 做更精细的乐观 UI。</p>
+</blockquote>
+
+<h2>11. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — Data Router vs 声明式</h3>
+<p>团队成员用 <code>&lt;BrowserRouter&gt;</code> + <code>&lt;Routes&gt;</code> 写了所有路由,想加 loader。最小改动是什么?</p>
+<details>
+<summary>看答案</summary>
+<p>把路由从 <code>&lt;Routes&gt;</code> 改成 <code>createBrowserRouter([])</code>,把 <code>&lt;Route path="..." element={...} /&gt;</code> 翻译成对象数组,加 <code>loader</code> 字段。把 <code>&lt;BrowserRouter&gt;</code> 替换成 <code>&lt;RouterProvider router={router} /&gt;</code>。<br>
+声明式 API 在 v7 仍然可用,但<strong>失去 loader/action</strong>,必须升级到 Data Router 模式才能加 loader。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — params 是 Promise</h3>
+<p>你写了:</p>
+<pre><code><span class="kw">export async function</span> <span class="fn">loader</span>({ params }: { params: { id: <span class="ty">string</span> } }) {
+  <span class="kw">return</span> <span class="fn">getThing</span>(params.id);
+}
+</code></pre>
+<p>v7 下报类型错误。修复?</p>
+<details>
+<summary>看答案</summary>
+<p><code>params</code> 现在是 <code>Promise&lt;{ id: string }&gt;</code>。<br>
+修:<code>{ params }: { params: Promise&lt;{ id: string }&gt; }</code> + <code>const { id } = await params;</code>。<br>
+这是 v7 的大改动,迁移老代码时几乎每个 loader 都要改。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — loader vs useEffect</h3>
+<p>把"获取详情数据"放在 <code>useEffect</code> 里 vs 放在 loader 里,在用户体验和工程实践上有什么差别?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>useEffect:</strong><br>
+(1) 组件先渲染"加载中"状态,然后再发请求——首屏有闪烁;<br>
+(2) 数据逻辑和组件耦合,难独立测试;<br>
+(3) 切换路由时,React 在新组件挂载后才发请求,和数据到达之间有"渲染空状态"的窗口。<br>
+<strong>loader:</strong><br>
+(1) 路由匹配后立刻在导航链路里发起请求,组件渲染时数据已就位;<br>
+(2) 路由切换时旧组件保留渲染,新数据 ready 后无缝替换;<br>
+(3) 数据来源天然在路由层,组件只负责展示;<br>
+(4) 错误自动冒到 errorElement,不用 try/catch。<br>
+<strong>结论:</strong>Data Router 把数据获取前移到路由层,这是 v7 设计哲学的核心。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — action 错误处理</h3>
+<p>你在 <code>action</code> 里返回 <code>{ error: "标题不能为空" }</code>,而不是 <code>throw</code>。这是好做法吗?</p>
+<details>
+<summary>看答案</summary>
+<p>是。<strong>表单字段级错误</strong>(校验失败、字段未填)用 <code>return</code>——<code>useActionData()</code> 能拿到,UI 可以红框 + 显示提示;<br>
+<strong>不可恢复错误</strong>(数据库挂了、auth 失败)用 <code>throw</code>——自动跳到 errorElement。<br>
+判断标准:"用户能改个输入就修好" → return。"系统出问题" → throw。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — 路由文件结构</h3>
+<p>把所有 loader 集中到 <code>src/loaders/</code> 是个常见写法。你怎么看?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>反对</strong>。这是 type-based 思维的尾巴。Loader 是 feature 的数据获取逻辑,删/迁移 feature 时要<strong>同时</strong>改多个目录。<br>
+feature-based 写法:<code>features/books/loader.ts</code>、<code>features/library/loader.ts</code>。删除 <code>features/books/</code> 时整个目录一并清掉。<br>
+路由配置同理:<code>features/books/routes.tsx</code>。<br>
+例外:跨 feature 的根级 loader(如 auth guard)可以放 <code>src/app/loaders/</code>。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li><code>pnpm add react-router</code>,入口用 <code>RouterProvider</code></li>
+  <li><code>src/app/router.tsx</code> 配置好 5 条顶层路由 + 404 兜底</li>
+  <li>Root Layout 有 NavLink + Outlet,active 态高亮</li>
+  <li><code>/books/:bookId</code> 和 <code>/books/:bookId/edit</code> 都走 Data Router(loader + action)</li>
+  <li>action 用 <code>redirect()</code> 返回 PRG,字段错误用 <code>return { error }</code></li>
+  <li>RootError 处理 404 与其他异常,isRouteErrorResponse 分流</li>
+  <li>能在 30 秒内讲清"loader 比 useEffect 强在哪"</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问打断我</strong>。本节涉及"Data Router 的代价(学习曲线)""v6 迁移到 v7 的具体步骤""react-router 与 TanStack Router 的对比"——任何一点都可以展开。或者继续 Lesson 0003(Hooks 进阶:useSyncExternalStore、useImperativeHandle、自定义 hook 设计模式)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="./0001-shelf-scaffold.html">← Lesson 0001</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<footer class="footer">
+Lesson 0002 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。下一课 Lesson 0003 进入"Hooks 进阶":<code>useSyncExternalStore</code> 订阅外部源、<code>useImperativeHandle</code> 暴露 imperative API、自定义 hook 的设计纪律。
+</footer>
+
+</article>
+</body>
+</html>

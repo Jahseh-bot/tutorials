@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 38 课：架构师面试与晋升 — P7 能力图谱</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 38 课 · Phase 5 决策与领导力（完结）</div>
+  <h1>架构师面试与晋升<br>P7 能力图谱</h1>
+  <div class="subtitle">从"高级开发"到"架构师"的跃迁</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 30 分钟</div>
+</header>
+
+<p>最后 1 课。<em>这 38 课的所有知识都指向一件事：成为架构师</em>。本课讲架构师的能力模型、面试策略、晋升路径。</p>
+
+<h2>一、P6 → P7 的本质区别</h2>
+
+<p>参考阿里职级（P6 高级开发 / P7 技术专家 / P8 架构师）：</p>
+
+<div class="callout">
+<div class="callout-label">P6 · 高级开发</div>
+<p><em>个人贡献者</em>。交付高质量代码，独立完成复杂需求。<br>
+关键词：<em>"做好"</em></p>
+</div>
+
+<div class="callout">
+<div class="callout-label">P7 · 技术专家</div>
+<p><em>领域 owner</em>。一个技术域的负责人，<em>影响 3-10 人</em>。<br>
+关键词：<em>"带人 / 跨团队"</em></p>
+</div>
+
+<div class="callout">
+<div class="callout-label">P8 · 架构师</div>
+<p><em>全局视角</em>。公司级技术决策，<em>影响 50+ 人</em>。<br>
+关键词：<em>"战略 / 影响力"</em></p>
+</div>
+
+<p>注意：<em>P7 → P8 不是"技术更强"</em>，是"看问题的尺度更大"。</p>
+
+<h2>二、P7 的 6 项能力</h2>
+
+<ol>
+  <li><strong>技术深度</strong>：1-2 个领域达到专家级（性能 / 架构 / 监控 等）</li>
+  <li><strong>技术广度</strong>：能讲清楚上下游链路（前端-网关-后端-数据库）</li>
+  <li><strong>工程能力</strong>：能搭体系（监控 / 灰度 / 性能预算）</li>
+  <li><strong>业务理解</strong>：能和技术决策关联到业务结果</li>
+  <li><strong>推动能力</strong>：能跨团队推动项目（RFC 流程）</li>
+  <li><strong>写作 / 表达</strong>：能写清楚复杂概念（ADR / 分享 / 文档）</li>
+</ol>
+
+<p>这 38 课基本对应这 6 项：</p>
+<ul>
+  <li>Phase 1-2：技术深度 + 广度</li>
+  <li>Phase 3-4：工程能力</li>
+  <li>Phase 5：业务 + 推动 + 写作</li>
+</ul>
+
+<h2>三、面试的 5 个核心问题</h2>
+
+<p>架构师面试通常问这 5 类问题：</p>
+
+<ol>
+  <li><strong>系统设计</strong>：<em>"设计一个 1000 万 DAU 的前端监控"</em></li>
+  <li><strong>取舍分析</strong>：<em>"为什么选 Vite 而不是 Webpack？"</em></li>
+  <li><strong>事故复盘</strong>：<em>"讲一个你主导的事故，怎么处理的？"</em></li>
+  <li><strong>推动项目</strong>：<em>"你推动过什么跨团队项目？阻力是什么？"</em></li>
+  <li><strong>成长反思</strong>：<em>"最近踩过最大的坑是什么？学到什么？"</em></li>
+</ol>
+
+<h2>四、3 个面试技巧</h2>
+
+<div class="callout">
+<div class="callout-label">技巧 1 · 用 STAR 讲项目</div>
+<p><strong>S</strong>ituation（背景）/ <strong>T</strong>ask（任务）/ <strong>A</strong>ction（行动）/ <strong>R</strong>esult（结果）<br>
+<em>结果一定要量化</em>：性能提升 40%、事故减少 70%。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">技巧 2 · 主动讲 trade-off</div>
+<p>面试官问"为什么"，不要只答"选了什么"。要答"我考虑了 A/B/C 三个方案，最终选 B 因为...，但代价是...，未来可能切换到 D"。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">技巧 3 · 用提问展示深度</div>
+<p>反问环节问 1-2 个<em>有质量</em>的问题：<em>"团队对架构师角色的期待是？"</em>、<em>"现在最棘手的技术债是？"</em>。</p>
+</div>
+
+<h2>五、晋升答辩的 3 步</h2>
+
+<ol>
+  <li><strong>列你的"战役"</strong>：过去 1-2 年做的 3-5 个有影响力的事</li>
+  <li><strong>数据化</strong>：每个战役都有<em>数据指标</em>（性能、效率、稳定性）</li>
+  <li><strong>展示"维度提升"</strong>：从"个人" → "团队" → "跨团队" → "公司"</li>
+</ol>
+
+<h2>六、3 个常见误区</h2>
+
+<div class="callout">
+<div class="callout-label">误区 1 · 等到"完全准备好"再晋升</div>
+<p>晋升是<em>"已经做到 80%，主动申报"</em>。等 100% 才申报 = 等着掉队。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误区 2 · 只看技术能力</div>
+<p>P7+ 至少 50% 靠<em>推动 / 沟通 / 业务</em>。纯技术最强 ≠ 能晋升。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误区 3 · 一次不成就放弃</div>
+<p>晋升失败 = 反馈 = 改进 = 下次成功。<em>不申报 = 0 概率</em>。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：P7 和 P6 最大的区别是？</div>
+<label class="quiz-opt">A. 技术更深</label>
+<label class="quiz-opt">B. 影响力从个人到跨团队</label>
+<label class="quiz-opt">C. 工资更高</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。P7 的核心是"影响力扩大"——能跨团队推动、能影响 5-10 人。技术 P6 也不弱，但 P6 通常在个人 scope。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：面试系统设计题最该展示什么？</div>
+<label class="quiz-opt">A. 完美方案</label>
+<label class="quiz-opt">B. 思考过程和 trade-off</label>
+<label class="quiz-opt">C. 最新技术</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。面试官不在乎"答得多漂亮"，在乎"你是怎么想的"。讲清楚"我考虑了什么、放弃什么、为什么"比"标准答案"得分高得多。</p>
+</details>
+</div>
+
+<h2>今日行动（30 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 30 分钟可执行</div>
+<ol>
+  <li>用 STAR 框架写 1 个你"最有影响力"的项目的故事。</li>
+  <li>数据化：性能 / 效率 / 稳定性至少 1 个具体数字。</li>
+  <li>自我评估 6 项 P7 能力，每项 1-5 分，找出"最弱"那一项。</li>
+  <li>为最弱那项写 1 句"接下来 3 个月我做什么补这个短板"。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">🎉 <strong>完结</strong>。38 课 / 5 Phase / 工程师 → 架构师成长路径全部完成。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《The Staff Engineer's Path》</strong> Tanya Reilly（<a href="https://www.oreilly.com/library/view/the-staff-engineers/9781098118723/">oreilly.com</a>）—— 资深工程师 / Staff 角色的圣经。</p>
+<p>实战：<em>《Designing Data-Intensive Applications》</em> Martin Kleppmann —— 扩展系统设计能力。</p>
+</div>
+
+<hr>
+<p style="color:var(--soft);font-size:.95rem">🎉 <strong>全部课程完结</strong>。38 课 / 5 Phase 体系：架构基础 → 模块化 → 工程化 → 质量稳定 → 决策领导力。</p>
+
+<div class="next">
+<strong>下一步建议</strong>：<br>
+1️⃣ <em>回看 Phase 1-5 速查表</em>，建立知识地图<br>
+2️⃣ <em>选 1 个最痛的点</em>，在未来 1 个月深耕<br>
+3️⃣ <em>输出</em>——写 ADR / 博客 / 团队分享，让知识内化<br>
+4️⃣ <em>持续</em>——工程能力是终身学习，没有"学完"一说
+</div>
+
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

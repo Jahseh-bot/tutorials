@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 10 课：组件分层策略 — 三种主流方案的真实价值</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  h3{font-size:1.1rem;margin:1.5rem 0 .4rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 10 课 · Phase 2 模块化与边界设计</div>
+  <h1>组件分层策略<br>三种主流方案的真实价值</h1>
+  <div class="subtitle">原子设计 / 容器-展示 / Feature-based 各解决什么问题？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>你项目里组件怎么组织？按"页面"？按"功能"？按"通用/业务"？如果说不清楚——这一课给你答案。</p>
+
+<p>前端有三种主流分层方案。它们不是对立的，<em>而是解决不同问题</em>。本课讲清楚什么时候用哪个。</p>
+
+<h2>一、原子设计（Atomic Design）</h2>
+
+<p>Brad Frost 2016 年提出。模仿化学元素周期表的 5 层：</p>
+<pre><code>Atoms（原子）    → Button、Input、Label
+Molecules（分子）→ FormField（Label + Input）
+Organisms（组织）→ Header（Logo + Nav + UserMenu）
+Templates（模板）→ Layout 框架
+Pages（页面）    → 具体页面实例</code></pre>
+
+<p><strong>适用</strong>：组件库 / 设计系统 / 强视觉 UI 的项目。</p>
+<p><strong>陷阱</strong>：粒度过细会导致"为了凑原子而原子化"——一个简单按钮被迫拆 4 层。</p>
+<p><strong>判断</strong>：你的项目里组件复用度 &gt; 50% 时，原子设计划算。</p>
+
+<h2>二、容器-展示（Container-Presenter / Smart-Dumb）</h2>
+
+<p>2015 年 Dan Abramov 提出。两类组件：</p>
+<pre><code>Container（容器）→ 关心数据、状态、副作用
+Presenter（展示）→ 纯渲染，props in, JSX out</code></pre>
+
+<p><strong>适用</strong>：业务逻辑复杂的应用，便于测试和复用。</p>
+<p><strong>陷阱</strong>：粒度问题——"什么算容器什么算展示"？具体到每个组件要花 30 秒判断。</p>
+<p><strong>判断</strong>：你的项目里"展示型组件" &gt; 70% 时，容器-展示划算。</p>
+
+<h2>三、Feature-based（功能模块）</h2>
+
+<p>2019 年开始流行（受 DDD 影响）。按<em>业务功能</em>而非"技术类型"组织：</p>
+<pre><code>src/
+├── features/
+│   ├── user/        # 用户功能
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── types/
+│   │   └── index.ts
+│   ├── order/       # 订单功能
+│   └── payment/     # 支付功能
+├── shared/          # 跨功能共享
+└── app/             # 应用入口</code></pre>
+
+<p><strong>适用</strong>：复杂业务系统、多团队协作、微前端。</p>
+<p><strong>陷阱</strong>：前期成本高（要梳理业务边界），业务不清晰时反而更乱。</p>
+<p><strong>判断</strong>：项目业务模块数 &gt; 5 且每个模块独立演进时，feature-based 划算。</p>
+
+<h2>四、3 个方案的对照</h2>
+
+<div class="callout">
+<div class="callout-label">用对照看本质</div>
+<p>三者不是互斥的：</p>
+<ul style="margin-left:1.3rem;margin-top:.4rem">
+  <li>原子设计 → 解决"<em>复用粒度</em>"问题</li>
+  <li>容器-展示 → 解决"<em>关注点分离</em>"问题</li>
+  <li>Feature-based → 解决"<em>业务边界</em>"问题</li>
+</ul>
+</div>
+
+<p>一个常见组合：<em>Feature-based 作顶层 + 容器-展示作组件内 + 原子设计作组件库底层</em>。这是大厂复杂项目最常见的组合。</p>
+
+<h2>五、判断"什么时候分层"</h2>
+
+<p>反过来——什么时候<em>不要</em>急着分层？</p>
+<ul>
+  <li>项目 &lt; 3 个月 / &lt; 50 个组件 → 先简单按"页面"组织，分层会拖慢速度</li>
+  <li>业务边界还没稳定 → Feature-based 反而要反复重构</li>
+  <li>组件复用率 &lt; 30% → 原子设计过度设计</li>
+</ul>
+<p>一个经验法则：<em>当团队开始抱怨"这代码不知道该放哪"时，就是该分层的时候</em>。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：原子设计主要解决什么问题？</div>
+<label class="quiz-opt">A. 业务边界</label>
+<label class="quiz-opt">B. 复用粒度</label>
+<label class="quiz-opt">C. 数据流</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。原子设计解决"组件复用粒度"——把 UI 拆到最小可复用单元。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Feature-based 适合什么时候？</div>
+<label class="quiz-opt">A. 任何规模都适合</label>
+<label class="quiz-opt">B. 业务模块多且独立演进时</label>
+<label class="quiz-opt">C. 组件库项目</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Feature-based 适合业务模块 &gt; 5 且每个独立演进。前期成本高，业务不清晰时反而更乱。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>用 5 分钟画出你项目当前的目录结构。</li>
+  <li>对照 3 个方案，看你的结构更像哪种。</li>
+  <li>问：如果是 feature-based，每个 feature 的边界在哪？如果不是，应该切分吗？</li>
+  <li>写出 1 句话的判断："我现在的结构问题是什么"。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"状态放哪里"——这是分层后立即要回答的问题。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Brad Frost《Atomic Design》</strong> 官网（<a href="https://atomicdesign.bradfrost.com/">atomicdesign.bradfrost.com</a>）—— 5 层模型的原始论文。</p>
+<p>Feature-based 实操：<em>Alex Kondov《Tao of React》</em>（<a href="https://alexkondov.com/tao-of-react/">alexkondov.com/tao-of-react</a>）—— 现代 React 项目的工程化最佳实践。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 11 课 · 状态管理的本质 — 状态应该放哪里的决策树</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

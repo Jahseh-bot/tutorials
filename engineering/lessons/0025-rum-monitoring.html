@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 25 课：前端监控体系 — RUM 三大数据源</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 25 课 · Phase 4 质量与稳定性</div>
+  <h1>前端监控体系<br>RUM 三大数据源</h1>
+  <div class="subtitle">线上事故 MTTR 降低 50% 的关键</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>没有监控的前端 = <em>蒙眼开车</em>。用户报障 2 小时后你才知道有 bug——这在新公司是常态。本课讲<em>前端监控的最小完整集</em>。</p>
+
+<h2>一、什么是 RUM</h2>
+
+<p>RUM（Real User Monitoring，真实用户监控）= <em>在用户浏览器里收集数据</em>，与"合成监控"（用脚本模拟访问）相对。RUM 反映<em>真实用户体验</em>。</p>
+
+<h2>二、3 个核心数据源</h2>
+
+<div class="callout">
+<div class="callout-label">数据源 1 · 性能数据</div>
+<p>Web Vitals（LCP、FID/INP、CLS）+ 自定义指标。<br>
+→ 知道"页面加载慢不慢、操作卡不卡"。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">数据源 2 · 错误数据</div>
+<p>JS 错误（try/catch、window.onerror、unhandledrejection）+ 资源错误（404/500）。<br>
+→ 知道"哪些用户碰到哪些 bug"。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">数据源 3 · 行为数据</div>
+<p>页面 PV/UV、点击流、用户路径。<br>
+→ 知道"用户做了什么、卡在哪一步"。</p>
+</div>
+
+<p>这 3 个数据源<em>互为补充</em>：性能告诉"卡了"，错误告诉"崩了"，行为告诉"用户怎么走的"。</p>
+
+<h2>三、关键指标</h2>
+
+<h3>性能指标（Web Vitals）</h3>
+<ul>
+  <li><strong>LCP（Largest Contentful Paint）</strong>：最大内容渲染时间。目标 &lt; 2.5s。</li>
+  <li><strong>INP（Interaction to Next Paint）</strong>：交互到下一帧时间。目标 &lt; 200ms（FID 已被 INP 替代）。</li>
+  <li><strong>CLS（Cumulative Layout Shift）</strong>：累计布局偏移。目标 &lt; 0.1。</li>
+  <li><strong>TTFB（Time to First Byte）</strong>：首字节时间。目标 &lt; 800ms。</li>
+</ul>
+
+<h3>错误指标</h3>
+<ul>
+  <li>JS 错误率（每千次访问的错误数）</li>
+  <li>API 错误率（4xx/5xx 比例）</li>
+  <li>资源加载错误率</li>
+</ul>
+
+<h3>业务指标</h3>
+<ul>
+  <li>转化漏斗（注册、支付、留存）</li>
+  <li>核心路径完成率</li>
+</ul>
+
+<h2>四、上报策略</h2>
+
+<p>三大上报模式：</p>
+
+<div class="callout">
+<div class="callout-label">实时上报</div>
+<p>错误发生时立即上报。优点：<em>实时报警</em>。缺点：高频请求、可能影响性能。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">批量上报</div>
+<p>攒一批数据，<em>5s/30s 后</em>批量发。优点：减少请求。缺点：实时性差。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">采样上报</div>
+<p>只上报 10%-50% 的数据。优点：省流量。缺点：<em>数据不全</em>，仅适合高性能场景。</p>
+</div>
+
+<p>实践建议：<em>错误实时 + 性能批量 + 行为采样</em>。</p>
+
+<h2>五、自建 vs SaaS</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:1.2rem 0;font-size:.88rem">
+<thead><tr style="background:#f3ede1"><th style="text-align:left;padding:.5rem .7rem">方案</th><th style="text-align:left;padding:.5rem .7rem">优点</th><th style="text-align:left;padding:.5rem .7rem">缺点</th></tr></thead>
+<tbody>
+<tr><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf"><strong>Sentry</strong></td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">开箱即用，错误领域王者</td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">高级功能收费</td></tr>
+<tr><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf"><strong>Datadog</strong></td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">全栈监控，性能极强</td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">贵，海外服务</td></tr>
+<tr><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf"><strong>阿里云 ARMS / 腾讯 CAT</strong></td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">国内服务，中文支持</td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">复杂场景定制难</td></tr>
+<tr><td style="padding:.5rem .7rem"><strong>自建</strong></td><td style="padding:.5rem .7rem">完全可控，成本可控</td><td style="padding:.5rem .7rem">运维成本高，3-6 个月起</td></tr>
+</tbody>
+</table>
+
+<p>小公司推荐：<em>Sentry（错误）+ 简单自建性能上报</em>。先解决"能看见问题"。</p>
+
+<h2>六、SourceMap 上传</h2>
+
+<p><em>必须</em>把 SourceMap 上传到监控平台，不能和 JS 一起发布到 CDN。否则：</p>
+<ul>
+  <li>线上报错显示 minified 堆栈，看不懂</li>
+  <li>无法定位真实代码位置</li>
+  <li>修复成本指数级上升</li>
+</ul>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：RUM 三大数据源是？</div>
+<label class="quiz-opt">A. 日志/指标/链路</label>
+<label class="quiz-opt">B. 性能/错误/行为</label>
+<label class="quiz-opt">C. PV/UV/IP</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。性能（Web Vitals）、错误（JS/API 错误）、行为（PV/UV/点击流）。三个互补形成完整画面。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Web Vitals 三大核心指标是？</div>
+<label class="quiz-opt">A. FCP/LCP/FID</label>
+<label class="quiz-opt">B. LCP/INP/CLS</label>
+<label class="quiz-opt">C. TTFB/LCP/FCP</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。LCP（最大内容渲染）、INP（交互到下一帧）、CLS（布局偏移）。FID 已被 INP 替代。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>你的项目<em>现在有监控吗</em>？覆盖哪 3 个数据源？</li>
+  <li>上次线上事故，<em>多久才发现</em>？怎么发现的？</li>
+  <li>挑 1 个最缺的源（最可能是性能），接入 web-vitals 库或 Sentry。</li>
+  <li>确保 SourceMap 上传到监控平台（不发布到 CDN）。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"错误治理全景"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Web Vitals 官方文档》</strong>（<a href="https://web.dev/vitals/">web.dev/vitals</a>）—— 三大指标的权威解释。</p>
+<p>实战：<em>Sentry 官方文档 "前端性能监控"</em> 章节—— 完整接入指南。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 26 课 · 错误治理全景 — SourceMap / ErrorBoundary / Breadcrumb</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

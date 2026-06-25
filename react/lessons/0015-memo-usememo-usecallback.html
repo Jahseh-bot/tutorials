@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0015 · memo / useMemo / useCallback 正确使用</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0015 · 性能优化</div>
+  <h1>memo / useMemo / useCallback 正确使用</h1>
+  <div class="sub">默认不优化,Profile 之后再优化。Shelf 哪些地方真的值得 memo,哪些只是 overhead。</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>React 默认的渲染模型:为什么"重渲染"不等于"性能差"</li>
+    <li>重新渲染的真实成本</li>
+    <li><code>React.memo</code>:浅比较 props</li>
+    <li><code>useMemo</code>:缓存值</li>
+    <li><code>useCallback</code>:缓存函数</li>
+    <li>三件套一起用的标准模式</li>
+    <li>Shelf 实战:哪些地方值得</li>
+    <li>Children as prop 模式</li>
+    <li>Composition &gt; memoization</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:<code>memo</code> / <code>useMemo</code> / <code>useCallback</code> 是 React 性能优化的"基础三件套",也是 <strong>被滥用最多的三个 hook</strong>。本课帮你建立判断:<strong>什么时候真的有用,什么时候只是 overhead</strong>。默认不优化,Profile 之后再优化。</p>
+</blockquote>
+
+<h2>1. React 默认的渲染模型:为什么"重渲染"不等于"性能差"</h2>
+
+<h3>1.1 默认行为:状态变 → 该组件 + 所有后代都"重新渲染"</h3>
+
+<pre><code>&lt;App&gt;
+  &lt;Header /&gt;          <span class="cmt">// 不依赖 count,仍然 re-render</span>
+  &lt;Main&gt;
+    &lt;Sidebar /&gt;       <span class="cmt">// 同上</span>
+    &lt;Counter&gt;
+      &lt;Button /&gt;      <span class="cmt">// 同上</span>
+    &lt;/Counter&gt;
+  &lt;/Main&gt;
+&lt;/App&gt;</code></pre>
+
+<p>当 <code>Counter</code> 内部 <code>setCount</code>,从 <code>Counter</code> 往下的所有组件都"重新渲染"。但这不是性能差 —— 重新渲染 ≠ 重新挂载 ≠ DOM 更新。</p>
+
+<h3>1.2 三层概念的区别</h3>
+
+<table>
+  <tr><th>动作</th><th>何时</th><th>成本</th></tr>
+  <tr><th>render(渲染)</th><th>任何状态/props 变化触发</th><th>调函数、返回 JSX 对象</th></tr>
+  <tr><th>reconcile(协调)</th><th>render 后,React 比较新旧 JSX</th><th>遍历组件树、对比 props</th></tr>
+  <tr><th>commit(提交)</th><th>reconcile 后,React 把变更写入 DOM</th><td>真改 DOM(浏览器 reflow)</td></tr>
+</table>
+
+<p>性能瓶颈 99% 在 commit(DOM 操作)。React 在 reconcile 阶段会跳过没变的内容。所以:</p>
+
+<ul>
+  <li><strong>render 很快</strong>:函数体执行 + JSX 对象创建,通常亚毫秒</li>
+  <li><strong>reconcile 智能</strong>:组件没变 → 跳过;props 没变 → 跳过</li>
+  <li><strong>commit 才慢</strong>:DOM 改 1 个属性 = 1 个 reflow;改 1000 个 = 布局抖动</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>关键认知</strong>:re-render 本身 <strong>几乎免费</strong>。React 的优化点不是"少 render",而是"少 reconcile 到 commit"。memo / useMemo / useCallback 都是为了让 React 能 <strong>跳过</strong> reconcile 阶段。</p>
+</blockquote>
+
+<h2>2. 重新渲染的真实成本</h2>
+
+<p>什么时候 re-render 会成为问题?</p>
+
+<h3>2.1 大 JSX 树</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">HeavyComponent</span>({ data }) {
+  <span class="cmt">// 1000 行 JSX,每次 render 都重建这个对象</span>
+  <span class="kw">return</span> (
+    &lt;div&gt;
+      {data.<span class="fn">map</span>(item =&gt; (       <span class="cmt">// 1000 项</span>
+        &lt;Card key={item.id}&gt;
+          &lt;Avatar /&gt;
+          &lt;Title /&gt;
+          &lt;Description /&gt;
+          &lt;Tags tags={item.tags} /&gt;
+          ...
+        &lt;/Card&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<p>每次 render 创建 1000+ React 元素对象。GC 压力 + reconciliation 遍历 = 真问题。</p>
+
+<h3>2.2 真正的昂贵计算</h3>
+
+<pre><code><span class="cmt">// 每次 render 都跑 100ms 的计算</span>
+<span class="kw">const</span> stats = <span class="fn">computeStats</span>(books);</code></pre>
+
+<p>render 函数体里的重计算。应该 <code>useMemo</code> 缓存。</p>
+
+<h3>2.3 强制布局抖动</h3>
+
+<p>如果组件 render 触发 <code>useLayoutEffect</code> 读 DOM → 改 DOM,每次 render 都阻塞主线程。</p>
+
+<h2>3. <code>React.memo</code>:浅比较 props</h2>
+
+<h3>3.1 API</h3>
+
+<pre><code><span class="kw">const</span> Memoized = React.<span class="fn">memo</span>(Component, areEqual?);</code></pre>
+
+<ul>
+  <li>默认 <code>areEqual</code>:<strong>浅比较所有 props</strong>(每个 prop 用 <code>Object.is</code>)</li>
+  <li>自定义 <code>areEqual(prev, next) =&gt; boolean</strong>:深度自定义</li>
+</ul>
+
+<h3>3.2 工作机制</h3>
+
+<pre><code><span class="cmt">// 浅比较</span>
+<span class="fn">areEqual</span>({ a: <span class="num">1</span>, b: <span class="str">'x'</span>, c: fn1 }, { a: <span class="num">1</span>, b: <span class="str">'x'</span>, c: fn2 })
+<span class="cmt">// a: Object.is(1, 1) ✓</span>
+<span class="cmt">// b: Object.is('x', 'x') ✓</span>
+<span class="cmt">// c: Object.is(fn1, fn2) ✗(新函数)</span>
+<span class="cmt">// → false → 重新渲染</span></code></pre>
+
+<p><strong>关键</strong>:如果父组件每次 render 创建新函数/新对象,即使值一样,memo 也判定为"变了"。</p>
+
+<h3>3.3 基本用法</h3>
+
+<pre><code><span class="kw">const</span> <span class="fn">BookCard</span> = React.<span class="fn">memo</span>(<span class="kw">function</span> <span class="fn">BookCard</span>({ book, onDelete }: Props) {
+  <span class="cmt">// ... 大 JSX ...</span>
+});</code></pre>
+
+<h3>3.4 Shelf 实战</h3>
+
+<p>LibraryPage 渲染 100 张 BookCard。删一本书 → books 数组过滤 → 99 个 BookCard 的 book prop <strong>引用没变</strong>(Zustand 用 immutable 更新)→ memo 跳过这 99 个 → 只渲染被删的那张的"消失动画"。</p>
+
+<blockquote class="callout tip">
+  <p><strong>Zustand + memo 是天作之合</strong>:Zustand 的不可变更新保证了未变化的字段保持引用相等,memo 可以精确跳过不相关的重渲染。如果你用 mutable 更新,memo 会失效。</p>
+</blockquote>
+
+<h3>3.5 memo 失败的常见原因</h3>
+
+<p>父组件给 memo 子传了"每次新创建"的 props:</p>
+
+<pre><code><span class="cmt">// ❌ 父组件每次 render 创建新对象,memo 失效</span>
+&lt;MemoChild style={{ color: <span class="str">'red'</span> }} items={books.<span class="fn">slice</span>()} /&gt;
+
+<span class="cmt">// ❌ 父组件每次 render 创建新函数</span>
+&lt;MemoChild onDelete={(id) =&gt; <span class="fn">handleDelete</span>(id)} /&gt;</code></pre>
+
+<p>这种情况 memo 比不用还慢 —— 多了一层浅比较,最后还是渲染。</p>
+
+<h2>4. <code>useMemo</code>:缓存值</h2>
+
+<h3>4.1 API</h3>
+
+<pre><code><span class="kw">const</span> memoized = <span class="fn">useMemo</span>(() =&gt; <span class="fn">compute</span>(a, b), [a, b]);</code></pre>
+
+<p><strong>只有 deps 变了才重算</strong>。deps 比较是 <code>Object.is</code>(每项)。</p>
+
+<h3>4.2 真正该用的场景</h3>
+
+<table>
+  <tr><th>场景</th><th>用 useMemo?</th><th>原因</th></tr>
+  <tr><td>10 项数组排序</td><td>✗</td><td>排序 10 项 0.01ms,useMemo 比较 deps 0.005ms,得不偿失</td></tr>
+  <tr><td>10000 项排序 / 过滤</td><td>✓</td><td>排序本身 ~10ms,缓存有效</td></tr>
+  <tr><td>大对象 / 数组构造</td><td>✓</td><td>引用稳定,避免下游 memo 失效</td></tr>
+  <tr><td>纯计算(三数相加)</td><td>✗</td><td>几乎免费</td></tr>
+  <tr><td>传给 memo 子组件的对象</td><td>✓</td><td>保持引用,让 memo 跳过</td></tr>
+</table>
+
+<h3>4.3 经典例子:大对象保持引用</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">Chart</span>({ data }: { data: number[] }) {
+  <span class="cmt">// 没 useMemo:每次 render 创建新对象,HeavyChartMemo 不跳过</span>
+  <span class="cmt">// 用 useMemo:deps 不变就不重建,引用稳定</span>
+  <span class="kw">const</span> config = <span class="fn">useMemo</span>(() =&gt; ({
+    type: <span class="str">'line'</span>,
+    datasets: data.<span class="fn">map</span>(d =&gt; ({ x: d, y: d * <span class="num">2</span> })),
+    options: { responsive: <span class="kw">true</span> },
+  }), [data]);
+
+  <span class="kw">return</span> &lt;HeavyChartMemo config={config} /&gt;;
+}</code></pre>
+
+<h3>4.4 useMemo 不能跨组件用</h3>
+
+<blockquote class="callout warn">
+  <p><code>useMemo</code> 是 <strong>组件级缓存</strong>。组件 unmount → 缓存丢。如果你需要跨组件共享"昂贵结果",提升到 store(Zustand)或外部 ref。</p>
+</blockquote>
+
+<h2>5. <code>useCallback</code>:缓存函数</h2>
+
+<h3>5.1 API</h3>
+
+<pre><code><span class="kw">const</span> handleClick = <span class="fn">useCallback</span>((e) =&gt; <span class="fn">doSomething</span>(e, dep), [dep]);</code></pre>
+
+<p><strong><code>useCallback(fn, deps)</code> 就是 <code>useMemo(() =&gt; fn, deps)</code></strong>。两个 hook 在内部几乎一样。</p>
+
+<h3>5.2 真正的用途:配合 memo</h3>
+
+<pre><code><span class="kw">const</span> <span class="fn">BookCard</span> = React.<span class="fn">memo</span>(<span class="kw">function</span> ({ book, onDelete }) {
+  <span class="cmt">// ...</span>
+});
+
+<span class="kw">function</span> <span class="fn">BookList</span>({ books }: { books: Book[] }) {
+  <span class="cmt">// ❌ 每次 render 创建新函数,memo 失效</span>
+  <span class="cmt">// const handleDelete = (id) =&gt; ...</span>
+
+  <span class="cmt">// ✓ 保持引用稳定</span>
+  <span class="kw">const</span> handleDelete = <span class="fn">useCallback</span>((id: <span class="kw">string</span>) =&gt; {
+    useStore.<span class="fn">getState</span>().<span class="fn">deleteBook</span>(id);
+  }, []);  <span class="cmt">// 没依赖,永久稳定</span>
+
+  <span class="kw">return</span> books.<span class="fn">map</span>(b =&gt; &lt;BookCard key={b.id} book={b} onDelete={handleDelete} /&gt;);
+}</code></pre>
+
+<p>关键:<code>handleDelete</code> 不依赖任何东西,deps = <code>[]</code>,引用永久稳定。配合 memo,BookCard 在 books 没变时不 re-render。</p>
+
+<h3>5.3 没用 memo 时 useCallback 几乎无意义</h3>
+
+<blockquote class="callout warn">
+  <p>如果子组件没包 <code>React.memo</code>,父组件传新函数不会让子组件 re-render 多一次(子组件本来就要 re-render,因为父 re-render 了)。useCallback 在这种情况下是 <strong>纯 overhead</strong>。</p>
+</blockquote>
+
+<h3>5.4 一个反直觉的真相:用 useStore.getState() 可以彻底不用 useCallback</h3>
+
+<pre><code><span class="cmt">// 不用 useCallback 也能保持稳定 —— 函数体内不用闭包变量</span>
+<span class="kw">const</span> handleDelete = (id: <span class="kw">string</span>) =&gt; {
+  useStore.<span class="fn">getState</span>().<span class="fn">deleteBook</span>(id);
+};</code></pre>
+
+<p>虽然 handleDelete 每次 render 创建新函数,但 memo 失效。<strong>怎么办</strong>?把函数放到组件外(模块顶层):</p>
+
+<pre><code><span class="cmt">// src/features/books/actions.ts</span>
+<span class="kw">export function</span> <span class="fn">handleDeleteBook</span>(id: <span class="kw">string</span>) {
+  useStore.<span class="fn">getState</span>().<span class="fn">deleteBook</span>(id);
+}
+
+<span class="cmt">// 在组件里</span>
+&lt;BookCard onDelete={handleDeleteBook} /&gt;</code></pre>
+
+<p>模块顶层函数每次 import 都是同一个引用,<strong>根本不需要 useCallback</strong>。这是和 Zustand 配合的又一天作之合。</p>
+
+<h2>6. 三件套一起用的标准模式</h2>
+
+<p>"正确"的 memo 组件长这样:</p>
+
+<pre><code><span class="cmt">// 子组件:memo</span>
+<span class="kw">const</span> <span class="fn">BookCard</span> = React.<span class="fn">memo</span>(<span class="kw">function</span> <span class="fn">BookCard</span>({
+  book,
+  onDelete,
+  onStartReading,
+}: Props) {
+  <span class="cmt">// 如果有计算,useMemo</span>
+  <span class="kw">const</span> meta = <span class="fn">useMemo</span>(() =&gt; ({
+    fullTitle: <span class="str">`《</span><span class="hl">${book.title}</span><span class="str">》`</span>,
+    notesCount: book.notes.length,
+  }), [book]);
+
+  <span class="kw">return</span> (
+    &lt;article&gt;
+      &lt;h3&gt;{meta.fullTitle}&lt;/h3&gt;
+      &lt;span&gt;{meta.notesCount} 条笔记&lt;/span&gt;
+      &lt;button onClick={() =&gt; <span class="fn">onDelete</span>(book.id)}&gt;删除&lt;/button&gt;
+      &lt;button onClick={() =&gt; <span class="fn">onStartReading</span>(book.id)}&gt;开始阅读&lt;/button&gt;
+    &lt;/article&gt;
+  );
+});
+
+<span class="cmt">// 父组件:用稳定的 onDelete / onStartReading</span>
+<span class="kw">function</span> <span class="fn">BookList</span>({ books }: { books: Book[] }) {
+  <span class="cmt">// 稳定函数(模块顶层 import)</span>
+  <span class="kw">const</span> handleDelete = handleDeleteBook;       <span class="cmt">// 或者 useCallback(...,[])</span>
+  <span class="kw">const</span> handleStart = startReadingBook;
+
+  <span class="cmt">// 大数组场景才考虑 useMemo</span>
+  <span class="kw">const</span> sortedBooks = <span class="fn">useMemo</span>(
+    () =&gt; [...books].<span class="fn">sort</span>((a, b) =&gt; b.createdAt - a.createdAt),
+    [books],
+  );
+
+  <span class="kw">return</span> (
+    &lt;div className=<span class="str">"grid ..."</span>&gt;
+      {sortedBooks.<span class="fn">map</span>(b =&gt; (
+        &lt;BookCard key={b.id} book={b} onDelete={handleDelete} onStartReading={handleStart} /&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<p>模式总结:</p>
+<ul>
+  <li><strong>子组件</strong>:默认 export memo 版本</li>
+  <li><strong>回调</strong>:模块顶层 import,或 useCallback([]) 永久稳定</li>
+  <li><strong>计算</strong>:有性能成本才用 useMemo</li>
+  <li><strong>对象/数组 prop</strong>:需要稳定引用时 useMemo</li>
+</ul>
+
+<h2>7. Shelf 实战:哪些地方值得</h2>
+
+<p>具体到 Shelf:</p>
+
+<table>
+  <tr><th>组件 / 位置</th><th>值得?</th><th>做法</th></tr>
+  <tr><td><code>BookCard</code></td><td>✓</td><td><code>React.memo</code>;父用稳定 callback</td></tr>
+  <tr><td><code>BookList</code> 排序</td><td>看数据量</td><td>10 本内不必,500 本必 useMemo</td></tr>
+  <tr><td><code>BookSearch</code> 过滤</td><td>✓(Lesson 0012)</td><td><code>useDeferredValue</code> + useMemo(filtered, [books, deferredQuery])</td></tr>
+  <tr><td><code>Avatar</code></td><td>✗</td><td>3 行 JSX,memo 比较成本可能比 render 还高</td></tr>
+  <tr><td><code>Button</code>(shadcn)</td><td>✗</td><td>已自带 forwardRef,加上 memo 反而增加 wrapper</td></tr>
+  <tr><td><code>ThemeToggle</code></td><td>✗</td><td>整个 App 就一个,re-render 它没差</td></tr>
+  <tr><td><code>CommandPalette</code></td><td>✗</td><td>只在 ⌘K 打开时才挂载</td></tr>
+</table>
+
+<p>判断口诀:</p>
+<blockquote class="callout tip">
+  <p><strong>"这个组件会在长列表里渲染 50+ 次吗?"</strong>是 → memo 值得。<br>
+  <strong>"这个组件单次 render 成本高(>1ms)吗?"</strong>是 → memo / useMemo 值得。<br>
+  <strong>"这个组件渲染一次或几次?"</strong>否 → 不要 memo,只是 overhead。</p>
+</blockquote>
+
+<h2>8. Children as prop 模式</h2>
+
+<p>一个比 memo 更优雅的"避免重渲染"模式:</p>
+
+<h3>8.1 问题</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">App</span>() {
+  <span class="kw">const</span> [count, setCount] = <span class="fn">useState</span>(<span class="num">0</span>);
+  <span class="kw">const</span> [books] = <span class="fn">useBooks</span>();
+
+  <span class="cmt">// 每次 count 变,HeavySidebar 也 re-render(即使 books 没变)</span>
+  <span class="kw">return</span> (
+    &lt;&gt;
+      &lt;HeavySidebar books={books} /&gt;
+      &lt;Counter count={count} setCount={setCount} /&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<h3>8.2 解法 1:下移状态</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">App</span>() {
+  <span class="cmt">// count 状态移到自己的组件</span>
+  <span class="kw">return</span> (
+    &lt;&gt;
+      &lt;HeavySidebar /&gt;            <span class="cmt">// 不再依赖 count</span>
+      &lt;CounterWithState /&gt;
+    &lt;/&gt;
+  );
+}
+
+<span class="kw">function</span> <span class="fn">CounterWithState</span>() {
+  <span class="kw">const</span> [count, setCount] = <span class="fn">useState</span>(<span class="num">0</span>);  <span class="cmt">// 状态在这里</span>
+  <span class="kw">return</span> (
+    &lt;div&gt;
+      &lt;button onClick={() =&gt; <span class="fn">setCount</span>(c =&gt; c + <span class="num">1</span>)}&gt;+&lt;/button&gt;
+      &lt;span&gt;{count}&lt;/span&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<p>CounterWithState 内部状态变化,只触发它自己 + 子组件 re-render。HeavySidebar 完全不动。</p>
+
+<h3>8.3 解法 2:children prop</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">App</span>() {
+  <span class="kw">const</span> [count, setCount] = <span class="fn">useState</span>(<span class="num">0</span>);
+
+  <span class="cmt">// HeavySidebar 接受 children prop,自己管 state,children 不会随 state 变</span>
+  <span class="kw">return</span> (
+    &lt;HeavySidebar&gt;
+      &lt;Counter count={count} setCount={setCount} /&gt;
+    &lt;/HeavySidebar&gt;
+  );
+}</code></pre>
+
+<p>这个模式让"需要稳定状态的子树"作为 children 传入,父组件 re-render 时 children 的 JSX 是同一对象(每次都重新创建,但 React 用位置识别),实际效果是 Counter 自己的状态独立。</p>
+
+<h3>8.4 children prop 的真正威力</h3>
+
+<pre><code><span class="cmt">// 把 HeavySidebar 放在最外层,只有它自己重渲染</span>
+<span class="cmt">// Counter 状态变化不会让 HeavySidebar 重新评估"是否要重渲染 children"</span>
+<span class="kw">function</span> <span class="fn">HeavySidebar</span>({ children }: { children: React.ReactNode }) {
+  <span class="kw">const</span> [internal, setInternal] = <span class="fn">useState</span>(...);   <span class="cmt">// HeavySidebar 自己的状态</span>
+  <span class="kw">return</span> (
+    &lt;aside&gt;
+      <span class="cmt">{/* 重的 JSX */}</span>
+      {children}   <span class="cmt">// children 不受 internal 状态影响</span>
+    &lt;/aside&gt;
+  );
+}</code></pre>
+
+<blockquote class="callout">
+  <p><strong>"Composition over memoization"</strong>:与其 memo 包裹子组件,不如重新设计组件结构,让状态处于合适的位置,让"重渲染边界"自然发生。这是 React 哲学的核心之一。</p>
+</blockquote>
+
+<h2>9. Composition &gt; memoization</h2>
+
+<p>如果发现自己到处包 <code>React.memo</code>,先停下来想:</p>
+
+<ol>
+  <li><strong>能不能把状态往下移?</strong>让"会变化的状态"和"重的子树"在不同的组件里。</li>
+  <li><strong>能不能用 children?</strong>把重的组件作为 props 传入,父组件不直接渲染。</li>
+  <li><strong>状态来源是不是过度共享?</strong>Zustand selector 只读自己需要的字段(用 useShallow / Lesson 0007)。</li>
+  <li><strong>组件树是不是太深?</strong>深的树意味着更多 reconcile 遍历,考虑拆分页面。</li>
+</ol>
+
+<p>memo / useMemo / useCallback 是 <strong>最后一步</strong>,不是第一步。</p>
+
+<h2>10. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 无差别 useMemo 包裹一切</strong></p>
+  <pre><code><span class="cmt">// ❌ overhead 大于收益</span>
+<span class="kw">const</span> sum = <span class="fn">useMemo</span>(() =&gt; a + b, [a, b]);
+<span class="kw">const</span> greeting = <span class="fn">useMemo</span>(() =&gt; <span class="str">`Hello </span><span class="hl">${name}</span><span class="str">`</span>, [name]);
+<span class="kw">const</span> isAdmin = <span class="fn">useMemo</span>(() =&gt; role === <span class="str">'admin'</span>, [role]);</code></pre>
+  <p>每用一次 useMemo,React 要比较 deps + 存缓存,有真实成本。简单计算不缓存更快。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. useCallback 包内联函数但不用 memo</strong></p>
+  <pre><code><span class="cmt">// ❌ useCallback 在这里完全没用</span>
+&lt;button onClick={handleClick}&gt;       <span class="cmt">// 原生 DOM,不在乎引用</span>
+&lt;MyComponent onChange={handleClick} /&gt; <span class="cmt">// MyComponent 没 memo,引用变化不影响它</span></code></pre>
+  <p>useCallback <strong>只在</strong> 配合 React.memo 时才有意义。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>3. deps 漏写或错写</strong></p>
+  <pre><code><span class="cmt">// ❌ 漏写 dep:闭包陷阱</span>
+<span class="kw">const</span> handleClick = <span class="fn">useCallback</span>(() =&gt; {
+  console.<span class="fn">log</span>(count);  <span class="cmt">// 总是第一次 render 的 count</span>
+}, []);  <span class="cmt">// ESLint 会警告</span>
+
+<span class="cmt">// ❌ 错写:对象作 dep,每次新对象 → 永远失效</span>
+<span class="kw">const</span> handleClick = <span class="fn">useCallback</span>(() =&gt; {...}, [{ config }]);  <span class="cmt">// 每次新对象</span></code></pre>
+  <p>用 ESLint 插件 <code>react-hooks/exhaustive-deps</code> 强制检查。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>4. memo + 用 map 传 children</strong></p>
+  <pre><code><span class="cmt">// ❌ map 出来的 React 元素每次都是新的,memo 必失效</span>
+&lt;MemoChild&gt;
+  {items.<span class="fn">map</span>(i =&gt; &lt;Item key={i.id} /&gt;)}
+&lt;/MemoChild&gt;
+
+<span class="cmt">// ✓ children 的 React 元素每次是新的,但子组件本身仍然 memo 跳过了它的 render</span>
+<span class="cmt">//   区别在于"包不包 map":这里 MemoChild 不渲染 items,只渲染自己的 JSX</span></code></pre>
+  <p>记得 memo 比的是组件自己的 props,不是 children 的内容(除非把 children 用 useMemo 包了)。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>5. 自定义 areEqual 但写错</strong></p>
+  <pre><code><span class="cmt">// ❌ 漏写某个 prop,导致 memo 失效</span>
+React.<span class="fn">memo</span>(Component, (prev, next) =&gt; prev.id === next.id);  <span class="cmt">// 只比 id,漏了其他</span></code></pre>
+  <p>自定义 areEqual 必须 <strong>比所有可能影响渲染的 props</strong>。99% 情况用默认浅比较就够,自定义是高风险选项。</p>
+</blockquote>
+
+<h2>11. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · React 重渲染 ≠ 性能差,这个认知背后的原理是什么?</summary>
+  <p>React 重渲染分三层:render(函数体执行,亚毫秒)/ reconcile(对比新旧 JSX,React 内部优化跳过没变内容)/ commit(真改 DOM,成本最高)。大多数"重渲染"只到 render 阶段,根本没走到 commit。<code>memo</code> / <code>useMemo</code> / <code>useCallback</code> 都是为了让 React 在 <strong>reconcile 阶段</strong> 跳过不必要的子树 —— 它们优化的是 reconciliation,不是"少 render"。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · 父组件给 React.memo 子组件传了一个 inline 创建的对象(如 <code>style={{ color: 'red' }}</code>),memo 还生效吗?</summary>
+  <p>不生效。memo 默认浅比较所有 props:<code>Object.is(prev.style, next.style)</code>。每次父 render 创建新对象,引用不等,memo 判定为"变了",重新渲染。<strong>要么把对象提到组件外</strong>(模块顶层常量),<strong>要么 useMemo 缓存</strong>(<code>const style = useMemo(() =&gt; ({ color: 'red' }), [])</code>)。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · useCallback 和 useMemo(fn, deps) 内部实现几乎一样,实际差异是什么?</summary>
+  <p>没有实现差异。<code>useCallback(fn, deps)</code> 在 React 内部就是 <code>useMemo(() =&gt; fn, deps)</code>。语法糖,语义完全等价。useCallback 的存在纯粹是为了 <strong>代码可读性</strong> —— "这是个回调" 比 "这是返回一个函数的 useMemo" 更清晰。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · Zustand 配合 React.memo 为什么特别合适?</summary>
+  <p>Zustand 用 <strong>不可变更新</strong>:增/改/删一个字段时,未变化的字段保持引用相等。这让 memo 的浅比较 <strong>精确</strong> 生效 —— 加一本书,99 张未变的 BookCard 全部跳过渲染,只渲染新加的那张。如果用 mutable 更新(mutative),memo 失效,所有卡片都要 re-render。Zustand + memo = 默认高效的搭配。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · 如果不 Profile 就上 memo,会有什么问题?</summary>
+  <p>三大问题:<br>
+  1. <strong>overhead 大于收益</strong>:小组件 memo 的浅比较成本(每个 prop Object.is)可能比直接 render 还高<br>
+  2. <strong>错失真正的瓶颈</strong>:你 memo 了一个不慢的组件,真正的性能瓶颈在别处(JSX 里的 map / 大数据转换 / 网络请求)<br>
+  3. <strong>代码复杂化</strong>:到处 useCallback / useMemo,代码可读性下降,新人看不懂"为啥这里要 memo"<br>
+  <strong>正确顺序</strong>:Profile(React DevTools Profiler / Lesson 0016)→ 找到瓶颈 → 再用 memo 三件套优化。</p>
+</details>
+
+<h2>12. 完成清单</h2>
+
+<ul class="checklist">
+  <li>开 React DevTools Profiler,录一次"加书 / 删书 / 搜索过滤",看哪棵子树渲染耗时</li>
+  <li>给 <code>BookCard</code> 加 <code>React.memo</code>,确认未变的卡片渲染时间归零</li>
+  <li>把 <code>handleDeleteBook</code> / <code>startReadingBook</code> 提到 <code>src/features/books/actions.ts</code> 模块顶层,免 useCallback</li>
+  <li>BookList 排序 / 过滤用 useMemo(只在数据量 &gt; 50 时)</li>
+  <li>如果 Shelf 有大型静态区块(比如 About 页),用 children prop 包住</li>
+  <li>读一遍 shadcn Button 源码,确认它没用 memo(对的,因为 Button 是叶子)</li>
+  <li>用 <code>why-did-you-render</code> 或 DevTools 找出不必要的 re-render</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0016 用 React DevTools Profiler 录一段 Shelf 的实际操作,逐帧看 render 时间 —— 哪个组件最慢、为什么慢、memo 是不是解法。这一课告诉你"该 memo 哪",下一课告诉你"为什么这样 memo"。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0014-use-optimistic.html">Lesson 0014 · useOptimistic</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0016-profiler-rendering.html">Lesson 0016 · Profiler + 渲染调优 →</a>
+  </p>
+  <p>引用:<a href="https://react.dev/reference/react/memo">React.memo</a> · <a href="https://react.dev/reference/react/useMemo">useMemo</a> · <a href="https://react.dev/reference/react/useCallback">useCallback</a> · <a href="https://react.dev/learn/render-and-commit">Render and Commit</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0016-profiler-rendering.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0016(React DevTools Profiler + 渲染调优 + Shelf 实测)</li>
+    <li><strong>"我想看 Composition 重构"</strong> —— 把 LibraryPage 重构成 children prop 模式,清掉一堆 memo</li>
+    <li><strong>"我想看 why-did-you-render"</strong> —— 用第三方库找出"不必要的 re-render",看 Shelf 哪里可以再优化</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 31 课：可观测性三支柱 — Logs / Metrics / Traces</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 31 课 · Phase 4 质量与稳定性</div>
+  <h1>可观测性三支柱<br>Logs / Metrics / Traces</h1>
+  <div class="subtitle">前端工程师的 SRE 入门</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 15 分钟</div>
+</header>
+
+<p>监控告诉你"有错误"，<em>可观测性</em>告诉你"为什么有错误"。这个区别在事故复盘时价值连城。</p>
+
+<h2>一、什么是可观测性</h2>
+
+<p>可观测性（Observability）= <em>通过系统对外输出的数据，能完整推断系统内部状态</em>的能力。</p>
+<p>来自控制论。一个系统的"可观测性"取决于它对外输出多少"有意义"的数据。</p>
+
+<h2>二、三支柱的概念</h2>
+
+<div class="callout">
+<div class="callout-label">支柱 1 · Logs（日志）</div>
+<p><em>离散的、带时间戳的事件记录</em>。<br>
+例：<code>[2026-06-25 10:23:15] user 123 click checkout button</code><br>
+适合：<em>事后定位具体事件</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">支柱 2 · Metrics（指标）</div>
+<p><em>可聚合的数值</em>。<br>
+例：<code>checkout_button_click: 1234 (过去 1 小时)</code><br>
+适合：<em>看趋势、设报警</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">支柱 3 · Traces（链路）</div>
+<p><em>单个请求的完整路径</em>。<br>
+例：用户点 checkout → API 调用 → 后端处理 → DB 查询 → 返回 → 渲染<br>
+适合：<em>性能瓶颈定位</em>。</p>
+</div>
+
+<h2>三、前端三支柱的落地</h2>
+
+<h3>Logs · 前端日志</h3>
+<p>需要记录：</p>
+<ul>
+  <li>用户操作（点击、提交、跳转）</li>
+  <li>API 请求/响应（url、状态码、耗时）</li>
+  <li>关键业务事件（注册、支付、报错）</li>
+  <li>错误堆栈（带 SourceMap）</li>
+</ul>
+<p>关键：<em>结构化</em>（JSON 不是字符串），<em>带 traceId</em>（关联到 traces）。</p>
+
+<h3>Metrics · 前端指标</h3>
+<p>需要收集：</p>
+<ul>
+  <li>Web Vitals（LCP/INP/CLS）</li>
+  <li>JS 错误率</li>
+  <li>API 成功率、平均耗时</li>
+  <li>业务转化（注册转化、支付转化）</li>
+</ul>
+<p>关键：<em>可聚合</em>（按时间、版本、地区分桶）。</p>
+
+<h3>Traces · 前端链路</h3>
+<p>单个用户行为的完整路径：</p>
+<pre><code>traceId: abc-123
+├─ 10:23:15.000 page.view /home
+├─ 10:23:18.500 click button.checkout
+├─ 10:23:18.600 api.get /api/cart
+│   └─ 200 OK (80ms)
+├─ 10:23:19.000 api.post /api/order
+│   └─ 201 Created (350ms)
+└─ 10:23:19.500 page.view /order/success</code></pre>
+<p>关键：<em>traceId 全链路一致</em>，能从一端追到另一端。</p>
+
+<h2>四、3 个工具组合</h2>
+
+<div class="callout">
+<div class="callout-label">自建路线（适合早期）</div>
+<p>Sentry（错误） + Prometheus + Grafana（指标） + Jaeger/Tempo（链路）。<br>
+<em>投入 1-2 人月</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">SaaS 路线（适合快速上线）</div>
+<p>Datadog（一体化）/ New Relic（一体化） / 阿里云日志服务 + ARMS。<br>
+<em>贵但省心</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">混合路线（推荐）</div>
+<p>Sentry（错误）+ 自建指标 + 自建链路。<br>
+<em>错误用 SaaS，指标/链路自建</em>，平衡成本与能力。</p>
+</div>
+
+<h2>五、5 个核心告警规则</h2>
+
+<p>不要等到事故才发现问题。设这 5 条规则：</p>
+<ol>
+  <li>JS 错误率突增 5 倍（5 分钟内）</li>
+  <li>API 错误率 &gt; 1%</li>
+  <li>LCP P95 &gt; 4s</li>
+  <li>INP P95 &gt; 500ms</li>
+  <li>关键业务转化率下降 &gt; 20%</li>
+</ol>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：可观测性三支柱是？</div>
+<label class="quiz-opt">A. 日志/指标/链路</label>
+<label class="quiz-opt">B. 性能/错误/行为</label>
+<label class="quiz-opt">C. PV/UV/IP</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。Logs（离散事件）、Metrics（可聚合数值）、Traces（请求链路）。三支柱共同回答"系统为什么这样"。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：什么时候用 Trace 而不是 Log？</div>
+<label class="quiz-opt">A. 看趋势</label>
+<label class="quiz-opt">B. 定位单个请求的瓶颈</label>
+<label class="quiz-opt">C. 记录错误</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Trace 记录单个请求的完整路径和各阶段耗时。性能瓶颈定位必须用 Trace，看哪个环节最慢。</p>
+</details>
+</div>
+
+<h2>今日行动（15 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 15 分钟可执行</div>
+<ol>
+  <li>检查你项目的监控——是只有"错误"还是有"指标"和"链路"？</li>
+  <li>写 1 句话："我的项目现在能回答 '为什么这个用户看到空白页' 吗？"。</li>
+  <li>如果答案是不能——记下"我应该加 X 链路追踪"。</li>
+  <li>设 5 条核心告警规则（哪怕先设后用）。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"性能预算与回归"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Distributed Systems Observability》</strong> Cindy Sridharan（<a href="https://www.oreilly.com/library/view/distributed-systems-observability/9781492033431/">oreilly.com</a>）—— 可观测性入门必读。</p>
+<p>实战：<em>OpenTelemetry 前端文档</em>（<a href="https://opentelemetry.io/docs/languages/js/">opentelemetry.io</a>）—— 开源链路追踪标准。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 32 课 · 性能预算与回归 — Lighthouse CI</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

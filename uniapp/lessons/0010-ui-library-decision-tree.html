@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L10 · UI 库选型决策树</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0010 · 知识 · 预计 12 分钟</p>
+
+<h1>UI 库选型决策树</h1>
+<p class="lede">uniapp 生态里有 5+ 个主流 UI 库,选错会拖一两个月。给你一张速查表 + 选型决策树。</p>
+
+<h2>1. 主流选手速览</h2>
+
+<table>
+  <tr><th>库</th><th>作者</th><th>全端覆盖</th><th>TS</th><th>易上手</th><th>体积</th><th>维护</th></tr>
+  <tr><td><strong><a href="https://uniapp.dcloud.net.cn/component/uniui/uni-ui.html">uni-ui</a></strong></td><td>DCloud 官方</td><td>✅ 全</td><td>✅</td><td>⭐⭐⭐⭐⭐</td><td>中等</td><td>稳定</td></tr>
+  <tr><td><strong><a href="https://uiadmin.net/uview/plus/">uView UI 2.0</a></strong></td><td>uView 社区</td><td>✅ 全</td><td>✅</td><td>⭐⭐⭐⭐</td><td>较大</td><td>活跃(uniapp x 适配中)</td></tr>
+  <tr><td><strong><a href="https://wot-design-uni.gitee.io/">wot-design for uni</a></strong></td><td>云顶奖官方</td><td>✅ 全</td><td>✅</td><td>⭐⭐⭐⭐</td><td>中等</td><td>活跃</td></tr>
+  <tr><td><strong><a href="https://tmui.design/">tmui.design</a></strong></td><td>tmuihq</td><td>✅ 全</td><td>✅</td><td>⭐⭐⭐</td><td>较大</td><td>活跃</td></tr>
+  <tr><td><strong><a href="https://github.com/weilanwl/colorui">colorUI</a></strong></td><td>文兰</td><td>✅(CSS 为主)</td><td>❌</td><td>⭐⭐⭐⭐⭐</td><td>小</td><td>稳定</td></tr>
+  <tr><td><strong>Vant Weapp</strong></td><td>有赞</td><td>⚠(需要适配)</td><td>✅</td><td>⭐⭐⭐</td><td>小</td><td>活跃</td></tr>
+</table>
+
+<h2>2. 决策树</h2>
+
+<div class="tree" style="font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--rule);border-radius:4px;padding:18px;line-height:1.7;margin:18px 0 24px">
+  是不是 DCloud 内部项目、要用 uniCloud?
+  ├─ 是 → <strong style="color:var(--ok)">uni-ui</strong>(无缝)
+  └─ 否 ↓
+
+  要 <strong>TypeScript 完整支持</strong> + 现代设计?
+  ├─ 是 → <strong style="color:var(--ok)">wot-design for uni</strong>(组件 API 现代化、TS 一流)
+  └─ 否 ↓
+
+  要<strong>组件最多、模板项目生态最完整</strong>(电商/中后台/营销页)?
+  ├─ 是 → <strong style="color:var(--ok)">uView UI 2.0</strong>(社区最庞大、文档最全)
+  └─ 否 ↓
+
+  只要<strong>漂亮 CSS、不需要 JS 组件</strong>(二次封装底层)?
+  └─ <strong style="color:var(--ok)">colorUI</strong>
+</div>
+
+<h2>3. 实战推荐组合</h2>
+
+<h3>3.1 通用项目</h3>
+<ul>
+  <li>基座:<strong>uni-ui</strong>(轻、官方、稳定)</li>
+  <li>扩展:uView(覆盖更多业务组件,典型如 <code>u--upload</code>、<code>u--parser</code> 富文本)</li>
+</ul>
+
+<h3>3.2 中后台 / 工具型</h3>
+<ul>
+  <li>主选:<strong>wot-design for uni</strong>(TS 体验最好)</li>
+  <li>用 Pinia 做状态,网络层自己包</li>
+</ul>
+
+<h3>3.3 电商 / 营销</h3>
+<ul>
+  <li>主选:<strong>uView UI 2.0</strong>(sku、优惠券、地址选择、tab 滑动都有现成)</li>
+</ul>
+
+<h2>4. 安装与引入</h2>
+
+<p>uni_modules 规范的库,直接装即用:</p>
+
+<pre><code># npm 方式
+pnpm add @dcloudio/uni-ui
+pnpm add uview-plus  # uView 2.x
+
+# easycom 在 pages.json 自动生效(库自带配置)</code></pre>
+
+<p>装完直接用:</p>
+
+<pre><code>&lt;template&gt;
+  &lt;uni-icons type="contact" size="30" /&gt;
+  &lt;u-button type="primary"&gt;提交&lt;/u-button&gt;
+&lt;/template&gt;</code></pre>
+
+<p>不需要 import,不需要注册——easycom 自动搞定。</p>
+
+<h2>5. 主题定制</h2>
+
+<p>所有正经 UI 库都支持 SCSS 变量覆盖。在 <code>uni.scss</code> 里覆盖主色:</p>
+
+<pre><code>// uView
+$u-primary: #b04a2e;
+$u-warning: #f56c6c;
+// 引入顺序
+@import "uview-plus/theme.scss";</code></pre>
+
+<pre><code>// wot-design
+$wd-color-theme: #b04a2e;</code></pre>
+
+<blockquote><span class="warn">⚠</span> 不同库的覆盖点不同,先看库的"定制主题"文档。改完要重新编译才生效。</blockquote>
+
+<h2>6. 选型时还要问的几个问题</h2>
+
+<ol>
+  <li><strong>是否要支持 nvue 页面?</strong>不是所有 UI 库都支持,uni-ui / uView 是支持的。</li>
+  <li><strong>是否要支持 H5 SSR?</strong>选 TS 一流的库,wot-design / uni-ui 较好。</li>
+  <li><strong>是否有 SKDesign / Figma 设计稿还原需求?</strong>选组件视觉接近设计稿的。</li>
+  <li><strong>是否要长期维护(3 年+)?</strong>避开小众库,选社区活跃的。</li>
+</ol>
+
+<h2>7. 反例:不要这样选</h2>
+
+<ul>
+  <li><span class="warn">❌</span> "同事在用 Vant,我跟着用"——Vant Weapp 主要是给原生小程序的,uniapp 用要走额外适配</li>
+  <li><span class="warn">❌</span> "GitHub star 最多就是好"——不一定,要看的 star 速度、issue 关闭率、release 频率</li>
+  <li><span class="warn">❌</span> "我先用一个不维护的库,以后再换"——换 UI 库是返工成本极高的事</li>
+</ul>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>你做电商项目,要富文本、上传、地址选择这些业务组件,优先选哪个库?</li>
+  <li>改主题色一般在哪个文件改?</li>
+  <li>uView 和 uni-ui 能不能同时用?</li>
+</ol>
+<p class="answer">1. uView UI 2.0;2. <code>uni.scss</code>(覆盖库的 SCSS 变量);3. 能,但要小心 easycom 命名冲突和样式优先级,以及包体积会更大。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>把项目类型、是否 TS、需要的特殊组件告诉我——我帮你锁定 1-2 个最合适的库,并给出现成的初始化命令。</div>
+
+<p class="nav"><a href="0009-state-network-storage.html">← L9 状态与网络</a> · 下一节:<a href="0011-third-party-and-uni-modules.html">L11 第三方库与 uni_modules</a></p>
+
+</body></html>

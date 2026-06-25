@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 33 课：技术选型方法论 — 四象限决策法</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 33 课 · Phase 5 决策与领导力</div>
+  <h1>技术选型方法论<br>四象限决策法</h1>
+  <div class="subtitle">"该用 Vue 还是 React" 不该是拍脑袋问题</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>技术选型是最容易让架构师翻车的环节：选错 = 团队返工、招不到人、维护噩梦。本课讲<em>结构化的选型方法</em>，让决策可解释、可复盘。</p>
+
+<h2>一、为什么需要方法论</h2>
+
+<p>常见的错误选型方式：</p>
+<ul>
+  <li><em>"同事推荐就用"</em> —— 个案不是规律</li>
+  <li><em>"博客说好就用"</em> —— 博客的上下文和你不同</li>
+  <li><em>"老板拍板就用"</em> —— 没有技术判断的领导最容易被忽悠</li>
+  <li><em>"火就用"</em> —— 火的不一定适合你的场景</li>
+</ul>
+
+<p>正确姿势：<em>用结构化框架，让决策可解释、可复盘</em>。</p>
+
+<h2>二、四象限决策法</h2>
+
+<p>把候选技术按 4 个维度打分（每项 1-5 分）：</p>
+
+<table>
+<thead><tr><th>维度</th><th>含义</th><th>问题</th></tr></thead>
+<tbody>
+<tr><td><strong>场景匹配度</strong></td><td>是否解决你的核心问题</td><td>它解决的问题是我要的吗？</td></tr>
+<tr><td><strong>团队能力</strong></td><td>团队能否快速掌握</td><td>学习曲线多陡？</td></tr>
+<tr><td><strong>生态成熟度</strong></td><td>社区、文档、第三方库</td><td>遇到问题能搜到答案吗？</td></tr>
+<tr><td><strong>长期可维护</strong></td><td>招人、升级、风险</td><td>3 年后还有人用吗？</td></tr>
+</tbody>
+</table>
+
+<p>总分 16-20 优选，12-15 备选，&lt; 12 慎选。</p>
+
+<h2>三、5 步决策流程</h2>
+
+<ol>
+  <li><strong>明确问题</strong>：要解决什么？约束是什么？<em>（没有明确问题的选型 = 选错）</em></li>
+  <li><strong>列出候选</strong>：3-5 个候选方案，不要只有 2 个（虚假二选一）。</li>
+  <li><strong>打分对比</strong>：四象限打分，对比表格。</li>
+  <li><strong>做 spike 验证</strong>：1-2 天原型，跑出真问题。</li>
+  <li><strong>写 ADR 记录</strong>：选什么、为什么、放弃什么、风险是什么。</li>
+</ol>
+
+<h2>四、3 个常见陷阱</h2>
+
+<div class="callout">
+<div class="callout-label">陷阱 1 · 工具崇拜</div>
+<p>"Webpack 不够新，我要换 Vite。"<em>换工具的收益是否超过迁移成本？</em> 如果没有，不要换。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">陷阱 2 · 忽视团队</div>
+<p>选 React 19 Server Components，但团队没接触过 RSC。<em>能力短板 = 选型失败</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">陷阱 3 · 忽视退出</div>
+<p>选了一个小众库，3 年后作者不维护。<em>退出成本</em>是选型最被忽视的维度。</p>
+</div>
+
+<h2>五、ADR（架构决策记录）模板</h2>
+
+<pre><code># ADR-001: 状态管理选型
+
+## 背景
+业务规模扩大，跨组件状态管理混乱，Zustand/Redux/Recoil 需选型。
+
+## 候选
+- Zustand (轻量, Hooks 风格)
+- Redux Toolkit (成熟, 中等体积)
+- Jotai (原子化, 新)
+
+## 决策
+选 Zustand。理由: 体积小、API 简单、团队熟悉 Hooks。
+
+## 后果
+- 收益: 学习成本低, 包小 9KB
+- 风险: 生态比 Redux 小, 复杂场景可能不够用
+- 退出: 状态管理抽象在 stores/ 层, 切换不影响业务代码</code></pre>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：技术选型最重要的第一步是？</div>
+<label class="quiz-opt">A. 列候选</label>
+<label class="quiz-opt">B. 明确问题</label>
+<label class="quiz-opt">C. 看 GitHub stars</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。没有明确问题的选型 = 选错。问题不清，候选再"好"也是错配。先问"我要解决什么"。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：什么时候不要换技术？</div>
+<label class="quiz-opt">A. 工具有点过时</label>
+<label class="quiz-opt">B. 迁移成本大于收益</label>
+<label class="quiz-opt">C. 同事说新工具更好</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。换技术的理由必须是"当前技术已经成为瓶颈"。如果只是"新工具更酷"，迁移成本（学习、迁移、风险）通常超过收益。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>选你最近做的 1 个技术选型决策（不论大小）。</li>
+  <li>用四象限法重新打分，<em>写出 1 份 ADR</em>。</li>
+  <li>如果你之前的选型错了——写出来"应该怎么选"。</li>
+  <li>把 ADR 模板存进你的笔记，下次选型直接用。</li>
+</ol>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《Architectural Decision Records》</strong> Michael Nygard（<a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">cognitect.com</a>）—— ADR 起源文章。</p>
+<p>实战：<em>《Thinking in Systems》</em> Donella Meadows —— 系统思维对选型决策的启发。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 34 课 · 推动跨团队协作 — RFC 流程</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DI 与生命周期速查</title>
+<style>
+  body { font-family: "ETBembo", Georgia, serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; font-size: 16px; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  h3 { font-size: 17px; margin-top: 20px; }
+  pre { background: #faf7f2; border-left: 3px solid #b04848; padding: 12px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  code { font-family: "JetBrains Mono", monospace; background: #faf7f2; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  pre code { background: transparent; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid #d8d8d8; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #faf7f2; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+  blockquote { border-left: 3px solid #d8d8d8; padding: 4px 16px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>DI 与生命周期速查</h1>
+<p>对应课程 <a href="../lessons/0001-dependency-injection-deep-dive.html">0001</a> · <a href="../lessons/0002-request-lifecycle.html">0002</a>。</p>
+
+<h2>Custom Provider 四种形式</h2>
+<pre><code>// 1. 类的简写
+providers: [OrdersService]
+
+// 2. useValue
+{ provide: 'CONFIG', useValue: { retries: 3 } }
+
+// 3. useFactory（可注入别的 Provider）
+{
+  provide: 'LOGGER',
+  useFactory: (config: ConfigService) =&gt; createLogger(config),
+  inject: [ConfigService],
+}
+
+// 4. useClass（动态类选择）
+{ provide: 'CACHE', useClass: isProd ? RedisCache : InMemoryCache }</code></pre>
+
+<h2>Scope</h2>
+<table>
+<tr><th>Scope</th><th>实例数</th><th>声明</th></tr>
+<tr><td>DEFAULT</td><td>单例</td><td>默认</td></tr>
+<tr><td>REQUEST</td><td>每请求</td><td><code>{ scope: Scope.REQUEST }</code></td></tr>
+<tr><td>TRANSIENT</td><td>每次注入</td><td><code>{ scope: Scope.TRANSIENT }</code></td></tr>
+</table>
+
+<h2>循环依赖</h2>
+<pre><code>// 1. forwardRef（逃生舱口）
+@Inject(forwardRef(() =&gt; BService)) private readonly b: BService
+
+// 2. 提取第三方（推荐）
+
+// 3. 事件解耦（更彻底）</code></pre>
+
+<h2>请求生命周期</h2>
+<blockquote>Middleware → Guards → Interceptors(pre) → Pipes → Controller → Service → Interceptors(post) → Filters(异常时)</blockquote>
+
+<table>
+<tr><th>关注点</th><th>放在</th><th>原因</th></tr>
+<tr><td>HTTP method/url/status 记录</td><td>Middleware</td><td>无 DI 也行</td></tr>
+<tr><td>需要 user 上下文的日志</td><td>Interceptor</td><td>可读 request.user</td></tr>
+<tr><td>权限检查</td><td>Guard</td><td>专门做 canActivate</td></tr>
+<tr><td>DTO 校验</td><td>Pipe</td><td>作用于参数</td></tr>
+<tr><td>响应包装 {data, meta}</td><td>Interceptor</td><td>post 阶段</td></tr>
+<tr><td>统一异常</td><td>Filter</td><td>catch 全局</td></tr>
+</table>
+
+<h2>Controller / Service 边界</h2>
+<blockquote>Controller 只做 DTO 映射 + 调 Service + 拼响应。业务逻辑（校验、事务、跨表）放 Service。</blockquote>
+
+<div class="nav">
+  <a href="../lessons/0001-dependency-injection-deep-dive.html">← 0001</a> · <a href="../lessons/0002-request-lifecycle.html">0002</a> · <a href="./glossary.html">术语表</a>
+</div>
+
+</body>
+</html>

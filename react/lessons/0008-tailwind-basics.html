@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0008 · Tailwind CSS 基础 (utility-first / @theme / 响应式 / 状态)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0008 · Tailwind CSS</div>
+  <h1>Tailwind 基础:utility-first 心智 + v4 @theme + 响应式 + 状态变体</h1>
+  <div class="sub">把 Shelf 的骨架从 "无样式 div" 升级到有设计系统的 UI</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么是 Tailwind —— 心智模型</li>
+    <li>v4 的"全新开始" —— CSS-first 配置</li>
+    <li>安装:Vite 插件 + 一行 import</li>
+    <li>@theme:让设计 token 成为 CSS 变量</li>
+    <li>五大类常用 utility</li>
+    <li>响应式:mobile-first 与容器查询</li>
+    <li>状态变体:hover / focus / group / peer</li>
+    <li>dark mode:class 策略</li>
+    <li>Shelf 实战:用 Tailwind 重写 BookCard 与 LibraryPage</li>
+    <li>常见反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:让 Shelf 的视觉层从"裸 div"长成"有体系"的 UI。重点不是"背下每个 utility",而是建立 <strong>utility-first 的思考方式</strong>、理解 v4 的 CSS-first 配置范式、并把 Shelf 的几个关键组件用 Tailwind 落到代码里。</p>
+  <p><strong>版本</strong>:Tailwind CSS v4(2025 年起主推)。v3 与 v4 在配置、构建、暗黑模式上都有差异,本课只讲 v4。</p>
+</blockquote>
+
+<h2>1. 为什么是 Tailwind —— 心智模型</h2>
+
+<p>先放下"丑不丑"的争论,看三种写法的差异:</p>
+
+<div class="compare">
+  <div>
+    <h4>传统 CSS</h4>
+    <pre><code><span class="cmt">/* styles.css */</span>
+.card { padding: 16px; border-radius: 8px; }
+.card-title { font-size: 18px; font-weight: 600; }
+.card-meta { color: #6b7280; font-size: 14px; }
+
+<span class="cmt">&lt;!-- Card.tsx --&gt;</span>
+&lt;div className="card"&gt;
+  &lt;h3 className="card-title"&gt;{title}&lt;/h3&gt;
+  &lt;p className="card-meta"&gt;{author}&lt;/p&gt;
+&lt;/div&gt;</code></pre>
+    <p>三个问题:跨文件跳转、CSS 与组件生命周期不一致、命名冲突。</p>
+  </div>
+  <div>
+    <h4>CSS-in-JS</h4>
+    <pre><code><span class="kw">const</span> Card = <span class="fn">styled.div</span><span class="str">`
+  padding: 16px;
+  border-radius: 8px;
+`</span>;
+<span class="kw">const</span> Title = Card.withComponent(<span class="str">'h3'</span>)<span class="str">`
+  font-size: 18px;
+`</span>;</code></pre>
+    <p>作用域解决了,代价是运行时开销 + SSR 配置 + 心智负担(样式散在 JS 里)。</p>
+  </div>
+  <div>
+    <h4>Tailwind</h4>
+    <pre><code>&lt;div className=
+  <span class="str">"p-4 rounded-lg"</span>&gt;
+  &lt;h3 className=
+    <span class="str">"text-lg font-semibold"</span>&gt;
+    {title}
+  &lt;/h3&gt;
+  &lt;p className=
+    <span class="str">"text-sm text-gray-500"</span>&gt;
+    {author}
+  &lt;/p&gt;
+&lt;/div&gt;</code></pre>
+    <p>样式就在 markup 里。改样式 = 改 className = 改完能看到效果。零运行时、零跨文件跳转。</p>
+  </div>
+</div>
+
+<p>Tailwind 的核心承诺不是"更短的 CSS",而是 <strong>让样式与组件共生死</strong>:</p>
+<ul>
+  <li>删组件 → 它的样式自动从产物里消失(没类名就没规则)</li>
+  <li>改样式 → 改 className 字符串,IDE 跳转在同一个文件里</li>
+  <li>设计系统 = 一组命名 token(<code>text-gray-500</code>、<code>p-4</code>),token 一变,全站跟着变</li>
+</ul>
+
+<blockquote class="callout warn">
+  <p><strong>"className 字符串太丑"怎么破</strong>:一是熟能生巧(就像你第一次看 <code>emmet</code> 缩写也丑);二是当一段 className 超过 8-10 个 utility 时,把它抽成 React 组件或 shadcn 的 cva 变体(Lesson 0009)。Tailwind 本身不阻止封装,只是把"何时封装"的决定权交给你。</p>
+</blockquote>
+
+<h2>2. v4 的"全新开始" —— CSS-first 配置</h2>
+
+<p>如果你是 v3 时代过来的人,看完 v4 文档会怀疑走错片场。<strong>配置从 JS 文件搬到了 CSS 文件里</strong>。</p>
+
+<h3>2.1 v3 vs v4 配置方式</h3>
+
+<table>
+  <tr><th>关注点</th><th>v3(老)</th><th>v4(新)</th></tr>
+  <tr><td>配置文件</td><td><code>tailwind.config.js</code></td><td>无 JS 配置,改用 <code>@theme</code> 写在 CSS 里</td></tr>
+  <tr><td>内容扫描</td><td><code>content: ['./src/**/*.{ts,tsx}']</code></td><td>自动,无需声明</td></tr>
+  <tr><td>PostCSS</td><td>必装 <code>postcss</code> + <code>tailwindcss</code></td><td><strong>推荐</strong>直接用 Vite 插件(快几倍)</td></tr>
+  <tr><td>入口 CSS</td><td><code>@tailwind base/components/utilities</code> 三条</td><td><code>@import "tailwindcss"</code> 一条</td></tr>
+  <tr><td>主题扩展</td><td>JS 里 <code>theme.extend.colors</code></td><td>CSS 里 <code>@theme { --color-brand-500: #... }</code></td></tr>
+  <tr><td>动态值</td><td>需要 <code>safelist</code></td><td>原生支持(基于 source 自动分析)</td></tr>
+  <tr><td>variant 自定义</td><td><code>plugins</code> 写 JS</td><td><code>@variant</code> 写在 CSS</td></tr>
+</table>
+
+<p>最直观的结果:v3 时代我们改个 <code>primary</code> 颜色要动 <code>tailwind.config.js</code>;v4 改 <code>app.css</code> 就行,IDE 还能直接预览颜色。</p>
+
+<h2>3. 安装:Vite 插件 + 一行 import</h2>
+
+<h3>3.1 装包</h3>
+
+<pre><code><span class="cmt"># npm</span>
+npm install -D tailwindcss @tailwindcss/vite
+
+<span class="cmt"># pnpm</span>
+pnpm add -D tailwindcss @tailwindcss/vite</code></pre>
+
+<h3>3.2 接 Vite 插件</h3>
+
+<pre><code><span class="cmt">// vite.config.ts</span>
+<span class="kw">import</span> { defineConfig } <span class="kw">from</span> <span class="str">'vite'</span>;
+<span class="kw">import</span> react <span class="kw">from</span> <span class="str">'@vitejs/plugin-react'</span>;
+<span class="kw">import</span> tailwindcss <span class="kw">from</span> <span class="str">'@tailwindcss/vite'</span>;
+
+<span class="kw">export default</span> <span class="fn">defineConfig</span>({
+  plugins: [
+    <span class="fn">react</span>(),
+    <span class="hl">tailwindcss()</span>,
+  ],
+});</code></pre>
+
+<p>选 Vite 插件而不是 PostCSS 路径,有两个原因:</p>
+<ul>
+  <li><strong>速度</strong>:Tailwind 内部是 Rust 写的 Oxide 引擎,直接对接 Vite 比走 PostCSS 流水线快数倍</li>
+  <li><strong>零配置</strong>:不需要 <code>postcss.config.js</code></li>
+</ul>
+
+<h3>3.3 入口 CSS</h3>
+
+<pre><code><span class="cmt">/* src/styles/app.css */</span>
+<span class="hl">@import "tailwindcss";</span></code></pre>
+
+<p>然后在 <code>main.tsx</code> 里 import:</p>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+<span class="kw">import</span> <span class="str">'./styles/app.css'</span>;</code></pre>
+
+<p>完事。这就是 v4 的全部安装流程。</p>
+
+<blockquote class="callout tip">
+  <p><strong>不需要的</strong>:<code>tailwind.config.js</code>、<code>postcss.config.js</code>、<code>autoprefixer</code>、<code>@tailwind base/components/utilities</code>。v4 全部内化。</p>
+</blockquote>
+
+<h2>4. @theme:让设计 token 成为 CSS 变量</h2>
+
+<h3>4.1 内置 token 速览</h3>
+
+<p>v4 默认提供一整套设计 token,每一个都会自动生成对应 utility:</p>
+
+<table>
+  <tr><th>类别</th><th>示例</th><th>生成的 utility</th></tr>
+  <tr><td>颜色</td><td><code>--color-gray-500: oklch(...)</code></td><td><code>bg-gray-500</code>、<code>text-gray-500</code>、<code>border-gray-500</code></td></tr>
+  <tr><td>间距</td><td><code>--spacing: 0.25rem</code>(单位)</td><td><code>p-4</code>(=1rem)、<code>mt-2</code>(=0.5rem)</td></tr>
+  <tr><td>圆角</td><td><code>--radius-lg: 0.5rem</code></td><td><code>rounded-lg</code></td></tr>
+  <tr><td>字号</td><td><code>--text-lg: 1.125rem</code> + line-height</td><td><code>text-lg</code></td></tr>
+  <tr><td>断点</td><td><code>--breakpoint-md: 48rem</code></td><td><code>md:flex</code>、<code>lg:grid-cols-3</code></td></tr>
+  <tr><td>阴影</td><td><code>--shadow-md: ...</code></td><td><code>shadow-md</code></td></tr>
+</table>
+
+<h3>4.2 用 @theme 扩展品牌色</h3>
+
+<p>Shelf 选一个暖色品牌色 —— 之前的 lesson 一直用 <code>--accent: #d4502b</code>,把它注入 Tailwind:</p>
+
+<pre><code><span class="cmt">/* src/styles/app.css */</span>
+@import "tailwindcss";
+
+<span class="hl">@theme</span> {
+  <span class="cmt">/* 命名空间决定生成哪类 utility:</span>
+  <span class="cmt">   --color-*  → bg-*/text-*/border-*</span>
+  <span class="cmt">   --spacing-* → 不需要,改 --spacing 单位</span>
+  <span class="cmt">   --radius-* → rounded-*</span>
+  <span class="cmt">   --text-*   → text-* (字号)</span>
+  <span class="cmt">   --font-*   → font-* (字体族)</span>
+  <span class="cmt">*/</span>
+
+  <span class="hl">--color-brand-50</span>:  oklch(0.97 0.02 50);
+  <span class="hl">--color-brand-100</span>: oklch(0.93 0.05 50);
+  <span class="hl">--color-brand-500</span>: oklch(0.62 0.18 50);
+  <span class="hl">--color-brand-600</span>: oklch(0.55 0.20 50);
+  <span class="hl">--color-brand-700</span>: oklch(0.48 0.20 50);
+
+  <span class="hl">--font-display</span>: <span class="str">"Inter", "PingFang SC", system-ui, sans-serif</span>;
+}</code></pre>
+
+<p>写完后,以下 utility <strong>自动可用</strong>:</p>
+<pre><code>&lt;button className=<span class="str">"bg-brand-500 hover:bg-brand-600 text-brand-50 font-display"</span>&gt;
+  加入书架
+&lt;/button&gt;</code></pre>
+
+<h3>4.3 用 OKLCH 而不是 HEX</h3>
+
+<blockquote class="callout tip">
+  <p>Tailwind v4 默认用 <a href="https://oklch.com/">OKLCH</a> 色彩空间 —— 它在感知上是均匀的(<code>brand-500</code> 灰度看起来和 <code>gray-500</code> 一样亮),且在 P3 显示器上更鲜艳。<strong>建议</strong>:新项目直接 OKLCH,旧项目继续 HEX 也兼容,只是颜色阶梯不太均匀。</p>
+</blockquote>
+
+<h3>4.4 @theme 命名空间规则</h3>
+
+<p><code>@theme</code> 里只接受 <code>--&lt;namespace&gt;-*</code> 形式。命名空间决定这个 token 进入哪个工具类家族:</p>
+
+<ul>
+  <li><code>--color-*</code> → <code>bg-*/text-*/border-*</code>、<code>ring-*</code>、<code>fill-*</code>、<code>stroke-*</code>、<code>decoration-*</code>、<code>placeholder-*</code>、<code>accent-*</code>、<code>caret-*</code>、<code>outline-*</code>、<code>shadow-*</code>(部分)</li>
+  <li><code>--font-*</code> → <code>font-*</code></li>
+  <li><code>--text-*</code> → <code>text-*</code> 字号</li>
+  <li><code>--font-weight-*</code> → <code>font-*</code> 字重</li>
+  <li><code>--tracking-*</code> → <code>tracking-*</code></li>
+  <li><code>--leading-*</code> → <code>leading-*</code></li>
+  <li><code>--radius-*</code> → <code>rounded-*</code></li>
+  <li><code>--shadow-*</code> → <code>shadow-*</code></li>
+  <li><code>--breakpoint-*</code> → <code>sm:/md:/lg:/xl:</code> 变体</li>
+  <li><code>--container-*</code> → <code>@md:@lg:...</code> 容器查询变体</li>
+</ul>
+
+<p>完整列表查 <a href="https://tailwindcss.com/docs/theme">官方主题文档</a>。</p>
+
+<h3>4.5 想覆盖默认值</h3>
+
+<p>完全重写,不要用 <code>extend</code>(那是 v3 概念):</p>
+
+<pre><code>@theme {
+  <span class="cmt">/* 直接覆盖 --color-blue-500,内置就消失 */</span>
+  --color-blue-500: oklch(0.5 0.2 250);
+
+  <span class="cmt">/* 删掉某个 token 用 --color-*: initial; */</span>
+  --color-pink-*: initial;
+}</code></pre>
+
+<h2>5. 五大类常用 utility</h2>
+
+<p>utility 几百个,文档齐全(<a href="https://tailwindcss.com/docs">tailwindcss.com/docs</a>)。本节只列"高频类目",让你建立"应该去哪查"的直觉。</p>
+
+<h3>5.1 布局</h3>
+
+<pre><code>&lt;div className=<span class="str">"flex items-center justify-between gap-4"</span>&gt;...&lt;/div&gt;
+&lt;div className=<span class="str">"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"</span>&gt;...&lt;/div&gt;
+&lt;div className=<span class="str">"block md:hidden"</span>&gt;移动端才显示&lt;/div&gt;</code></pre>
+
+<p>关键 utility:<code>flex</code>/<code>grid</code>、<code>items-*</code>(cross axis)、<code>justify-*</code>(main axis)、<code>gap-*</code>、<code>order-*</code>。</p>
+
+<h3>5.2 间距与尺寸</h3>
+
+<pre><code>&lt;div className=<span class="str">"p-6 mt-4 mb-8 mx-auto max-w-3xl"</span>&gt;...&lt;/div&gt;
+&lt;img className=<span class="str">"w-full h-48 object-cover"</span> /&gt;</code></pre>
+
+<p>速记:<code>p-*</code>=padding、<code>m-*</code>=margin、<code>px-*</code>/<code>py-*</code> = 水平/垂直。<code>space-x-*</code>/<code>space-y-*</code> 给子元素加间距(替代 <code>gap</code> 的老写法)。</p>
+
+<h3>5.3 颜色与背景</h3>
+
+<pre><code>&lt;div className=<span class="str">"bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"</span>&gt;...&lt;/div&gt;</code></pre>
+
+<p>语义:<code>bg-</code>=background、<code>text-</code>=color、<code>border-</code>=border-color、<code>ring-</code>=box-shadow ring、<code>divide-</code>=子元素 border-top。</p>
+
+<h3>5.4 排版</h3>
+
+<pre><code>&lt;h1 className=<span class="str">"text-3xl font-bold tracking-tight leading-tight"</span>&gt;Shelf&lt;/h1&gt;
+&lt;p className=<span class="str">"text-sm text-zinc-600 leading-relaxed"</span>&gt;{description}&lt;/p&gt;</code></pre>
+
+<h3>5.5 边框 / 圆角 / 阴影</h3>
+
+<pre><code>&lt;div className=<span class="str">"border border-zinc-200 rounded-lg shadow-sm"</span>&gt;...&lt;/div&gt;</code></pre>
+
+<p><code>border</code> 默认 1px。如果只要某一边:<code>border-t</code>、<code>border-r</code>、<code>border-x</code>。</p>
+
+<h3>5.6 一个完整的小卡片段</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">BookCard</span>({ book }: { book: Book }) {
+  <span class="kw">return</span> (
+    &lt;article className=
+      <span class="str">"rounded-lg border border-zinc-200 bg-white p-4 shadow-sm
+       hover:shadow-md transition-shadow"</span>
+    &gt;
+      &lt;h3 className=<span class="str">"text-base font-semibold text-zinc-900"</span>&gt;
+        {book.title}
+      &lt;/h3&gt;
+      &lt;p className=<span class="str">"mt-1 text-sm text-zinc-500"</span>&gt;{book.author}&lt;/p&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+
+<h2>6. 响应式:mobile-first 与容器查询</h2>
+
+<h3>6.1 mobile-first 原则</h3>
+
+<p>Tailwind 的断点是 <strong>无前缀 = 移动端</strong>,<code>md:</code> <code>lg:</code> 表示"达到这个宽度才生效":</p>
+
+<pre><code>&lt;div className=
+  <span class="str">"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"</span>
+&gt;</code></pre>
+
+<p>这个 div:</p>
+<ul>
+  <li>移动端:1 列</li>
+  <li>≥ 640px:2 列</li>
+  <li>≥ 1024px:3 列</li>
+  <li>≥ 1280px:4 列</li>
+</ul>
+
+<p>默认断点:<code>sm</code> 40rem(640px)、<code>md</code> 48rem(768px)、<code>lg</code> 64rem(1024px)、<code>xl</code> 80rem(1280px)、<code>2xl</code> 96rem(1536px)。要改就在 <code>@theme</code> 里重写 <code>--breakpoint-md</code>。</p>
+
+<h3>6.2 不要"反向 mobile-first"</h3>
+
+<blockquote class="callout danger">
+  <p>常见反模式:<code>hidden lg:block</code>(小屏隐藏、大屏显示),然后写 <code>md:block lg:hidden</code>(中屏再显示)。这种叠 buff 写法读不懂、维护不起。<strong>正确做法</strong>:默认就是你要的"主样式",用 <code>md:/lg:</code> 修饰例外。</p>
+</blockquote>
+
+<h3>6.3 容器查询(@container / @md:/@lg:)</h3>
+
+<p>断点是看视口宽度。容器查询看的是 <strong>父容器宽度</strong>,适合"卡片里的标题在小卡里大、在大卡里小"这种组件内部响应式。</p>
+
+<pre><code>&lt;div className=<span class="str">"@container"</span>&gt;
+  &lt;h3 className=<span class="str">"text-lg @md:text-xl @lg:text-2xl"</span>&gt;{title}&lt;/h3&gt;
+&lt;/div&gt;</code></pre>
+
+<p>Shelf 现在用不到,但若卡片放进侧边栏,就得用 <code>@container</code> 而不是断点。</p>
+
+<h2>7. 状态变体:hover / focus / group / peer</h2>
+
+<p>Tailwind 的 <code>hover:</code>、<code>focus:</code> 不是媒体查询伪类,而是 <strong>变体(variant)</strong>,可以叠加任意 utility。</p>
+
+<h3>7.1 直接态</h3>
+
+<pre><code>&lt;button className=
+  <span class="str">"bg-brand-500 hover:bg-brand-600
+   active:bg-brand-700
+   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500
+   disabled:opacity-50 disabled:cursor-not-allowed"</span>
+&gt;
+  保存
+&lt;/button&gt;</code></pre>
+
+<p>注意用 <code>focus-visible:</code> 而不是 <code>focus:</code> —— 鼠标点击不会触发,只有键盘 Tab 才触发,这是无障碍最佳实践。</p>
+
+<h3>7.2 <code>group</code> —— 父决定子</h3>
+
+<p>BookCard 整张卡 hover 时,标题变色,但 <code>:hover</code> 是父级的状态、子元素怎么知道?用 <code>group</code>:</p>
+
+<pre><code>&lt;article className=
+  <span class="str">"group rounded-lg border border-zinc-200 p-4
+   hover:border-brand-500 transition-colors"</span>
+&gt;
+  &lt;h3 className=<span class="str">"text-zinc-900 group-hover:text-brand-600"</span>&gt;
+    {book.title}
+  &lt;/h3&gt;
+  &lt;span className=<span class="str">"opacity-0 group-hover:opacity-100 transition-opacity"</span>&gt;
+    →
+  &lt;/span&gt;
+&lt;/article&gt;</code></pre>
+
+<p><code>group</code> 给父元素贴标签,所有子元素用 <code>group-hover:</code> 就能响应父的 hover。多层嵌套用 <code>group/name</code>:</p>
+
+<pre><code>&lt;div className=<span class="str">"group/sidebar"</span>&gt;
+  &lt;div className=<span class="str">"group-hover/sidebar:bg-zinc-100"</span>&gt;...&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+
+<h3>7.3 <code>peer</code> —— 兄弟决定兄弟</h3>
+
+<p>常见用例:输入框有内容时,旁边的提示才显示:</p>
+
+<pre><code>&lt;div&gt;
+  &lt;input className=<span class="str">"peer ... border-zinc-300"</span> placeholder=<span class="str">"搜索书名"</span> /&gt;
+  &lt;p className=<span class="str">"hidden peer-not-placeholder-shown:block text-xs text-zinc-500"</span>&gt;
+    按 Enter 提交
+  &lt;/p&gt;
+&lt;/div&gt;</code></pre>
+
+<p><code>peer</code> 必须是前一个兄弟元素。</p>
+
+<h3>7.4 状态叠加的阅读规则</h3>
+
+<p>Tailwind className 从左到右读,但 utility 实际顺序由 CSS specificity 决定。读 className 时按 <strong>空间 → 状态 → 响应式</strong> 分组看:</p>
+
+<pre><code>className=
+  <span class="str">"p-4 rounded-lg bg-white"</span>     <span class="cmt">// ① 空间/外观</span>
+  <span class="str">"hover:bg-zinc-50"</span>           <span class="cmt">// ② 状态</span>
+  <span class="str">"md:p-6 lg:p-8"</span>            <span class="cmt">// ③ 响应式</span>
+  <span class="str">"dark:bg-zinc-900"</span>          <span class="cmt">// ④ 主题(放最前或最后都行)</span></code></pre>
+
+<p>Shelf 之后接 Prettier + prettier-plugin-tailwindcss,会自动按这个顺序排。</p>
+
+<h2>8. dark mode:class 策略</h2>
+
+<p>Tailwind v4 默认 <strong>使用 media query</strong>(<code>prefers-color-scheme</code>)。Shelf 想要用户手动切暗色(用 UI 控件),要切到 <strong>class 策略</strong>:</p>
+
+<pre><code><span class="cmt">/* src/styles/app.css */</span>
+@import "tailwindcss";
+
+<span class="hl">@custom-variant dark (&:where(.dark, .dark *));</span>
+
+@theme { ... }</code></pre>
+
+<p>这一行让 <code>dark:</code> 变体改成看祖先是否有 <code>.dark</code> class,而不是看系统的颜色偏好。</p>
+
+<h3>8.1 切换实现</h3>
+
+<pre><code><span class="cmt">// src/hooks/useTheme.ts</span>
+<span class="kw">export function</span> <span class="fn">useTheme</span>() {
+  <span class="kw">const</span> [theme, setTheme] = useState&lt;<span class="str">'light'</span> | <span class="str">'dark'</span>&gt;(
+    () =&gt; (localStorage.getItem(<span class="str">'theme'</span>) <span class="kw">as</span> <span class="str">'light'</span> | <span class="str">'dark'</span>) ?? <span class="str">'light'</span>
+  );
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    document.documentElement.classList.<span class="fn">toggle</span>(<span class="str">'dark'</span>, theme === <span class="str">'dark'</span>);
+    localStorage.<span class="fn">setItem</span>(<span class="str">'theme'</span>, theme);
+  }, [theme]);
+
+  <span class="kw">return</span> { theme, setTheme };
+}</code></pre>
+
+<p>把 hook 放到 Zustand store 里更合适(Lesson 0007 的 pattern):</p>
+
+<pre><code><span class="cmt">// 在 store 里加一个 settings slice</span>
+interface SettingsSlice {
+  theme: <span class="str">'light'</span> | <span class="str">'dark'</span>;
+  setTheme: (t: <span class="str">'light'</span> | <span class="str">'dark'</span>) =&gt; <span class="kw">void</span>;
+}</code></pre>
+
+<h3>8.2 写 dark mode 友好的样式</h3>
+
+<pre><code>&lt;div className=
+  <span class="str">"bg-white text-zinc-900
+   dark:bg-zinc-950 dark:text-zinc-100"</span>
+&gt;
+  ...
+&lt;/div&gt;</code></pre>
+
+<p>Shelf 卡片、按钮、表单控件都要同时写亮 / 暗。Lesson 0009 用 <code>cva</code> 统一管理。</p>
+
+<blockquote class="callout warn">
+  <p>不要先写亮色再追暗色 —— 颜色选错就要两套重做。直接用"中性灰"(zinc / neutral / slate)同时支持亮暗,白底用 <code>white</code>/<code>zinc-50</code>,暗底用 <code>zinc-900</code>/<code>zinc-950</code>,文字同理。</p>
+</blockquote>
+
+<h2>9. Shelf 实战:用 Tailwind 重写 BookCard 与 LibraryPage</h2>
+
+<h3>9.1 BookCard</h3>
+
+<pre><code><span class="cmt">// src/features/books/BookCard.tsx</span>
+<span class="kw">import</span> { Link } <span class="kw">from</span> <span class="str">'react-router'</span>;
+<span class="kw">import</span> type { Book } <span class="kw">from</span> <span class="str">'./types'</span>;
+
+<span class="kw">interface</span> <span class="ty">Props</span> {
+  book: Book;
+  onStart?: (id: <span class="kw">string</span>) =&gt; <span class="kw">void</span>;
+}
+
+<span class="kw">export function</span> <span class="fn">BookCard</span>({ book, onStart }: Props) {
+  <span class="kw">return</span> (
+    &lt;article
+      className=
+        <span class="str">"group relative flex flex-col gap-3
+         rounded-xl border border-zinc-200 bg-white p-5
+         shadow-sm transition-all
+         hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md
+         dark:border-zinc-800 dark:bg-zinc-900"</span>
+    &gt;
+      &lt;Link to={`/books/<span class="hl">${book.id}</span>`} className=<span class="str">"block"</span>&gt;
+        &lt;h3 className=
+          <span class="str">"text-lg font-semibold tracking-tight text-zinc-900
+           group-hover:text-brand-600
+           dark:text-zinc-50 dark:group-hover:text-brand-500"</span>
+        &gt;
+          {book.title}
+        &lt;/h3&gt;
+        &lt;p className=<span class="str">"mt-1 text-sm text-zinc-500 dark:text-zinc-400"</span>&gt;
+          {book.author}
+        &lt;/p&gt;
+      &lt;/Link&gt;
+
+      {onStart &amp;&amp; (
+        &lt;button
+          onClick={() =&gt; <span class="fn">onStart</span>(book.id)}
+          className=
+            <span class="str">"self-start rounded-md bg-brand-500 px-3 py-1.5
+             text-sm font-medium text-white
+             hover:bg-brand-600 active:bg-brand-700
+             focus-visible:outline-2 focus-visible:outline-offset-2
+             focus-visible:outline-brand-500
+             disabled:opacity-50"</span>
+        &gt;
+          开始阅读
+        &lt;/button&gt;
+      )}
+    &lt;/article&gt;
+  );
+}</code></pre>
+
+<p>关键点:</p>
+<ul>
+  <li><code>group</code> 让 <code>group-hover:text-brand-600</code> 响应整张卡的 hover</li>
+  <li><code>hover:-translate-y-0.5</code> 给一点"上浮"感,加 <code>transition-all</code></li>
+  <li><code>focus-visible:</code> 而不是 <code>focus:</code> —— 鼠标点击不显轮廓,键盘 Tab 才显</li>
+  <li>亮 / 暗双套色,每条 utility 都成对</li>
+</ul>
+
+<h3>9.2 LibraryPage</h3>
+
+<pre><code><span class="cmt">// src/features/library/LibraryPage.tsx</span>
+<span class="kw">import</span> { Link } <span class="kw">from</span> <span class="str">'react-router'</span>;
+<span class="kw">import</span> { useBooks } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { BookCard } <span class="kw">from</span> <span class="str">'./BookCard'</span>;
+
+<span class="kw">export function</span> <span class="fn">LibraryPage</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBooks</span>();
+
+  <span class="kw">return</span> (
+    &lt;div className=<span class="str">"mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"</span>&gt;
+      &lt;header className=<span class="str">"mb-8 flex items-end justify-between"</span>&gt;
+        &lt;div&gt;
+          &lt;h1 className=<span class="str">"text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50"</span>&gt;
+            我的书架
+          &lt;/h1&gt;
+          &lt;p className=<span class="str">"mt-2 text-sm text-zinc-500 dark:text-zinc-400"</span>&gt;
+            共 {books.length} 本
+          &lt;/p&gt;
+        &lt;/div&gt;
+        &lt;Link
+          to=<span class="str">"/books/new"</span>
+          className=
+            <span class="str">"rounded-md bg-brand-500 px-4 py-2 text-sm font-medium text-white
+             hover:bg-brand-600 active:bg-brand-700
+             focus-visible:outline-2 focus-visible:outline-offset-2
+             focus-visible:outline-brand-500"</span>
+        &gt;
+          + 新增书
+        &lt;/Link&gt;
+      &lt;/header&gt;
+
+      {books.length === <span class="num">0</span> ? (
+        &lt;div className=
+          <span class="str">"rounded-lg border-2 border-dashed border-zinc-300 p-12 text-center
+           dark:border-zinc-700"</span>
+        &gt;
+          &lt;p className=<span class="str">"text-zinc-500 dark:text-zinc-400"</span>&gt;书架空空如也&lt;/p&gt;
+        &lt;/div&gt;
+      ) : (
+        &lt;div className=
+          <span class="str">"grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"</span>
+        &gt;
+          {books.<span class="fn">map</span>((book) =&gt; (
+            &lt;BookCard key={book.id} book={book} /&gt;
+          ))}
+        &lt;/div&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<p>关键点:</p>
+<ul>
+  <li>外层 <code>mx-auto max-w-6xl</code> 限宽,内层 <code>px-4 sm:px-6 lg:px-8</code> 响应式 padding</li>
+  <li>空态用 <code>border-dashed</code> 虚线 + 居中文字,简单的"empty state"</li>
+  <li>网格用 <code>grid-cols-1 sm:grid-cols-2 lg:grid-cols-3</code>,跟移动端列数匹配</li>
+</ul>
+
+<h2>10. 常见反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 动态拼接 className 字符串导致样式丢失</strong></p>
+  <pre><code><span class="cmt">// ❌ 错误:Tailwind 看不到完整 className,会丢</span>
+&lt;div className={`text-<span class="hl">${color}</span>-500`} /&gt;
+
+<span class="cmt">// ✅ 正确:写完整字符串,JIT 能扫到</span>
+&lt;div className={color === <span class="str">'red'</span> ? <span class="str">'text-red-500'</span> : <span class="str">'text-blue-500'</span>} /&gt;
+&lt;div className={[<span class="str">'text-red-500'</span>, <span class="str">'text-blue-500'</span>, <span class="str">'text-green-500'</span>][colorIndex]} /&gt;</code></pre>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. 在 className 里写条件分支堆成串</strong></p>
+  <pre><code>className={`p-4 ${isActive ? <span class="str">'bg-brand-500 text-white'</span> : <span class="str">'bg-white text-zinc-900'</span>} ${size === <span class="str">'lg'</span> ? <span class="str">'text-lg'</span> : <span class="str">'text-sm'</span>}`}</code></pre>
+  <p>这种东西读两行就开始脑溢血。Lesson 0009 教你用 <code>cn()</code> + <code>cva()</code> 把它结构化。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>3. 把"语义化 class"塞回去</strong></p>
+  <pre><code><span class="cmt">// ❌ 越界了:你已经选了 utility-first,就不要回头写 .card-title</span>
+&lt;div className="card"&gt;&lt;h3 className="card-title"&gt;...&lt;/h3&gt;&lt;/div&gt;
+<span class="cmt">// (除非写 @apply,但 99% 的场景是反模式)</span></code></pre>
+  <p>想"复用样式"?封装成 React 组件、或者用 cva 变体(下节课)。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 安装一堆 Tailwind 插件</strong>:很多老教程让你装 <code>@tailwindcss/forms</code>、<code>@tailwindcss/typography</code>。v4 起这些已经变成 <strong>独立 npm 包</strong>(<code>@tailwindcss/forms</code> 还是 <code>@tailwindcss/typography</code>),按需装。<strong>默认不装任何插件</strong>是 v4 的最佳实践。</p>
+</blockquote>
+
+<h2>11. 自测题</h2>
+
+<p>答完再翻答案。</p>
+
+<details>
+  <summary><strong>Q1</strong> · Tailwind v4 的配置文件去哪了?<code>@theme</code> 写在哪个文件?</summary>
+  <p>v4 取消了 <code>tailwind.config.js</code>,改为 CSS-first 配置:在入口 CSS 文件(通常是 <code>src/styles/app.css</code>)里用 <code>@theme { --color-...: ... }</code> 声明 design token。Vite 插件 + 一行 <code>@import "tailwindcss"</code> 就能跑。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · 你想新增一个品牌色 <code>brand-500</code>,utility 类名是什么?背景色和文字色怎么写?</summary>
+  <p>在 <code>@theme</code> 里加 <code>--color-brand-500: ...</code>。自动生成的 utility:<code>bg-brand-500</code>(背景)、<code>text-brand-500</code>(文字)、<code>border-brand-500</code>(边框)、<code>ring-brand-500</code>(焦点环)、<code>fill-brand-500</code>(SVG 填充)等等。<code>--color-*</code> 命名空间会触发所有这些工具类。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · 卡片 hover 时希望标题变色。鼠标在卡上,但 hover 伪类绑在 <code>&lt;h3&gt;</code> 上没事;但想让整个卡 hover 时 <code>&lt;h3&gt;</code> 变色(把 hover 写在 article 上),该怎么办?</summary>
+  <p>给父元素加 <code>group</code>,子元素用 <code>group-hover:text-brand-600</code>。整张 article 任意位置 hover 都会触发子元素的样式变化。多层嵌套用 <code>group/sidebar</code> 命名,子用 <code>group-hover/sidebar:...</code>。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · <code>focus:</code> 和 <code>focus-visible:</code> 哪个更适合做无障碍焦点环?为什么?</summary>
+  <p><code>focus-visible:</code>。它只在浏览器判断"用户应该看到这个焦点"时触发 —— 键盘 Tab 一定触发,鼠标点击通常不触发。<code>focus:</code> 鼠标点击也会触发焦点环,体验差。Lesson 0011 的 shadcn Button 用了 <code>focus-visible:</code>。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · 你的 UI 需要一个用户可手动切换的暗色主题。Tailwind v4 默认的暗色策略是哪种?怎么改成 class 策略?</summary>
+  <p>v4 默认是 <code>prefers-color-scheme</code>(跟随系统)。要改成 class 策略,在 <code>app.css</code> 顶部加 <code>@custom-variant dark (&:where(.dark, .dark *));</code>,然后自己在 <code>&lt;html&gt;</code> 上 toggle <code>.dark</code> class。</p>
+</details>
+
+<h2>12. 完成清单</h2>
+
+<ul class="checklist">
+  <li>安装 <code>tailwindcss</code> + <code>@tailwindcss/vite</code>,挂上 Vite 插件</li>
+  <li>建 <code>src/styles/app.css</code>,<code>@import "tailwindcss"</code></li>
+  <li>在 <code>@theme</code> 里定义 <code>--color-brand-*</code> 和 <code>--font-display</code></li>
+  <li><code>@custom-variant dark</code> 改成 class 策略</li>
+  <li>用 Tailwind 重写 <code>BookCard</code> 和 <code>LibraryPage</code></li>
+  <li>开 Chrome DevTools 的 device toolbar,看 <code>sm:/md:/lg:</code> 是否按预期切换</li>
+  <li>手动给 <code>&lt;html&gt;</code> 加 <code>dark</code> class,验证暗色生效</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0009 把 Tailwind 升一档 —— <code>cn()</code> 解决 className 拼接、<code>cva</code> 给组件做变体、主题策略、暗色切换的完整闭环,shadcn/ui 的两块基石都打齐。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0007-zustand-advanced.html">Lesson 0007 · Zustand 进阶</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0009-tailwind-advanced.html">Lesson 0009 · Tailwind 进阶(cn / cva / theme)→</a>
+  </p>
+  <p>引用:<a href="https://tailwindcss.com/docs/installation/using-vite">Tailwind v4 · Vite 安装</a> · <a href="https://tailwindcss.com/docs/theme">@theme</a> · <a href="https://tailwindcss.com/docs/hover-focus-and-other-states">Hover, focus & other states</a> · <a href="https://tailwindcss.com/docs/dark-mode">Dark mode</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0009-tailwind-advanced.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0009(<code>cn</code> / <code>cva</code> / 主题系统 / 暗色完整切换)</li>
+    <li><strong>"我想看 design tokens 实战"</strong> —— 把 Shelf 的设计语言(色板 / 字号 / 圆角 / 阴影)整理成一份 reference 文档</li>
+    <li><strong>"我想跳到 shadcn/ui"</strong> —— 跳过 0009,直接进 Lesson 0010(shadcn 原理 + 初始化 + 第一个 Button)</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

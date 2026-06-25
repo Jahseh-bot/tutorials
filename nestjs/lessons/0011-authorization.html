@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0011 — 授权（RBAC / CASL）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0011 · Phase 4 · Auth & Authz</div>
+  <h1>授权：RBAC、@CASL、ABAC 与 Reflector 进阶</h1>
+  <p class="subtitle">"你是谁"之后 —— "你能对什么做什么"</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>Authn vs Authz：分清认证与授权</li>
+    <li>RBAC：角色 + Reflector 的标准模式</li>
+    <li>从 RBAC 走向 ABAC：基于资源的授权</li>
+    <li>@CASL：声明式能力模型</li>
+    <li>Ownership 模式：用户只能改自己资源</li>
+    <li>审计与可解释性</li>
+  </ol>
+</div>
+
+<h2>1. Authn vs Authz</h2>
+
+<ul>
+  <li><strong>Authn（认证）</strong>：你是谁 —— 验证身份。已在 [[0010]] 解决。</li>
+  <li><strong>Authz（授权）</strong>：你能干什么 —— 验证权限。</li>
+</ul>
+
+<p>一个用户可能<strong>已认证</strong>，但没权限看某个资源。401 vs 403 的区别：</p>
+
+<table>
+  <thead><tr><th>状态</th><th>HTTP</th><th>业务码</th></tr></thead>
+  <tbody>
+    <tr><td>没登录 / token 无效</td><td>401</td><td>UNAUTHENTICATED</td></tr>
+    <tr><td>登录了但没权限</td><td>403</td><td>FORBIDDEN</td></tr>
+  </tbody>
+</table>
+
+<h2>2. RBAC：角色 + Reflector</h2>
+
+<p>最小可用版本：</p>
+
+<pre><code>// roles.decorator.ts
+export enum Role { Admin = 'admin', Editor = 'editor', Viewer = 'viewer' }
+export const ROLES_KEY = 'roles';
+export const Roles = (...roles: Role[]) =&gt; SetMetadata(ROLES_KEY, roles);
+
+// roles.guard.ts
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(ctx: ExecutionContext): boolean {
+    const required = this.reflector.getAllAndOverride&lt;Role[]&gt;(ROLES_KEY, [
+      ctx.getHandler(), ctx.getClass(),
+    ]);
+    if (!required?.length) return true;
+
+    const { user } = ctx.switchToHttp().getRequest();
+    if (!user) throw new UnauthorizedException();
+    if (!required.includes(user.role)) throw new ForbiddenException();
+    return true;
+  }
+}
+
+// controller
+@Delete(':id')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.Admin)
+delete(@Param('id') id: string) { return this.ordersService.delete(id); }</code></pre>
+
+<p class="sidenote">生产中通常用 <code>Reflector.getAllAndOverride</code>（不是 <code>get</code>）—— 它会先看方法级 metadata，没找到再看类级。这支持"整个 controller 默认要 Admin，某个方法降级到 Editor"这种常见模式。</p>
+
+<h2>3. RBAC 的局限：Ownership 缺失</h2>
+
+<p>RBAC 只看"角色"，不看"资源所有者"。问题：</p>
+
+<ul>
+  <li>Editor 角色能编辑<strong>所有</strong>订单 —— 包括别人的</li>
+  <li>用户能看自己的订单（Resource ownership）</li>
+</ul>
+
+<p>生产中 80% 的授权是"拥有者或管理员"：</p>
+
+<pre><code>async canActivate(ctx: ExecutionContext): Promise&lt;boolean&gt; {
+  const req = ctx.switchToHttp().getRequest();
+  const order = await this.ordersService.findOne(req.params.id);
+  if (!order) throw new NotFoundException();
+
+  const isOwner = order.userId === req.user.id;
+  const isAdmin = req.user.role === Role.Admin;
+
+  if (!isOwner &amp;&amp; !isAdmin) throw new ForbiddenException();
+  return true;
+}</code></pre>
+
+<p>缺点：</p>
+<ul>
+  <li>逻辑塞进 Guard，难以单测</li>
+  <li>每个 Controller 都要重写</li>
+</ul>
+
+<p>这就是 CASL 出场的地方。</p>
+
+<h2>4. @CASL：声明式能力模型</h2>
+
+<p>CASL 把权限建模成 <strong>主体对某类资源能做某动作</strong>：</p>
+
+<pre><code>// ability.factory.ts
+type Subjects = InferSubjects&lt;typeof Order | typeof User&gt; | 'all';
+type AppAbility = MongoAbility&lt;[Action, Subjects]&gt;;
+
+@Injectable()
+export class AbilityFactory {
+  forUser(user: UserPayload): AppAbility {
+    const { can, cannot, build } = new AbilityBuilder(AppAbility);
+
+    if (user.isAdmin) {
+      can(Action.Manage, 'all');   // 全部资源全部动作
+    } else {
+      can(Action.Read, 'all');
+      can(Action.Update, Order, { userId: user.id });
+      can(Action.Delete, Order, { userId: user.id });
+    }
+
+    return build({
+      detectSubjectType: (item) =&gt; item.constructor.name as Subjects,
+    });
+  }
+}</code></pre>
+
+<p>在 Service 里：</p>
+
+<pre><code>const ability = this.caslFactory.forUser(user);
+ForbiddenError.from(ability).throwUnlessCan(Action.Delete, order);
+// 抛 ForbiddenException 含可读消息</code></pre>
+
+<p>在 Guard 里：</p>
+
+<pre><code>@Injectable()
+export class CaslGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly casl: AbilityFactory,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise&lt;boolean&gt; {
+    const action = this.reflector.get(Action, ctx.getHandler());
+    const subject = this.reflector.get('subject', ctx.getHandler());
+    if (!action || !subject) return true;
+
+    const req = ctx.switchToHttp().getRequest();
+    const ability = this.casl.forUser(req.user);
+    return ability.can(action, subject);
+  }
+}</code></pre>
+
+<p class="sidenote">CASL 的精髓在于"规则即文档"。新人 onboard 看 <code>ability.factory.ts</code> 就能知道谁能做什么，不用 grep 整个 codebase 找 if/else。</p>
+
+<h2>5. Ownership 模式</h2>
+
+<p>CASL 的条件对象 <code>{ userId: user.id }</code> 实现 ownership：</p>
+
+<pre><code>can(Action.Update, Order, { userId: user.id, status: 'draft' });
+// 只能更新自己 + 状态是 draft 的订单</code></pre>
+
+<p>条件可叠加：状态、租户、创建时间、tag 等等。比手写 if/else 强大得多。</p>
+
+<h2>6. 审计与可解释性</h2>
+
+<p>生产要求每个拒绝的授权都有"为什么"。CASL 自带：</p>
+
+<pre><code>try {
+  ForbiddenError.from(ability).throwUnlessCan(Action.Delete, order);
+} catch (err) {
+  // err.message 含详细原因：
+  // "Cannot delete Order owned by other user"
+  logger.warn({ userId: user.id, resource: order, reason: err.message }, 'authz_denied');
+}</code></pre>
+
+<p>把 reason 写进日志，事后审计能回放"为什么用户 X 在时间 Y 被拒了访问 Z"。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 已登录但没权限，对应 HTTP 状态码？给一个数字。</p>
+  <p><strong>Q2</strong>. CASL 的 AbilityBuilder 三个方法是什么？给三个英文词。</p>
+  <p><strong>Q3</strong>. 想要"用户只能改自己的订单"，CASL 条件对象 key 通常是什么？给一个英文词（驼峰式）。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>403</li>
+      <li>can / cannot / build</li>
+      <li>userId</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：在项目里实现 <code>Roles</code> 装饰器 + <code>RolesGuard</code>，给至少 2 个 controller 加上"Admin only"保护。</p>
+  <p><strong>动手 2</strong>：接 CASL，写一个 <code>AbilityFactory.forUser()</code>，覆盖 Admin / Editor / 普通用户 三种规则。</p>
+  <p><strong>动手 3</strong>：在 Service 里用 <code>ForbiddenError.from(ability).throwUnlessCan(...)</code> 做 ownership 校验。验证"非 owner 编辑订单"被拒绝且日志含原因。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://casl.js.org/v6/en/">CASL 官方文档</a></li>
+  <li><a href="https://docs.nestjs.com/guards">官方 · Guards</a></li>
+  <li><a href="https://en.wikipedia.org/wiki/Attribute-based_access_control">Wikipedia · ABAC</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0012-oauth2.html"><strong>0012</strong> · OAuth2 与第三方登录</a>，把 Google / GitHub 登录、Authorization Code Flow、PKCE 讲透。</p>
+<p class="nav">
+  <a href="0010-jwt-auth.html">← 0010 · JWT</a>
+  <a href="0012-oauth2.html">0012 · OAuth2 →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0014 · useOptimistic (React 19 即时反馈 + 失败回滚)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0014 · React 19</div>
+  <h1>useOptimistic:UI 立即显示"用户期望的样子"</h1>
+  <div class="sub">点删除按钮 → 书立刻消失;点开始阅读 → 状态立刻变。失败时静默回滚。</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>即时反馈的 UX 价值</li>
+    <li>useOptimistic 心智模型:三种状态</li>
+    <li>API 详解</li>
+    <li>实战 1:删除书 —— 乐观消失 + 失败回滚</li>
+    <li>实战 2:开始阅读 —— 乐观状态切换</li>
+    <li>实战 3:加书 —— 乐观出现</li>
+    <li>失败回滚的三种方式</li>
+    <li>与 useTransition 的关系</li>
+    <li>Shelf 没有服务端时的"模拟"</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0013 用了 useActionState 处理表单,但 UI 反馈仍是"提交完才更新"。这一课用 <code>useOptimistic</code> 让 UI <strong>在用户操作的瞬间</strong> 就显示成功后的样子 —— 提交在后台异步跑,失败时静默回滚。Shelf 即使用 Zustand(同步)也能从这套 API 受益:模式一致、未来加服务端能直接复用。</p>
+</blockquote>
+
+<h2>1. 即时反馈的 UX 价值</h2>
+
+<p>想象用户在手机 App 里点"删除邮件":</p>
+
+<div class="compare">
+  <div>
+    <h4>悲观更新</h4>
+    <pre><code>点删除 →
+  spinner →
+    服务器响应 →
+      列表少一项
+      (300ms - 2s 之后)</code></pre>
+    <p>用户盯着空白屏幕,不确定是点了没点、网络卡了还是 App 崩了。</p>
+  </div>
+  <div>
+    <h4>乐观更新</h4>
+    <pre><code>点删除 →
+  邮件立刻从列表消失
+  (后台慢慢同步,
+   失败就回滚 + toast)</code></pre>
+    <p>用户立刻看到反馈,操作完成感强。失败是少数情况,有 toast 兜底。</p>
+  </div>
+</div>
+
+<p>业界数据:用户主观感知的速度与"操作瞬间 UI 响应"高度相关。乐观更新是 <strong>不靠真加快服务器,只改交互</strong> 的提速。</p>
+
+<h3>1.1 乐观更新的三个承诺</h3>
+
+<ol>
+  <li><strong>立即反馈</strong>:操作瞬间 UI 已经显示成功后的样子</li>
+  <li><strong>后台同步</strong>:网络/服务端在背后慢慢处理</li>
+  <li><strong>失败回滚</strong>:服务端拒绝 → 静默撤回 + 通知用户</li>
+</ol>
+
+<p>React 19 的 <code>useOptimistic</code> 把这套范式做成 hook。</p>
+
+<h2>2. useOptimistic 心智模型:三种状态</h2>
+
+<table>
+  <tr><th>状态</th><th>来源</th><th>何时变化</th></tr>
+  <tr><td>baseState(真实)</td><td>服务端 / store / props</td><td>数据真正改变时</td></tr>
+  <tr><td>optimisticState(乐观)</td><td>baseState + 累积的乐观值</td><td>transition 期间 / 真实更新后被替换</td></tr>
+  <tr><td>addOptimistic(触发器)</td><td>你调用的函数</td><td>每次调用叠加一个乐观值</td></tr>
+</table>
+
+<p>数据流:</p>
+
+<pre><code>用户操作 → addOptimistic(value) → 立即更新 optimisticState(显示给用户)
+                                ↓
+                          后台异步跑真实更新
+                                ↓
+                  真实更新完成 → baseState 更新 → optimisticState 自动等于新 baseState
+                                ↓
+                  如果失败 → transition 抛错 → optimisticState 回退到 baseState</code></pre>
+
+<h3>2.1 关键约束</h3>
+
+<blockquote class="callout danger">
+  <p><strong><code>addOptimistic</code> 必须在 transition 里调用</strong>(<code>startTransition</code> / <code>useTransition</code>)。不在 transition 里调用,React 会抛错。<br><br>
+  这是为什么?因为乐观值需要"在某个动作的上下文里"才能被管理 —— 没上下文,React 不知道这个乐观值该存活多久、什么时候回滚。</p>
+</blockquote>
+
+<h2>3. API 详解</h2>
+
+<pre><code><span class="kw">const</span> [optimisticState, addOptimistic] = <span class="fn">useOptimistic</span>&lt;TBase, TAction&gt;(
+  baseState: TBase,
+  reducer: (currentState: TBase, action: TAction) =&gt; TBase,
+);</code></pre>
+
+<ul>
+  <li><code>baseState</code>:真实数据(useState / Zustand selector / props)</li>
+  <li><code>reducer</code>:<code>(currentOptimisticState, action) =&gt; newState</code>,跟 useReducer 一样的形状</li>
+  <li>返回 <code>optimisticState</code>:在 transition 期间包含乐观值,transition 完成后等于 baseState</li>
+  <li>返回 <code>addOptimistic</code>:<strong>必须</strong>在 transition 内调用</li>
+</ul>
+
+<h3>3.1 三个例子说明 reducer 怎么写</h3>
+
+<p>例 1:乐观添加(append)</p>
+
+<pre><code><span class="kw">const</span> [optimisticBooks, addOptimisticBook] = <span class="fn">useOptimistic</span>(
+  books,
+  (current, newBook) =&gt; [...current, newBook],
+);</code></pre>
+
+<p>例 2:乐观删除(remove by id)</p>
+
+<pre><code><span class="kw">const</span> [optimisticBooks, removeOptimistic] = <span class="fn">useOptimistic</span>(
+  books,
+  (current, idToRemove) =&gt; current.<span class="fn">filter</span>((b) =&gt; b.id !== idToRemove),
+);</code></pre>
+
+<p>例 3:乐观更新字段(单本书)</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">BookCard</span>({ book }: { book: Book }) {
+  <span class="kw">const</span> [optimisticStatus, setOptimisticStatus] = <span class="fn">useOptimistic</span>(
+    book.status,
+    (_current, next) =&gt; next,
+  );
+  <span class="cmt">// 简化版:乐观值直接覆盖当前字段</span>
+}</code></pre>
+
+<p>reducer 的形状非常自由,关键是 <strong>返回新 state 的纯函数</strong>。</p>
+
+<h2>4. 实战 1:删除书 —— 乐观消失 + 失败回滚</h2>
+
+<h3>4.1 目标</h3>
+
+<p>LibraryPage 每张卡片有"删除"按钮。点击:</p>
+<ol>
+  <li>书 <strong>立刻</strong> 从列表消失</li>
+  <li>后台异步"删除"</li>
+  <li>失败:书重新出现 + toast 报错</li>
+</ol>
+
+<h3>4.2 实现</h3>
+
+<pre><code><span class="cmt">// src/features/books/LibraryPage.tsx</span>
+<span class="kw">import</span> { useOptimistic, useTransition, useState } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { toast } <span class="kw">from</span> <span class="str">'sonner'</span>;
+
+<span class="kw">type</span> <span class="ty">OptimisticAction</span> = { type: <span class="str">'delete'</span>; id: <span class="kw">string</span> };
+
+<span class="kw">export function</span> <span class="fn">LibraryPage</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBooks</span>();
+  <span class="kw">const</span> deleteBook = <span class="fn">useStore</span>((s) =&gt; s.deleteBook);
+  <span class="kw">const</span> [isPending, startTransition] = <span class="fn">useTransition</span>();
+
+  <span class="cmt">// ① 定义乐观 reducer</span>
+  <span class="kw">const</span> [optimisticBooks, applyOptimistic] = <span class="fn">useOptimistic</span>(
+    books,
+    (current: Book[], action: OptimisticAction) =&gt; {
+      <span class="kw">switch</span> (action.type) {
+        <span class="kw">case</span> <span class="str">'delete'</span>:
+          <span class="kw">return</span> current.<span class="fn">filter</span>((b) =&gt; b.id !== action.id);
+        <span class="kw">default</span>:
+          <span class="kw">return</span> current;
+      }
+    },
+  );
+
+  <span class="cmt">// ② 删除 handler</span>
+  <span class="kw">function</span> <span class="fn">handleDelete</span>(book: Book) {
+    <span class="kw">if</span> (!<span class="fn">confirm</span>(<span class="str">`确定删除《</span><span class="hl">${book.title}</span><span class="str">》?`</span>)) <span class="kw">return</span>;
+    <span class="cmt">// 实际项目用 AlertDialog,Lesson 0011 的 AlertDialog 模式</span>
+
+    <span class="hl">startTransition</span>(<span class="kw">async</span> () =&gt; {
+      <span class="cmt">// 立即触发乐观更新 —— 书从列表消失</span>
+      <span class="hl">applyOptimistic</span>({ type: <span class="str">'delete'</span>, id: book.id });
+
+      <span class="kw">try</span> {
+        <span class="cmt">// 模拟异步(将来换成 fetch)</span>
+        <span class="kw">await</span> <span class="fn">new</span> Promise(<span class="fn">resolve</span> =&gt; <span class="fn">setTimeout</span>(resolve, <span class="num">500</span>));
+
+        <span class="cmt">// 真实删除</span>
+        <span class="fn">deleteBook</span>(book.id);
+      } <span class="kw">catch</span> (err) {
+        <span class="cmt">// 失败:乐观状态会自动回滚(transition 抛错) + toast 提示</span>
+        <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">`删除失败:</span><span class="hl">${(</span>err <span class="kw">as</span> <span class="ty">Error</span><span class="hl">).message</span><span class="str">`</span>);
+        <span class="kw">throw</span> err;   <span class="cmt">// 重要:throw 让 React 知道回滚乐观状态</span>
+      }
+    });
+  }
+
+  <span class="cmt">// ③ 渲染时用 optimisticBooks 而不是 books</span>
+  <span class="kw">return</span> (
+    &lt;div&gt;
+      {isPending &amp;&amp; (
+        &lt;div className=<span class="str">"fixed right-4 top-4 rounded-md bg-primary px-3 py-1 text-sm text-primary-foreground"</span>&gt;
+          同步中...
+        &lt;/div&gt;
+      )}
+      &lt;BookGrid books={<span class="hl">optimisticBooks</span>} onDelete={handleDelete} /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<h3>4.3 关键细节</h3>
+
+<ul>
+  <li><strong>渲染用 <code>optimisticBooks</code> 而不是 <code>books</code></strong>:这是 useOptimistic 的核心 —— 组件消费乐观版本</li>
+  <li><strong>transition 内调用 <code>applyOptimistic</code></strong>:在 <code>startTransition</code> 里调用,React 才接管乐观状态的生命周期</li>
+  <li><strong>失败 throw</strong>:<code>throw err</code> 让 React 知道 transition 失败,自动回滚乐观状态到 baseState</li>
+  <li><strong>toast + throw 一起</strong>:toast 给用户错误反馈,throw 给 React 信号回滚</li>
+</ul>
+
+<h3>4.4 时间线</h3>
+
+<pre><code>T+0ms    用户点删除
+         ↓ confirm 通过
+         ↓ startTransition 启动
+         ↓ applyOptimistic(删除)
+         ↓ optimisticBooks = books.filter(...)  ← UI 立即更新
+         ↓
+T+50ms   卡片从 DOM 消失 ✓
+         ↓
+T+500ms  异步任务完成
+         ↓ deleteBook(book.id)  ← 真实数据更新
+         ↓ books = 真实新值
+         ↓ optimisticBooks 自动等于新 baseState
+         ↓
+T+501ms  transition 完成,isPending = false</code></pre>
+
+<p>如果第 500ms 时 <code>deleteBook</code> 抛错:transition 也抛错,optimisticBooks 回退到原 books,卡片重新出现。</p>
+
+<h2>5. 实战 2:开始阅读 —— 乐观状态切换</h2>
+
+<h3>5.1 目标</h3>
+
+<p>BookCard 上的"开始阅读"按钮,点击:</p>
+<ol>
+  <li>状态徽章 <strong>立刻</strong> 从"想读"变成"在读"</li>
+  <li>后台异步更新(Zustand 实际是同步,但 UI 看起来有异步感)</li>
+</ol>
+
+<h3>5.2 实现</h3>
+
+<pre><code><span class="cmt">// src/features/books/BookStatusToggle.tsx</span>
+<span class="kw">import</span> { useOptimistic, useTransition } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+<span class="kw">import</span> { Badge } <span class="kw">from</span> <span class="str">'@/components/ui/badge'</span>;
+<span class="kw">import</span> { toast } <span class="kw">from</span> <span class="str">'sonner'</span>;
+<span class="kw">import</span> type { Book } <span class="kw">from</span> <span class="str">'./types'</span>;
+
+<span class="kw">type</span> <span class="ty">Status</span> = <span class="str">'want'</span> | <span class="str">'reading'</span> | <span class="str">'finished'</span>;
+
+<span class="kw">const</span> statusLabels: Record&lt;Status, <span class="kw">string</span>&gt; = {
+  want: <span class="str">'想读'</span>, reading: <span class="str">'在读'</span>, finished: <span class="str">'读完'</span>,
+};
+
+<span class="kw">interface</span> <span class="ty">Props</span> { book: Book; }
+
+<span class="kw">export function</span> <span class="fn">BookStatusToggle</span>({ book }: Props) {
+  <span class="kw">const</span> [isPending, startTransition] = <span class="fn">useTransition</span>();
+  <span class="kw">const</span> updateStatus = <span class="fn">useStore</span>((s) =&gt; s.updateStatus);
+
+  <span class="cmt">// 单字段乐观:status 直接覆盖</span>
+  <span class="kw">const</span> [optimisticStatus, setOptimisticStatus] = <span class="fn">useOptimistic</span>(
+    book.status,
+    (_current, next: Status) =&gt; next,
+  );
+
+  <span class="kw">function</span> <span class="fn">changeStatus</span>(next: Status) {
+    <span class="kw">if</span> (book.status === next) <span class="kw">return</span>;
+
+    <span class="hl">startTransition</span>(<span class="kw">async</span> () =&gt; {
+      <span class="cmt">// ① 立即乐观更新</span>
+      <span class="hl">setOptimisticStatus</span>(next);
+
+      <span class="kw">try</span> {
+        <span class="cmt">// ② 模拟异步</span>
+        <span class="kw">await</span> <span class="fn">new</span> Promise(<span class="fn">resolve</span> =&gt; <span class="fn">setTimeout</span>(resolve, <span class="num">300</span>));
+
+        <span class="cmt">// ③ 真实更新</span>
+        <span class="fn">updateStatus</span>(book.id, next);
+      } <span class="kw">catch</span> (err) {
+        <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'更新失败'</span>);
+        <span class="kw">throw</span> err;
+      }
+    });
+  }
+
+  <span class="kw">return</span> (
+    &lt;div className=<span class="str">"flex items-center gap-2"</span>&gt;
+      &lt;Badge variant={optimisticStatus === <span class="str">'reading'</span> ? <span class="str">'default'</span> : <span class="str">'secondary'</span>}&gt;
+        {statusLabels[optimisticStatus]}
+        {isPending &amp;&amp; <span class="str">' ·'</span>}
+      &lt;/Badge&gt;
+      &lt;Button
+        size=<span class="str">"sm"</span>
+        variant={optimisticStatus === <span class="str">'want'</span> ? <span class="str">'default'</span> : <span class="str">'outline'</span>}
+        onClick={() =&gt; <span class="fn">changeStatus</span>(optimisticStatus === <span class="str">'reading'</span> ? <span class="str">'finished'</span> : <span class="str">'reading'</span>)}
+        disabled={isPending}
+      &gt;
+        {optimisticStatus === <span class="str">'want'</span> ? <span class="str">'开始阅读'</span> : optimisticStatus === <span class="str">'reading'</span> ? <span class="str">'标记读完'</span> : <span class="str">'重新读'</span>}
+      &lt;/Button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<h3>5.3 跟 Lesson 0011 的差异</h3>
+
+<p>Lesson 0011 写"开始阅读":</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">onStart</span>(id: <span class="kw">string</span>) {
+  <span class="fn">updateStatus</span>(id, <span class="str">'reading'</span>);   <span class="cmt">// 同步,无中间态</span>
+}</code></pre>
+
+<p>Lesson 0014 写"开始阅读":</p>
+
+<pre><code><span class="cmt">// 点按钮 → 徽章立刻变"在读" → 后台异步走 updateStatus</span>
+<span class="cmt">// 用户感知 50ms 内有反应,实际状态更新是 300ms 后</span></code></pre>
+
+<p>Zustand 是同步的,所以"用户感知"和"真实更新"几乎是同时 —— useOptimistic 的优势不明显。但 <strong>模式</strong> 留好了:将来加服务端(把 books 同步到云端),模式不变,只把 setTimeout 换成 fetch。</p>
+
+<h2>6. 实战 3:加书 —— 乐观出现</h2>
+
+<h3>6.1 跟 Lesson 0013 的 AddBookDialog 配合</h3>
+
+<p>Lesson 0013 的 action 里 <code>addBook()</code> 是同步的,Dialog 关闭后书出现。如果加书要走服务端(未来):</p>
+
+<pre><code><span class="kw">async function</span> <span class="fn">addBookAction</span>(_prev, formData): Promise&lt;FormState&gt; {
+  <span class="cmt">// ... 校验 ...</span>
+
+  <span class="kw">const</span> newBook = {
+    id: crypto.randomUUID(),
+    ...values,
+    createdAt: <span class="fn">Date.now</span>(),
+  };
+
+  <span class="cmt">// 模拟服务端保存</span>
+  <span class="kw">await</span> <span class="fn">new</span> Promise(<span class="fn">resolve</span> =&gt; <span class="fn">setTimeout</span>(resolve, <span class="num">500</span>));
+
+  <span class="cmt">// 真实写入</span>
+  useStore.<span class="fn">getState</span>().<span class="fn">addBook</span>(newBook);
+
+  <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已加入书架:</span><span class="hl">${values.title}</span><span class="str">`</span>);
+
+  <span class="kw">return</span> { status: <span class="str">'success'</span>, bookId: newBook.id };
+}</code></pre>
+
+<p>Dialog 关闭 + 表单 reset + toast 之后 —— 但书"出现"要等 500ms 后。配合 useOptimistic 可以让书 <strong>Dialog 关闭瞬间</strong> 就出现:</p>
+
+<pre><code><span class="cmt">// LibraryPage 改造</span>
+<span class="kw">const</span> [optimisticBooks, applyOptimistic] = <span class="fn">useOptimistic</span>(
+  books,
+  (current, action: { type: <span class="str">'add'</span>; book: Book }) =&gt;
+    action.type === <span class="str">'add'</span> ? [...current, action.book] : current,
+);
+
+<span class="cmt">// ... 但 AddBookDialog 的 action 在组件外,怎么触发 LibraryPage 的 applyOptimistic?</span></code></pre>
+
+<p>这就是 useOptimistic 的 <strong>限制</strong>:它只能在组件作用域里工作。跨组件的乐观更新需要 <strong>提升状态</strong> 或 <strong>事件总线</strong>。</p>
+
+<h3>6.2 解法:把乐观逻辑提到路由层 / 全局事件</h3>
+
+<p>Shelf 目前不需要这么复杂。如果要加,有两个方向:</p>
+
+<ul>
+  <li><strong>Zustand slice</strong> 里加 "pendingBooks" 数组,真实 addBook 之前先填 pending,完成后合并 / 删除</li>
+  <li><strong>EventTarget</strong> / zustand subscribe 触发乐观更新</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>useOptimistic 是组件级 hook</strong>,不适合跨组件的乐观更新。Lesson 0014 主要演示 <strong>单组件内</strong>(BookCard 的状态切换、LibraryPage 的删除)够用。跨组件乐观更新要么用 Zustand 中间层,要么用 React Query(超出本课范围)。</p>
+</blockquote>
+
+<h2>7. 失败回滚的三种方式</h2>
+
+<h3>7.1 throw(推荐)</h3>
+
+<pre><code><span class="hl">startTransition</span>(<span class="kw">async</span> () =&gt; {
+  <span class="fn">applyOptimistic</span>(action);
+  <span class="kw">try</span> {
+    <span class="kw">await</span> <span class="fn">save</span>();
+  } <span class="kw">catch</span> (err) {
+    <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'失败'</span>);
+    <span class="hl">throw</span> err;   <span class="cmt">// ← 这一行是回滚的关键</span>
+  }
+});</code></pre>
+
+<p>transition 内部 throw,React 自动回滚乐观状态。这是 React 19 提供的"内置回滚"。</p>
+
+<h3>7.2 setState 手动修正</h3>
+
+<p>如果 throw 不合适(比如想给用户更细致的反馈),可以在 catch 里手动 setState 把 baseState 修正:</p>
+
+<pre><code><span class="kw">catch</span> (err) {
+  <span class="cmt">// 用 setState 重新设回正确值</span>
+  <span class="fn">setBooks</span>(originalBooks);
+  <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'失败'</span>);
+  <span class="cmt">// 不 throw,React 不回滚,但你的手动操作也达到了同样效果</span>
+}</code></pre>
+
+<p>代价:你得在闭包里持有 originalBooks,逻辑更繁琐。</p>
+
+<h3>7.3 自动重试</h3>
+
+<p>网络抖动造成的失败,可以自动重试 3 次:</p>
+
+<pre><code><span class="kw">async function</span> <span class="fn">withRetry</span>(fn: () =&gt; Promise&lt;<span class="kw">void</span>&gt;, retries = <span class="num">3</span>) {
+  <span class="kw">for</span> (<span class="kw">let</span> i = <span class="num">0</span>; i &lt; retries; i++) {
+    <span class="kw">try</span> { <span class="kw">await</span> <span class="fn">fn</span>(); <span class="kw">return</span>; }
+    <span class="kw">catch</span> (err) {
+      <span class="kw">if</span> (i === retries - <span class="num">1</span>) <span class="kw">throw</span> err;
+      <span class="kw">await</span> <span class="fn">new</span> Promise(r =&gt; <span class="fn">setTimeout</span>(r, <span class="num">200</span> * (i + <span class="num">1</span>)));
+    }
+  }
+}</code></pre>
+
+<p>包一层,失败次数耗尽再 throw。乐观 UI 不会被频繁回滚。</p>
+
+<h2>8. 与 useTransition 的关系</h2>
+
+<p>useOptimistic 和 useTransition 是 <strong>天生一对</strong>:</p>
+
+<table>
+  <tr><th>职责</th><th>useTransition</th><th>useOptimistic</th></tr>
+  <tr><td>做什么</td><td>标记更新为非紧急</td><td>显示乐观值</td></tr>
+  <tr><td>何时用</td><td>有"可以等"的更新</td><td>有"希望立刻看起来成功"的更新</td></tr>
+  <tr><td>返回值</td><td><code>[isPending, startTransition]</code></td><td><code>[optimisticState, addOptimistic]</code></td></tr>
+  <tr><th>关系</th><td colspan="2"><strong>addOptimistic 必须在 startTransition 里调用</strong></td></tr>
+</table>
+
+<p>标准组合:</p>
+
+<pre><code><span class="kw">const</span> [isPending, startTransition] = <span class="fn">useTransition</span>();
+<span class="kw">const</span> [optimisticState, addOptimistic] = <span class="fn">useOptimistic</span>(baseState, reducer);
+
+<span class="cmt">// isPending 用于按钮 disabled / loading 指示</span>
+<span class="cmt">// optimisticState 用于 UI 渲染</span>
+<span class="cmt">// addOptimistic 在 startTransition 里调</span></code></pre>
+
+<blockquote class="callout tip">
+  <p>两者结合 = 完整乐观 UI 范式:isPending 控制交互(能不能再点),optimisticState 控制显示(看到什么),startTransition 包裹所有(addOptimistic 必须)。</p>
+</blockquote>
+
+<h2>9. Shelf 没有服务端时的"模拟"</h2>
+
+<p>Shelf 当前纯前端(数据在 Zustand + localStorage)。useOptimistic 在没有真实异步时显得"杀鸡用牛刀"。但我们仍然应该写:</p>
+
+<h3>9.1 加 setTimeout 模拟延迟</h3>
+
+<pre><code><span class="kw">async function</span> <span class="fn">simulateNetwork</span>(ms = <span class="num">300</span>) {
+  <span class="kw">await</span> <span class="fn">new</span> Promise(<span class="fn">resolve</span> =&gt; <span class="fn">setTimeout</span>(resolve, ms));
+}
+
+<span class="kw">function</span> <span class="fn">handleDelete</span>(book: Book) {
+  <span class="hl">startTransition</span>(<span class="kw">async</span> () =&gt; {
+    <span class="fn">applyOptimistic</span>({ type: <span class="str">'delete'</span>, id: book.id });
+    <span class="kw">try</span> {
+      <span class="kw">await</span> <span class="fn">simulateNetwork</span>(<span class="num">300</span>);   <span class="cmt">// 假装 300ms 网络</span>
+      <span class="fn">deleteBook</span>(book.id);               <span class="cmt">// 真实写入</span>
+    } <span class="kw">catch</span> (err) {
+      <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'失败'</span>);
+      <span class="kw">throw</span> err;
+    }
+  });
+}</code></pre>
+
+<p>手动测试:把 ms 调到 2000,就能明显看到"立刻消失 → 2 秒后真没了"的过渡。</p>
+
+<h3>9.2 模式留着,服务端到位直接换</h3>
+
+<p>将来 Shelf 加云同步:</p>
+
+<pre><code><span class="cmt">// 现在</span>
+<span class="kw">await</span> <span class="fn">simulateNetwork</span>(<span class="num">300</span>);
+<span class="fn">deleteBook</span>(book.id);
+
+<span class="cmt">// 将来</span>
+<span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">`/api/books/</span><span class="hl">${book.id}</span><span class="str">`</span>, { method: <span class="str">'DELETE'</span> });
+<span class="kw">if</span> (!res.ok) <span class="kw">throw new</span> <span class="ty">Error</span>(<span class="str">'server error'</span>);
+<span class="fn">deleteBook</span>(book.id);  <span class="cmt">// 用服务端响应更新本地</span></code></pre>
+
+<p>其余代码(乐观 reducer / 渲染用 optimisticState / throw 回滚)<strong>一字不动</strong>。这就是写 useOptimistic 的复利价值。</p>
+
+<h2>10. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 在 transition 外面调 addOptimistic</strong></p>
+  <pre><code><span class="cmt">// ❌ 抛错:必须包在 transition 里</span>
+<span class="fn">addOptimistic</span>(action);
+
+<span class="cmt">// ✓</span>
+<span class="hl">startTransition</span>(() =&gt; <span class="fn">addOptimistic</span>(action));</code></pre>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. throw 之后不显示错误反馈</strong></p>
+  <pre><code><span class="cmt">// ❌ throw 让 React 回滚了,但用户不知道为什么消失的书又出现了</span>
+<span class="kw">catch</span> (err) { <span class="kw">throw</span> err; }
+
+<span class="cmt">// ✓ 一定要 toast.error 告诉用户</span>
+<span class="kw">catch</span> (err) {
+  <span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'操作失败,请重试'</span>);
+  <span class="kw">throw</span> err;
+}</code></pre>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>3. 在乐观 reducer 里调外部副作用</strong></p>
+  <pre><code><span class="cmt">// ❌ reducer 必须是纯函数</span>
+<span class="kw">const</span> [opt, add] = <span class="fn">useOptimistic</span>(books, (cur, action) =&gt; {
+  <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">'已添加'</span>);  <span class="cmt">// 副作用 ❌</span>
+  <span class="fn">deleteBook</span>(action.id);       <span class="cmt">// 调 store ❌</span>
+  <span class="kw">return</span> [...cur, action];
+});</code></pre>
+  <p>reducer 只算新 state,不改真实数据。真实数据在 transition 后面调 store / API。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 对每个字段都做乐观</strong></p>
+  <p>"title 改了立刻显示新的、author 改了立刻显示新的、status 改了立刻显示新的"—— 但服务端大概率整体更新一个 Book,不应该字段级乐观。<strong>一个用户操作 = 一个乐观动作</strong>。不要为了"每个字段都立刻响应"做 N 个 useOptimistic。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>5. 用 useOptimistic 做不"乐观"的事</strong></p>
+  <p>如果你的更新 <strong>不能</strong> 假设成功(比如删除操作不可逆,服务端拒绝概率高),用悲观更新 + loading 状态。乐观更新只用于"大概率成功"的场景(点赞、标记读完、添加)。</p>
+</blockquote>
+
+<h2>11. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · useOptimistic 和 useTransition 必须一起用吗?为什么?</summary>
+  <p>必须一起用。<code>addOptimistic</code> 只能在 transition(<code>startTransition</code> 或 <code>useTransition</code>)内部调用 —— 这是 React 19 的硬性约束。原因:乐观值需要"上下文"(在哪个动作的范围内、何时回滚),没 transition,React 没法管理这个生命周期。模式上,<code>[isPending, startTransition]</code> 管交互(按钮 disabled),<code>[optimisticState, addOptimistic]</code> 管显示(渲染什么),两者一起用才是完整乐观 UI。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · 服务端拒绝时,React 怎么知道要回滚乐观状态?</summary>
+  <p>通过 transition 抛错。如果 transition 内部的 async 函数 throw(包括 catch 块里重新 throw),React 19 把这个 transition 标记为失败,自动丢弃乐观值,optimisticState 回退到 baseState。<strong>所以 catch 里一定要 throw,不要只 toast</strong>。如果你不想用 throw,也可以手动 setState 把 baseState 修正回正确值。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · 乐观更新的 UI 看起来"成功"了,但实际上还没保存到本地 store。用户刷新页面会怎样?</summary>
+  <p>刷新 = 整个应用重渲染 = optimisticState 重新基于 baseState 计算 = 乐观值消失 = 用户看到没保存成功。<strong>所以乐观更新必须配合"持久化"路径</strong>:zustoast 模式 = 乐观更新 + 同步后台写 + (成功后 toast / 失败后回滚 + toast)。如果中间断了(用户刷新),乐观值丢失,但 baseState 已经在你 await fetch 之后正确更新,数据最终一致 —— 只是用户"以为"操作成功但实际没保存。<br>
+  <strong>这意味着</strong>:乐观更新必须保证后台任务 <strong>最终完成</strong>,不能依赖前端的乐观状态做持久化保证。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · Shelf 没用服务端,用 useOptimistic 是"杀鸡用牛刀"吗?</summary>
+  <p>不是。模式价值大于当下价值:<br>
+  1. <strong>模式一致</strong>:将来加云同步,只需把 setTimeout 换成 fetch,其余代码不动<br>
+  2. <strong>UX 提升仍然有</strong>:zustoast 同步是 0ms,但渲染仍要 React commit,加上骨架 / spinner 占位,体感差别明显<br>
+  3. <strong>教育意义</strong>:理解乐观更新是 React 19 + 现代 SPA 的必备范式<br>
+  如果你一辈子不打算加服务端,那确实可以省,但 Shelf 的用户数据早晚要备份。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · addOptimistic 必须传 action,reducer 收到后返回新 state。如果一个组件需要乐观加、乐观删、乐观改三种操作,reducer 怎么写?</summary>
+  <p>reducer 接收一个 action 对象(可以是 union 类型),内部 switch 判断:</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Action</span> =
+  | { type: <span class="str">'add'</span>; book: Book }
+  | { type: <span class="str">'delete'</span>; id: <span class="kw">string</span> }
+  | { type: <span class="str">'updateStatus'</span>; id: <span class="kw">string</span>; status: Status };
+
+<span class="kw">const</span> [opt, apply] = <span class="fn">useOptimistic</span>(books, (cur, action: Action) =&gt; {
+  <span class="kw">switch</span> (action.type) {
+    <span class="kw">case</span> <span class="str">'add'</span>: <span class="kw">return</span> [...cur, action.book];
+    <span class="kw">case</span> <span class="str">'delete'</span>: <span class="kw">return</span> cur.<span class="fn">filter</span>(b =&gt; b.id !== action.id);
+    <span class="kw">case</span> <span class="str">'updateStatus'</span>:
+      <span class="kw">return</span> cur.<span class="fn">map</span>(b =&gt; b.id === action.id ? { ...b, status: action.status } : b);
+  }
+});</code></pre>
+  <p>跟 Redux / useReducer 一模一样,只是返回值由 React 自动管理。</p>
+</details>
+
+<h2>12. 完成清单</h2>
+
+<ul class="checklist">
+  <li>在 <code>LibraryPage</code> 引入 <code>useOptimistic</code> + <code>useTransition</code>,写 <code>delete</code> 的乐观版本</li>
+  <li>把 <code>BookGrid</code> 的 books prop 从 <code>books</code> 改成 <code>optimisticBooks</code></li>
+  <li>删除按钮用 AlertDialog 确认(<code>Lesson 0011</code> 的模式)+ <code>handleDelete</code></li>
+  <li>catch 块 toast + throw</li>
+  <li>用 setTimeout 模拟 300ms 网络,手动验证"立刻消失 → 300ms 后真没了"</li>
+  <li>写 <code>BookStatusToggle</code>:<code>useOptimistic</code> 单字段版本(状态徽章 + 按钮文案切换)</li>
+  <li>删除失败的回滚:把 setTimeout 调到很大,在过渡期间刷新,看是否回滚</li>
+  <li>写一个简单的 <code>simulateNetwork()</code> 工具函数(放进 <code>src/lib/simulate.ts</code>)</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0015 进入"性能优化"主题 —— <code>memo</code> / <code>useMemo</code> / <code>useCallback</code> 什么时候真的有用,什么时候只是 overhead。Shelf 现在的渲染瓶颈在哪,Profile 一遍再说。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0013-react-19-actions.html">Lesson 0013 · React 19 Actions</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0015-memo-usememo-usecallback.html">Lesson 0015 · memo / useMemo / useCallback →</a>
+  </p>
+  <p>引用:<a href="https://react.dev/reference/react/useOptimistic">useOptimistic</a> · <a href="https://react.dev/reference/react/useTransition">useTransition</a> · <a href="https://react.dev/learn/optimistic-updates">Patterns: Optimistic UI</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0015-memo-usememo-usecallback.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0015(<code>memo</code> / <code>useMemo</code> / <code>useCallback</code> 正确使用 + Shelf 的真实瓶颈分析)</li>
+    <li><strong>"我想看 Shelf 全套 Actions"</strong> —— AddBook / EditBook / DeleteBook / UpdateStatus 四个 action 串成参考代码</li>
+    <li><strong>"我想看 TanStack Query 集成"</strong> —— 如果你将来用服务端,把 Shelf 迁到 fetch + Query 的乐观更新模式(会跨出本课范围)</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

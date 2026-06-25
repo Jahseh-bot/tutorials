@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>跨端兼容速查表 · uniapp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --bad:#b0392e; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:15.5px;line-height:1.6;max-width:880px;margin:0 auto;padding:48px 28px 96px;background:var(--bg);color:var(--ink)} h1{font-size:30px;margin:0 0 6px} h2{font-size:19px;margin:36px 0 10px;padding-top:18px;border-top:1px solid var(--rule);color:var(--accent)} code{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} table{width:100%;border-collapse:collapse;margin:14px 0 22px;font-size:14px} th,td{padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top;text-align:left} th{font-weight:600;color:var(--accent);background:#fff} ul{padding-left:22px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:24px} .ok{color:var(--ok);font-weight:600} .warn{color:var(--warn);font-weight:600} .bad{color:var(--bad);font-weight:600} .legend{font-size:13px;color:var(--ink-soft);margin:6px 0 18px} .nav{font-size:14px;color:var(--ink-soft);margin-top:48px;padding-top:14px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:2px 7px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft);margin-left:6px} @media print { body{padding:24px 18px;font-size:13px} table{font-size:12px} }
+</style>
+</head>
+<body>
+
+<p class="meta">Reference · 速查表 · 适合打印/收藏</p>
+
+<h1>跨端兼容速查表</h1>
+<p style="color:var(--ink-soft);font-style:italic">一页查清:"这个东西在六端都能用吗?"——打 ✓ = 原生支持;⚠ = 有限制;✗ = 不支持要走替代方案。</p>
+
+<p class="legend">
+图例:<span class="ok">✓</span> 原生支持 · <span class="warn">⚠</span> 部分支持 / 有限制 · <span class="bad">✗</span> 不支持
+</p>
+
+<h2>1. HTML / 浏览器 API 替代</h2>
+
+<table>
+  <tr><th>原本想用</th><th>H5</th><th>MP-WX</th><th>App-vue</th><th>App-nvue</th><th>该用</th></tr>
+  <tr><td><code>&lt;div&gt; / &lt;span&gt;</code></td><td class="ok">✓</td><td class="bad">✗(用 &lt;view&gt;)</td><td class="ok">✓(&lt;view&gt; 编译成 div)</td><td class="bad">✗(只 &lt;div&gt;)</td><td><code>view</code> <code>text</code></td></tr>
+  <tr><td><code>localStorage</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td><code>uni.setStorage</code></td></tr>
+  <tr><td><code>fetch / axios</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="ok">✓(vue 模式)</td><td class="bad">✗</td><td><code>uni.request</code> 包装</td></tr>
+  <tr><td><code>document.*</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td>uni.* / ref / 组件</td></tr>
+  <tr><td><code>window.onresize</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td><code>uni.onWindowResize</code></td></tr>
+  <tr><td><code>document.title = 'x'</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td><code>uni.setNavigationBarTitle</code></td></tr>
+  <tr><td><code>location.search</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td>页面 <code>onLoad(query)</code></td></tr>
+  <tr><td><code>navigator.clipboard</code></td><td class="ok">✓</td><td class="warn">⚠</td><td class="warn">⚠</td><td class="warn">⚠</td><td><code>uni.setClipboardData</code></td></tr>
+  <tr><td><code>URLSearchParams</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td>自己写 / dayjs 解析</td></tr>
+  <tr><td><code>&lt;a href="..."&gt;</code></td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td><code>&lt;navigator&gt;</code> / <code>uni.navigateTo</code></td></tr>
+</table>
+
+<h2>2. CSS / 样式</h2>
+
+<table>
+  <tr><th>特性</th><th>H5</th><th>MP-WX</th><th>App-vue</th><th>App-nvue</th><th>备注</th></tr>
+  <tr><td><code>rpx</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="bad">✗(用 px)</td><td>设计稿 750rpx 基准</td></tr>
+  <tr><td>普通 CSS 布局</td><td class="ok">✓</td><td class="ok">✓(除通配)</td><td class="ok">✓</td><td class="bad">✗(只 flex)</td><td>nvue 必须 flex 且默认 column</td></tr>
+  <tr><td>flex</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓(唯一)</td><td>—</td></tr>
+  <tr><td>grid</td><td class="ok">✓</td><td class="warn">⚠ 2.10+</td><td class="warn">⚠</td><td class="bad">✗</td><td>老基础库不支持</td></tr>
+  <tr><td><code>position: fixed</code></td><td class="ok">✓</td><td class="warn">⚠(有 bug)</td><td class="warn">⚠</td><td class="bad">✗(用 sticky)</td><td>小程序 fixed 性能差</td></tr>
+  <tr><td>CSS 变量 <code>--x</code></td><td class="ok">✓</td><td class="warn">⚠ 2.13+</td><td class="ok">✓</td><td class="bad">✗</td><td>—</td></tr>
+  <tr><td><code>*</code> 通配选择器</td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td class="bad">✗</td><td>wxss 限制</td></tr>
+  <tr><td><code>v-html</code></td><td class="ok">✓</td><td class="bad">✗(用 rich-text)</td><td class="ok">✓</td><td class="bad">✗</td><td>—</td></tr>
+  <tr><td>SCSS / Less</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>需 vite 配置预编译</td></tr>
+</table>
+
+<h2>3. 常用 npm 库兼容</h2>
+
+<table>
+  <tr><th>库</th><th>H5</th><th>MP-WX</th><th>App-vue</th><th>App-nvue</th><th>替代</th></tr>
+  <tr><td>axios</td><td class="ok">✓</td><td class="bad">✗</td><td class="ok">✓</td><td class="bad">✗</td><td>uni.request 包装 / flyio / uni-network</td></tr>
+  <tr><td>dayjs</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td>lodash(全量)</td><td class="ok">✓</td><td class="warn">⚠ 70KB+</td><td class="ok">✓</td><td class="warn">⚠</td><td>lodash-es 按需</td></tr>
+  <tr><td>echarts</td><td class="ok">✓</td><td class="warn">⚠ 定制版</td><td class="ok">✓</td><td class="bad">✗</td><td>uCharts (uniapp 专版)</td></tr>
+  <tr><td>pinia</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td>vueuse</td><td class="ok">✓</td><td class="warn">⚠ 避开 DOM 函数</td><td class="ok">✓</td><td class="warn">⚠</td><td>uni-use</td></tr>
+  <tr><td>crypto-js</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td>marked / markdown-it</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td>three.js</td><td class="ok">✓</td><td class="bad">✗</td><td class="ok">✓</td><td class="bad">✗</td><td>无完美替代</td></tr>
+  <tr><td>flyio</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td>uuid(纯 JS)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+</table>
+
+<h2>4. uni.* API 关键支持矩阵</h2>
+
+<table>
+  <tr><th>API</th><th>H5</th><th>MP-WX</th><th>App-vue</th><th>App-nvue</th><th>注意</th></tr>
+  <tr><td><code>uni.request</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>callback 风格</td></tr>
+  <tr><td><code>uni.uploadFile</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.setStorage</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.getLocation</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>需要权限</td></tr>
+  <tr><td><code>uni.scanCode</code></td><td class="ok">✓(媒体流)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.chooseImage</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.login</code></td><td class="bad">✗</td><td class="ok">✓</td><td class="bad">✗(用 plus.oauth)</td><td class="bad">✗</td><td>—</td></tr>
+  <tr><td><code>uni.requestPayment</code></td><td class="bad">✗</td><td class="ok">✓</td><td class="warn">⚠(需配支付 SDK)</td><td class="warn">⚠</td><td>—</td></tr>
+  <tr><td><code>uni.getUserProfile</code></td><td class="bad">✗</td><td class="ok">✓</td><td class="bad">✗</td><td class="bad">✗</td><td>—</td></tr>
+  <tr><td><code>uni.share</code></td><td class="bad">✗</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.vibrate</code></td><td class="warn">⚠(无原生)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.makePhoneCall</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.setClipboardData</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.authorize</code></td><td class="bad">✗</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+  <tr><td><code>uni.onWindowResize</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="warn">⚠</td><td>—</td></tr>
+  <tr><td><code>uni.connectSocket</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>—</td></tr>
+</table>
+
+<h2>5. 条件编译平台值速查</h2>
+
+<table>
+  <tr><th>值</th><th>匹配范围</th></tr>
+  <tr><td><code>APP</code></td><td>所有 App 端(vue + nvue + uvue)</td></tr>
+  <tr><td><code>APP-PLUS</code></td><td>App vue 模式(老叫法,等价 <code>APP</code>)</td></tr>
+  <tr><td><code>APP-PLUS-NVUE</code></td><td>仅 nvue 页面</td></tr>
+  <tr><td><code>APP-ANDROID</code> / <code>APP-IOS</code> / <code>APP-HARMONY</code></td><td>按系统细分</td></tr>
+  <tr><td><code>H5</code></td><td>仅浏览器端</td></tr>
+  <tr><td><code>MP-WEIXIN</code></td><td>仅微信小程序</td></tr>
+  <tr><td><code>MP</code></td><td>所有小程序(父值)</td></tr>
+  <tr><td><code>MP-ALIPAY</code> <code>MP-BAIDU</code> <code>MP-TOUTIAO</code> <code>MP-QQ</code> <code>MP-KUAISHOU</code> <code>MP-XHS</code> <code>MP-DINGTALK</code></td><td>其他小程序</td></tr>
+</table>
+
+<p>组合使用:<code>#ifdef MP-WEIXIN || MP-ALIPAY</code> 微信或支付宝。</p>
+
+<h2>6. 文件路由 vs 配置路由</h2>
+
+<table>
+  <tr><th>模式</th><th>配置方式</th><th>插件</th><th>适合</th></tr>
+  <tr><td>配置路由(默认)</td><td><code>pages.json</code> 的 <code>pages</code> 数组</td><td>无</td><td>大项目、清晰可控</td></tr>
+  <tr><td>文件路由</td><td><code>src/pages/foo/bar.vue</code> → <code>/pages/foo/bar</code></td><td><code>vite-plugin-uni-pages</code></td><td>中小项目、写起来爽</td></tr>
+</table>
+
+<h2>7. App 端三种页面速查</h2>
+
+<table>
+  <tr><th>后缀</th><th>引擎</th><th>样式</th><th>单位</th><th>DOM</th><th>典型场景</th></tr>
+  <tr><td><code>.vue</code></td><td>webview</td><td>任意 CSS</td><td>rpx/px/%</td><td>有</td><td>绝大多数业务页</td></tr>
+  <tr><td><code>.nvue</code></td><td>weex</td><td>只 flex</td><td>px</td><td>无</td><td>长列表、复杂手势、必须原生 UI</td></tr>
+  <tr><td><code>.uvue</code></td><td>Skia/原生</td><td>接近 web 自由</td><td>px/rpx</td><td>无</td><td>新项目想用 UTS</td></tr>
+</table>
+
+<h2>8. 性能调优 checklist</h2>
+
+<ul>
+  <li>分包加载(主包 ≤ 2MB)</li>
+  <li>图片走 CDN,加 <code>loading="lazy"</code></li>
+  <li>长列表(>200 行)用 <code>recycle-view</code> 或 UI 库的 list 组件</li>
+  <li>大量计算放 wxs / worker</li>
+  <li>App 长列表考虑 nvue</li>
+  <li>小程序 setData 一次传变化,避免多次</li>
+  <li>UI 库按需引入,UI 库主题变量在 <code>uni.scss</code> 改</li>
+  <li>vite <code>manualChunks</code> 拆 vendor</li>
+</ul>
+
+<p class="nav">
+<a href="glossary.html">← Glossary</a> ·
+<a href="../lessons/0012-perf-pitfalls-future.html">L12 总结</a> ·
+<a href="../lessons/0001-uniapp-compiler-mental-model.html">L1 心智模型 →</a>
+</p>
+
+</body></html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 5 速查表 — 决策与领导力</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7;--good:#5a7a4a;--bad:#a04040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:16px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.6;color:var(--ink);background:var(--paper);max-width:780px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+  header{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:2rem}
+  .eyebrow{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:1.7rem;font-weight:600;margin:.4rem 0 .3rem}
+  h2{font-size:1.2rem;margin:2rem 0 .7rem;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+  p{margin:.6rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1rem 1.2rem}
+  .card-label{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem;letter-spacing:.05em}
+  .ok{color:var(--good);font-weight:600}
+  .no{color:var(--bad);font-weight:600}
+  ul{margin:.5rem 0 .5rem 1.3rem}
+  li{margin:.25rem 0}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.85em;background:#f3ede1;padding:.05em .3em;border-radius:2px}
+  .footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:3rem;border-top:1px solid var(--rule);padding-top:1.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Reference · Phase 5 速查表</div>
+  <h1>决策与领导力 · 6 节课核心</h1>
+</header>
+
+<h2>🎯 一句话主线</h2>
+<p>从"写好代码"升级到"<em>做对决策 + 带好团队</em>"——选型、协作、文化、债务、写作、晋升。</p>
+
+<h2>📐 6 个核心工具</h2>
+
+<div class="grid">
+<div class="card">
+<div class="card-label">1 · 四象限选型</div>
+<p>场景匹配 / 团队能力 / 生态成熟 / 长期可维护<br>
+→ 16-20 分优选，先<em>明确问题</em>再选</p>
+</div>
+
+<div class="card">
+<div class="card-label">2 · RFC 流程</div>
+<p>决策前公开征求意见<br>
+→ 关键：先拉盟友 + 利益陈述 + 小步推进</p>
+</div>
+
+<div class="card">
+<div class="card-label">3 · 工程文化</div>
+<p>CR（设计/对齐）+ CODEOWNERS（2+ 人）<br>
+→ Blameless 复盘，工具化强制</p>
+</div>
+
+<div class="card">
+<div class="card-label">4 · 技术债</div>
+<p>故意债记账 / 利息 > 还款成本必还<br>
+→ 借新还旧（日常）+ 季度专项</p>
+</div>
+
+<div class="card">
+<div class="card-label">5 · 技术写作</div>
+<p>金字塔结构：先结论后展开<br>
+→ "写是为了想清楚"，不靠文笔靠结构</p>
+</div>
+
+<div class="card">
+<div class="card-label">6 · P7 能力</div>
+<p>技术深度+广度 / 工程 / 业务 / 推动 / 写作<br>
+→ 影响力：个人 → 跨团队 → 公司</p>
+</div>
+</div>
+
+<h2>🚦 决策红线</h2>
+
+<table>
+<thead><tr><th style="width:50%">做这件事 ✅</th><th>不这样做 ❌</th></tr></thead>
+<tbody>
+<tr><td>选型前先写 ADR</td><td class="no">拍脑袋选技术</td></tr>
+<tr><td>RFC 评审 1-2 周 + 明确决策者</td><td class="no">"我说了算"推动</td></tr>
+<tr><td>CODEOWNERS 至少 2 人负责</td><td class="no">1 人专属 Ownership</td></tr>
+<tr><td>事故复盘 blameless，对事不对人</td><td class="no">追责到人</td></tr>
+<tr><td>技术债记账 + 季度还款</td><td class="no">技术债完全靠"自觉"</td></tr>
+<tr><td>文档先写结论再展开</td><td class="no">长篇大论没人看</td></tr>
+<tr><td>晋升主动申报 + 用 STAR 答辩</td><td class="no">等"完全准备好"再申报</td></tr>
+</tbody>
+</table>
+
+<h2>🧠 关键反直觉</h2>
+<ul>
+<li>选型 <em>不是看技术好不好</em>，是看<em>问题匹不匹配</em>
+<li>RFC <em>不是留文档</em>，是<em>决策前集思广益</em>
+<li>CODEOWNERS <em>不是分地盘</em>，是<em>避免单点风险</em>
+<li>技术债 <em>不会自己消失</em>，利息会越滚越大
+<li>写作 <em>不靠文笔靠结构</em>，写不出来 = 没想清楚
+<li>P7+ <em>不靠技术更强</em>，靠<em>影响力扩大</em>
+</ul>
+
+<h2>🧰 工具/框架清单</h2>
+<ul>
+<li><strong>四象限选型</strong>：场景/团队/生态/维护，每项 1-5 分
+<li><strong>RFC 流程</strong>：背景 / 候选 / 决策 / 风险 / 时间线
+<li><strong>STAR 故事</strong>：Situation / Task / Action / Result（量化）
+<li><strong>金字塔写作</strong>：1 句结论 → 3 个支撑 → 展开
+<li><strong>技术债指标</strong>：SonarQube / MTTR / Lead Time / CFR
+<li><strong>CODEOWNERS</strong>：GitHub/GitLab 自动指定评审人
+</ul>
+
+<h2>🎓 38 课成长地图</h2>
+<table>
+<thead><tr><th>Phase</th><th>主题</th><th>核心能力</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>架构基础（8 课）</td><td>技术深度 / 思维框架</td></tr>
+<tr><td>2</td><td>模块化与边界（8 课）</td><td>设计能力 / 模块拆分</td></tr>
+<tr><td>3</td><td>构建与基础设施（8 课）</td><td>工程能力 / 工具链</td></tr>
+<tr><td>4</td><td>质量与稳定性（8 课）</td><td>SRE 思维 / 可观测性</td></tr>
+<tr><td>5</td><td>决策与领导力（6 课）</td><td>影响力 / 战略视野</td></tr>
+</tbody>
+</table>
+
+<div class="footer">
+<p>Phase 5 共 6 课 / 全部 5 Phase 共 38 课 · 完结 🎉<br>
+完整内容：<code>../lessons/0001-0038</code><br>
+下一步：<em>回看速查表 → 选 1 个最痛的点 → 持续深耕 → 写出来</em></p>
+</div>
+</body>
+</html>

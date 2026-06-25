@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课：模块化的边界感 — 高内聚低耦合不是口号</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  table{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.95rem}
+  th,td{text-align:left;padding:.6rem .8rem;border-bottom:1px solid var(--rule)}
+  th{background:#f3ede1;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 2 课 · Phase 1 地基</div>
+  <h1>模块化的边界感<br>高内聚低耦合不是口号</h1>
+  <div class="subtitle">为什么你的 utils 文件夹永远在膨胀？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 15 分钟</div>
+</header>
+
+<p>每个项目都有一个 <code>utils/</code> 文件夹。第一周有 3 个文件，半年后变成 47 个，最后没人敢动——因为不知道动哪个会破坏哪里。</p>
+<p>这是"边界感缺失"的典型症状。架构师的核心工作之一就是<strong>判断"哪些代码应该聚合在一起、哪些应该拆开"</strong>。这不是靠直觉，而是有一套可学习的决策框架。</p>
+
+<h2>一、两个概念的精确含义</h2>
+
+<p>很多人把"高内聚低耦合"当口号念，但很少有人能精确描述它们：</p>
+
+<div class="callout">
+<div class="callout-label">耦合（Coupling）</div>
+<p>模块 A 为了完成自己的事，<em>不得不</em>知道模块 B 的多少信息。<strong>耦合度 = 模块之间必须共享的信息量</strong>。共享越少，耦合越低。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">内聚（Cohesion）</div>
+<p>模块内部的所有代码，是不是<em>为了同一个目的</em>而存在。<strong>内聚度 = 模块内部元素的关联强度</strong>。关联越强，内聚越高。</p>
+</div>
+
+<p class="pull">好模块 = <em>内聚高</em>（自己人抱团）+ <em>耦合低</em>（对外保持距离）</p>
+
+<h2>二、Ousterhout 的决策问题：Better together or better apart?</h2>
+
+<p>《A Philosophy of Software Design》提出一个简洁的决策问题：</p>
+
+<blockquote>
+"这两段代码，<em>放在一起</em> 比 <em>拆开</em> 让系统更简单吗？"
+</blockquote>
+
+<p>注意：不是问"这两段代码像不像"——这是初学者最常犯的错。<strong>问的是"放在一起或拆开，哪个让系统更简单"</strong>。</p>
+
+<h2>三、五问决策法</h2>
+
+<p>把上面那个大问题拆成 5 个可回答的子问题：</p>
+
+<ol>
+  <li><strong>它们会同时改吗？</strong>如果改了 A 必须改 B，应该在一起（共享变更）。</li>
+  <li><strong>它们共享信息吗？</strong>如果 A 经常需要知道 B 的内部状态，应该在一起或重新设计接口。</li>
+  <li><strong>它们服务于同一个调用方吗？</strong>如果总是被一起调用，聚合到同一个模块；分开使用，就拆开。</li>
+  <li><strong>拆开能减少认知负担吗？</strong>如果把 A 单独抽出来能让其他代码"假装 A 不存在"——值得拆。</li>
+  <li><strong>现在拆有什么代价？</strong>抽离一个通用模块的复杂度 = 文件数 × 1 + 间接层 × 1 + 心智负担 × 1。过早抽离 = <em>反向抽象</em>。</li>
+</ol>
+
+<p>看一组反例：</p>
+
+<table>
+  <thead><tr><th>常见做法</th><th>诊断</th></tr></thead>
+  <tbody>
+    <tr><td>把 50 个 date 处理函数丢进 <code>utils/date.js</code></td><td>名为"内聚"，实为"凑合"——它们是同一个主题，不是同一个目的</td></tr>
+    <tr><td>把 <code>FormContainer</code>、<code>UserList</code>、<code>Dashboard</code> 拆成独立文件夹各 3 个文件</td><td>过度拆解——它们都属于"页面级组件"，应该共享结构</td></tr>
+    <tr><td>"通用组件"目录里塞了 30 个一次性组件</td><td>命名误导——"通用"是命名而非事实</td></tr>
+  </tbody>
+</table>
+
+<h2>四、三个边界信号</h2>
+
+<p>实战中，这三种迹象出现就该警惕边界问题：</p>
+
+<ul>
+  <li><strong>信号 1：调用方要做大量"装配"</strong>——"用 A 时必须先 import B、C、D" → 边界划错了，应该内聚到一起。</li>
+  <li><strong>信号 2：改一个小功能要动 5 个文件</strong> → 关注点没分离，或过度分离了。</li>
+  <li><strong>信号 3：新同事问"这个函数应该放哪"</strong> → 边界规则没形成，新人在凭感觉放。</li>
+</ul>
+
+<h2>五、记忆检查</h2>
+
+<div class="quiz">
+<div class="quiz-q">问题 1：判断"两段代码该不该放一起"的核心问题是？</div>
+<label class="quiz-opt">A. 它们像不像</label>
+<label class="quiz-opt">B. 放一起还是拆开让系统更简单</label>
+<label class="quiz-opt">C. 它们用没用同一个技术栈</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。是问"放一起或拆开，哪个让系统更简单"，不是问"它们像不像"。长得像不代表应该放一起。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：耦合度的精确定义是？</div>
+<label class="quiz-opt">A. 模块之间的依赖数量</label>
+<label class="quiz-opt">B. 模块间必须共享的信息量</label>
+<label class="quiz-opt">C. 模块 import 别人的数量</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。import 数量是表面信号，真正决定耦合度的是"必须共享多少信息"。一个简单的 import 加上完全独立的代码，耦合度很低；一个 import 加上深度依赖对方内部状态，耦合度很高。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：utils 文件夹膨胀的根本原因是？</div>
+<label class="quiz-opt">A. 项目变大函数变多</label>
+<label class="quiz-opt">B. 没有按"目的"而是按"主题"分类</label>
+<label class="quiz-opt">C. 没人 review</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。"所有 date 函数放一起"是按主题分类，但 date 函数分散在订单、用户、报表里，<em>目的</em>完全不同。这违反内聚的精确含义。</p>
+</details>
+</div>
+
+<h2>六、今日行动（15 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 15 分钟可执行</div>
+<ol>
+  <li>打开你们项目的 <code>utils/</code>（或 <code>helpers/</code>、<code>common/</code>）目录。</li>
+  <li>数一下文件数，列出 3 个文件。</li>
+  <li>对每个文件用 5 问决策法的第 1 问判断："里面的函数会同时改吗？"</li>
+  <li>如果 3 个里至少 2 个答案是"否"——这就是典型的"主题聚合而非目的聚合"。</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">把观察写在脑子里。下一节课我们讲"战略式编程"——为什么这种"小问题"如果不治理，会让整个团队的代码在 6 个月后腐烂。</p>
+</div>
+
+<h2>七、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《A Philosophy of Software Design》</strong> 第 4 章 "Modules should be deep" + 第 5 章 "Better together or better apart?"</p>
+<p>中文版《软件设计的哲学》对应章节。第 5 章 5 页讲完了 80% 的模块化决策问题。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 3 课 · 战略式编程 — "以后再优化"的谎言</em><br>
+当你赶需求时，应该什么时候"慢一点"投资？10% 的额外时间到底能省多少事？
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0006 — 模块架构与 Dynamic Module</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0006 · Phase 2 · Architecture</div>
+  <h1>模块架构与 Dynamic Module：Feature / Shared / Global 的取舍</h1>
+  <p class="subtitle">让"模块边界"成为可设计的东西，而不是 AppModule 里的杂物堆</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>三种模块类型：Feature / Shared / Global</li>
+    <li>Feature Module 的内部布局约定</li>
+    <li>什么时候拆 Shared Module</li>
+    <li>Dynamic Module：forRoot / forFeature / register</li>
+    <li>自己写可复用库时的标准模式</li>
+    <li>常见反模式与重构信号</li>
+  </ol>
+</div>
+
+<h2>1. 三种模块类型</h2>
+
+<table>
+  <thead><tr><th>类型</th><th>例子</th><th>特点</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Feature Module</strong></td><td><code>OrdersModule</code>、<code>UsersModule</code>、<code>BillingModule</code></td><td>承载业务能力，对应一个 bounded context</td></tr>
+    <tr><td><strong>Shared Module</strong></td><td><code>CommonModule</code>（Utilities、Guards、Decorators）</td><td>无状态、被多个 feature 复用</td></tr>
+    <tr><td><strong>Global Module</strong></td><td><code>ConfigModule</code>、<code>PinoLoggerModule</code></td><td>声明 <code>@Global()</code>，应用级单例</td></tr>
+    <tr><td><strong>Infrastructure Module</strong></td><td><code>TypeOrmModule</code>、<code>BullModule</code></td><td>对接外部系统，常是 Dynamic Module</td></tr>
+  </tbody>
+</table>
+
+<p>每一类都有清晰的"应该放什么"。<strong>Feature 只能依赖 Shared / Global / Infrastructure，不能反向</strong> —— 这条规矩要守住。</p>
+
+<h2>2. Feature Module 的内部布局</h2>
+
+<p>推荐每个 Feature Module 用统一的目录结构：</p>
+
+<pre><code>src/modules/orders/
+  orders.module.ts
+  orders.controller.ts
+  orders.service.ts
+  orders.repository.ts          // 可选
+  entities/
+    order.entity.ts
+  dto/
+    create-order.dto.ts
+    update-order.dto.ts
+    query-orders.dto.ts
+  events/
+    order-created.event.ts
+  orders.controller.spec.ts     // 与实现并列
+  orders.service.spec.ts</code></pre>
+
+<p>原则：</p>
+
+<ul>
+  <li>Entity、DTO、事件是模块<strong>私有</strong>的，对外只暴露 Service / Controller</li>
+  <li>DTO 通过 Service 的方法签名对外"传值"，不要直接 <code>return orderEntity</code>（泄漏 ORM 元数据）</li>
+  <li>同一模块内单测文件和实现并列放置（<code>controller.spec.ts</code>）</li>
+</ul>
+
+<h2>3. 什么时候拆 Shared Module</h2>
+
+<blockquote>规则：被 <strong>≥2 个 feature module</strong> 复用的东西才放 Shared。低于这个阈值先放本地，避免过早抽象。</blockquote>
+
+<p>常见该拆 Shared 的：</p>
+<ul>
+  <li>通用 DTO（<code>PaginationDto</code>、<code>IdParamDto</code>）</li>
+  <li>通用装饰器（<code>@CurrentUser()</code>、<code>@IdParam()</code>）</li>
+  <li>通用 Guard（<code>JwtAuthGuard</code>、<code>RolesGuard</code>）</li>
+  <li>通用 Interceptor / Filter</li>
+</ul>
+
+<p class="sidenote">判断反模式：Shared Module 越变越大，最终变成"垃圾桶"。这通常意味着 Shared 里混入了业务逻辑 —— 该把那段逻辑挪回所属 feature。</p>
+
+<h2>4. Dynamic Module</h2>
+
+<p>Dynamic Module 让你在 import 时传配置。签名：</p>
+
+<pre><code>@Module({})
+export class MailerModule {
+  static forRoot(options: MailerOptions): DynamicModule {
+    return {
+      module: MailerModule,
+      global: true,
+      providers: [
+        { provide: 'MAILER_OPTIONS', useValue: options },
+        MailerService,
+      ],
+      exports: [MailerService],
+    };
+  }
+
+  static forFeature(name: string): DynamicModule {
+    return {
+      module: MailerModule,
+      providers: [
+        { provide: 'MAILER_NAME', useValue: name },
+        // 可以给每个 feature 注入一个"按名字分组"的 MailerService
+      ],
+      exports: ['MAILER_NAME'],
+    };
+  }
+}</code></pre>
+
+<p>使用：</p>
+
+<pre><code>// app.module.ts
+@Module({
+  imports: [MailerModule.forRoot({ transport: 'smtp', host: '...' })],
+})
+export class AppModule {}
+
+// orders.module.ts
+@Module({
+  imports: [MailerModule.forFeature('orders')],
+})
+export class OrdersModule {}</code></pre>
+
+<p><code>forRoot</code> 通常全局单例配置（只调一次），<code>forFeature</code> 在每个 feature module 单独调用，拿到"本 feature 的实例"。</p>
+
+<h2>5. 自己写可复用库时的标准模式</h2>
+
+<p>一个"可发布 npm 包"级别的 NestJS 模块应该：</p>
+
+<pre><code>my-lib/
+  src/
+    my-lib.module.ts         // 含 forRoot / forFeature
+    my-lib.service.ts
+    my-lib.constants.ts
+    index.ts                 // 对外只导出这些
+  test/
+  package.json
+  README.md</code></pre>
+
+<p>对外 API 最小化 —— 用户 <em>不应该</em> 看到你的内部 entity、私有 service、私有 token。这条做不好，库就无法升级。</p>
+
+<h2>6. 常见反模式与重构信号</h2>
+
+<table>
+  <thead><tr><th>反模式</th><th>症状</th><th>重构</th></tr></thead>
+  <tbody>
+    <tr><td>AppModule 里堆了 50 行 <code>providers</code></td><td>AppModule 沦为杂物间</td><td>把全局性服务挪到对应 feature module</td></tr>
+    <tr><td>Shared Module 包含业务逻辑</td><td>改 Shared 影响面巨大</td><td>业务逻辑回 feature，Shared 只留工具</td></tr>
+    <tr><td>Feature 之间互相 <code>imports</code> 业务 Service</td><td>隐式耦合、循环依赖</td><td>用 Event 或 Shared Service 解耦</td></tr>
+    <tr><td>所有 module 都标 <code>@Global()</code></td><td>DI 关系图不清晰</td><td>Global 只留给"应用级单例"</td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. Feature Module 可以依赖 Shared Module 吗？给一个英文词。</p>
+  <p><strong>Q2</strong>. Shared Module 拆出去的原则阈值是几个 feature 复用？给一个数字。</p>
+  <p><strong>Q3</strong>. 想要 import 时传配置，应该用哪种 Module？给一个英文词（首字母大写）。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Yes</li>
+      <li>2</li>
+      <li>Dynamic</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：把你项目的 controller / service 按 feature module 重新归类（如果还没有的话），并把 DTO / Entity 放进 feature 内部目录。</p>
+  <p><strong>动手 2</strong>：写一个 <code>LoggerModule.forRoot({ level, format })</code> 的 Dynamic Module，把它从 <code>main.ts</code> 里的零散配置挪进来。</p>
+  <p><strong>动手 3</strong>：审计 Shared Module，列出里面所有导出物，标出"业务逻辑" vs "工具"，把业务逻辑挪回去。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/modules">官方 · Modules</a></li>
+  <li><a href="https://docs.nestjs.com/modules#dynamic-modules">官方 · Dynamic modules</a></li>
+  <li><a href="https://github.com/nestjs/nest/tree/master/sample">官方 sample 项目</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0007-typeorm-deep-dive.html"><strong>0007</strong> · TypeORM 深入</a> —— 进入 Phase 3 数据层，Entity、Relation、Repository 的生产级写法。</p>
+<p class="nav">
+  <a href="0005-configuration.html">← 0005 · Configuration</a>
+  <a href="0007-typeorm-deep-dive.html">0007 · TypeORM →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

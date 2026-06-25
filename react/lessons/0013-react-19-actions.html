@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0013 · React 19 Actions (useActionState / useFormStatus / 原生 form)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0013 · React 19</div>
+  <h1>React 19 Actions:<code>&lt;form action&gt;</code> / useActionState / useFormStatus</h1>
+  <div class="sub">把 Lesson 0011 的"4 个 useState + preventDefault + 手动 pending"换成 0 行 boilerplate</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>Lesson 0011 的表单 boilerplate 痛在哪</li>
+    <li>Actions 心智模型:async 函数 + &lt;form action&gt;</li>
+    <li><code>useActionState</code>:state + dispatch + isPending 三合一</li>
+    <li><code>useFormStatus</code>:子组件读 pending</li>
+    <li>重写 AddBookDialog:从 60 行到 30 行</li>
+    <li>校验模式:action 返回错误状态</li>
+    <li>表单 reset:提交成功后清空</li>
+    <li>Actions + Zustand 的协作</li>
+    <li>Vite SPA 的边界:没有 server actions</li>
+    <li>Actions 配 React Router loader/action</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:React 19 的 <strong>Actions</strong> 是表单处理的"换代"。Lesson 0011 写的 AddBookDialog 每个字段一个 <code>useState</code>、手动 <code>preventDefault</code>、手动 <code>setPending</code>、手动收集 FormData。这一课用 <code>&lt;form action&gt;</code> + <code>useActionState</code> 重写 —— 表单字段全部 uncontrolled(<code>name</code> 属性读值)、pending 自动、错误返回 state。整段代码量减半,行为更现代。Lesson 0014 再加 <code>useOptimistic</code> 做"立即可见"的乐观更新。</p>
+  <p><strong>前置</strong>:React 19、Vite SPA(没有 Server Actions,但本课模式对本地异步同样有效)。</p>
+</blockquote>
+
+<h2>1. Lesson 0011 的表单 boilerplate 痛在哪</h2>
+
+<p>回想一下 Lesson 0011 的 AddBookDialog:</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">AddBookDialog</span>() {
+  <span class="kw">const</span> [open, setOpen] = <span class="fn">useState</span>(<span class="kw">false</span>);
+  <span class="kw">const</span> [title, setTitle] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [author, setAuthor] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [notes, setNotes] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [status, setStatus] = <span class="fn">useState</span>&lt;Status&gt;(<span class="str">'want'</span>);
+
+  <span class="kw">const</span> addBook = <span class="fn">useStore</span>((s) =&gt; s.addBook);
+
+  <span class="kw">const</span> <span class="fn">reset</span> = () =&gt; {
+    <span class="fn">setTitle</span>(<span class="str">''</span>);
+    <span class="fn">setAuthor</span>(<span class="str">''</span>);
+    <span class="fn">setNotes</span>(<span class="str">''</span>);
+    <span class="fn">setStatus</span>(<span class="str">'want'</span>);
+  };
+
+  <span class="kw">const</span> <span class="fn">handleSubmit</span> = (e: FormEvent) =&gt; {
+    e.<span class="fn">preventDefault</span>();
+    <span class="kw">if</span> (!title.<span class="fn">trim</span>()) <span class="kw">return</span>;
+
+    <span class="fn">addBook</span>({ title: title.<span class="fn">trim</span>(), author: author.<span class="fn">trim</span>(), notes, status });
+    <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已加入书架:</span><span class="hl">${title}</span><span class="str">`</span>);
+    <span class="fn">reset</span>();
+    <span class="fn">setOpen</span>(<span class="kw">false</span>);
+  };
+
+  <span class="cmt">// ... return JSX,每个 Input 都写 onChange={(e) =&gt; setX(e.target.value)}</span>
+}</code></pre>
+
+<p>四个字段 = 四个 useState + 四个 onChange。校验靠 if 语句挡在前面,用户感知不到反馈。提交后手动 reset。Dialog 关闭也是手动的。</p>
+
+<p>本课把这一切换成 React 19 的 Actions。</p>
+
+<h2>2. Actions 心智模型:async 函数 + <code>&lt;form action&gt;</code></h2>
+
+<h3>2.1 React 19 之前:表单 = 一堆样板</h3>
+
+<pre><code><span class="cmt">// 之前(form submit = 同步事件)</span>
+&lt;form onSubmit={(e) =&gt; {
+  e.<span class="fn">preventDefault</span>();           <span class="cmt">// 1. 阻止默认</span>
+  <span class="kw">const</span> fd = <span class="kw">new</span> <span class="ty">FormData</span>(e.currentTarget); <span class="cmt">// 2. 拿数据</span>
+  <span class="fn">setPending</span>(<span class="kw">true</span>);             <span class="cmt">// 3. 设 loading</span>
+  <span class="kw">try</span> { <span class="fn">await</span> <span class="fn">submit</span>(fd); }       <span class="cmt">// 4. 提交</span>
+  <span class="kw">catch</span> (err) { <span class="fn">setError</span>(err); }    <span class="cmt">// 5. 处理错误</span>
+  <span class="fn">setPending</span>(<span class="kw">false</span>);            <span class="cmt">// 6. 收尾</span>
+  <span class="fn">reset</span>();                        <span class="cmt">// 7. 清空</span>
+}}&gt;
+  ...
+&lt;/form&gt;</code></pre>
+
+<h3>2.2 React 19 起:Action = 一个 async 函数</h3>
+
+<pre><code><span class="cmt">// React 19:action 是一个普通 async 函数</span>
+<span class="kw">async function</span> <span class="fn">addBookAction</span>(formData: FormData) {
+  <span class="cmt">// 直接拿到所有字段,做该做的事</span>
+  <span class="kw">await</span> <span class="fn">addBook</span>({
+    title: formData.<span class="fn">get</span>(<span class="str">'title'</span>) <span class="kw">as string</span>,
+    author: formData.<span class="fn">get</span>(<span class="str">'author'</span>) <span class="kw">as string</span>,
+  });
+}
+
+&lt;form action={addBookAction}&gt;
+  &lt;Input name=<span class="str">"title"</span> /&gt;
+  &lt;Input name=<span class="str">"author"</span> /&gt;
+  &lt;Button type=<span class="str">"submit"</span>&gt;保存&lt;/Button&gt;
+&lt;/form&gt;</code></pre>
+
+<p>React 自动帮你做:</p>
+<ul>
+  <li>阻止默认提交(不再需要 <code>preventDefault</code>)</li>
+  <li>表单提交时给按钮加 <code>pending</code> 状态(JSX 里读 <code>useFormStatus</code>)</li>
+  <li>异步执行 action,期间不阻塞 UI</li>
+  <li>可以"打断" —— 重复提交会取消上次的 pending(类似 AbortController)</li>
+</ul>
+
+<h3>2.3 不带状态的版本(<code>action</code> prop)</h3>
+
+<p>如果你的 action 不需要返回状态(提交后不管成功失败,父组件自己 toast),最简单的形式:</p>
+
+<pre><code><span class="kw">async function</span> <span class="fn">deleteBookAction</span>(formData: FormData) {
+  <span class="kw">const</span> id = formData.<span class="fn">get</span>(<span class="str">'id'</span>) <span class="kw">as string</span>;
+  <span class="fn">deleteBook</span>(id);
+  <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">'已删除'</span>);
+}
+
+&lt;form action={deleteBookAction}&gt;
+  &lt;input type=<span class="str">"hidden"</span> name=<span class="str">"id"</span> value={book.id} /&gt;
+  &lt;Button type=<span class="str">"submit"</span> variant=<span class="str">"destructive"</span>&gt;删除&lt;/Button&gt;
+&lt;/form&gt;</code></pre>
+
+<p>注意:<strong>不需要 useState、不需要 onSubmit、不需要 preventDefault</strong>。表单字段全部 uncontrolled,React 通过 <code>name</code> 属性从 FormData 拿值。</p>
+
+<h2>3. <code>useActionState</code>:state + dispatch + isPending 三合一</h2>
+
+<h3>3.1 API</h3>
+
+<pre><code><span class="kw">const</span> [state, dispatch, isPending] = <span class="fn">useActionState</span>(
+  reducer,        <span class="cmt">// (prevState, formData) =&gt; Promise&lt;newState&gt;</span>
+  initialState,   <span class="cmt">// 初始 state</span>
+);</code></pre>
+
+<p>三件事一起给你:</p>
+<ul>
+  <li><code>state</code>:action 返回的当前状态(可以包含错误、数据、success 标志)</li>
+  <li><code>dispatch</code>:传给 <code>&lt;form action={dispatch}&gt;</code></li>
+  <li><code>isPending</code>:正在执行 action 期间为 true</li>
+</ul>
+
+<h3>3.2 命名变更说明</h3>
+
+<blockquote class="callout warn">
+  <p>React 18.3 canary 时期这个 hook 叫 <code>useFormState</code>。React 19 正式发布时改名 <code>useActionState</code>。如果看老文档看到 <code>useFormState</code>,那是过时的命名。</p>
+</blockquote>
+
+<h3>3.3 完整签名模式</h3>
+
+<pre><code><span class="kw">type</span> <span class="ty">State</span> =
+  | { status: <span class="str">'idle'</span> }
+  | { status: <span class="str">'error'</span>; message: <span class="kw">string</span>; values: { title: <span class="kw">string</span>; author: <span class="kw">string</span> } }
+  | { status: <span class="str">'success'</span>; bookId: <span class="kw">string</span> };
+
+<span class="kw">async function</span> <span class="fn">addBookAction</span>(
+  prevState: State,
+  formData: FormData,
+): Promise&lt;State&gt; {
+  <span class="kw">const</span> title = (formData.<span class="fn">get</span>(<span class="str">'title'</span>) <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>();
+  <span class="kw">const</span> author = (formData.<span class="fn">get</span>(<span class="str">''author''</span>) <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>();
+
+  <span class="cmt">// 校验</span>
+  <span class="kw">if</span> (!title) {
+    <span class="kw">return</span> { status: <span class="str">'error'</span>, message: <span class="str">'书名必填'</span>, values: { title, author } };
+  }
+  <span class="kw">if</span> (title.length &gt; <span class="num">200</span>) {
+    <span class="kw">return</span> { status: <span class="str">'error'</span>, message: <span class="str">'书名最多 200 字'</span>, values: { title, author } };
+  }
+
+  <span class="cmt">// 提交</span>
+  <span class="kw">const</span> id = crypto.randomUUID();
+  useStore.<span class="fn">getState</span>().<span class="fn">addBook</span>({ id, title, author });
+
+  <span class="kw">return</span> { status: <span class="str">'success'</span>, bookId: id };
+}
+
+<span class="kw">function</span> <span class="fn">AddBookForm</span>() {
+  <span class="kw">const</span> [state, dispatch, isPending] = <span class="fn">useActionState</span>(addBookAction, {
+    status: <span class="str">'idle'</span>,
+  });
+
+  <span class="cmt">// state.status === 'error' 时显示错误</span>
+  <span class="cmt">// state.values 是上次的输入,可以回填</span>
+
+  <span class="cmt">// isPending 时按钮 disabled + 文案变化</span>
+  <span class="cmt">// ...</span>
+}</code></pre>
+
+<p>关键变化:</p>
+<ul>
+  <li>action 签名是 <code>(prevState, formData) =&gt; Promise&lt;newState&gt;</strong></li>
+  <li>错误状态作为 state 一部分返回,不是 throw</li>
+  <li>校验失败的"用户输入值"也要回填到 state(否则用户改了又被清空,体验糟)</li>
+</ul>
+
+<h2>4. <code>useFormStatus</code>:子组件读 pending</h2>
+
+<h3>4.1 为什么需要它</h3>
+
+<p>直接读 <code>isPending</code> 不行吗?问题在于:</p>
+<ul>
+  <li>如果 SubmitButton 是表单的 <strong>子组件</strong>(独立的小组件),它读不到父组件的 <code>isPending</code></li>
+  <li><code>useFormStatus</code> 在 <strong>任何</strong> 提交中的表单后代里都能读</li>
+</ul>
+
+<h3>4.2 用法</h3>
+
+<pre><code><span class="kw">import</span> { useFormStatus } <span class="kw">from</span> <span class="str">'react-dom'</span>;
+
+<span class="kw">function</span> <span class="fn">SubmitButton</span>({ children }: { children: React.ReactNode }) {
+  <span class="kw">const</span> { pending } = <span class="fn">useFormStatus</span>();
+
+  <span class="kw">return</span> (
+    &lt;Button type=<span class="str">"submit"</span> disabled={pending}&gt;
+      {pending &amp;&amp; &lt;Spinner /&gt;}
+      {pending ? <span class="str">'保存中...'</span> : children}
+    &lt;/Button&gt;
+  );
+}</code></pre>
+
+<p>调用方式:</p>
+
+<pre><code>&lt;form action={dispatch}&gt;
+  &lt;Input name=<span class="str">"title"</span> /&gt;
+  <span class="hl">&lt;SubmitButton&gt;保存&lt;/SubmitButton&gt;</span>
+&lt;/form&gt;</code></pre>
+
+<p>提交期间,React 自动让 <code>&lt;SubmitButton&gt;</code> 看到 <code>pending: true</code>。<strong>约束</strong>:<code>useFormStatus</code> 必须在 <code>&lt;form&gt;</code> 的 <strong>后代</strong> 组件里调用,在 form 同一层级调用会抛错(没有父 form)。</p>
+
+<h3>4.3 适用场景 vs 直接用 isPending</h3>
+
+<table>
+  <tr><th>场景</th><th>用什么</th></tr>
+  <tr><td>表单在自己文件里写完,按钮也写在同文件</td><td><code>isPending</code> 够</td></tr>
+  <tr><td>按钮抽成单独组件(如 &lt;SubmitButton&gt;)</td><td><code>useFormStatus</code></td></tr>
+  <tr><td>嵌套 form(罕见)</td><td>看上下文</td></tr>
+  <tr><td>非 form 场景的 loading(如按钮 onClick)</td><td>自己的 useState</td></tr>
+</table>
+
+<h2>5. 重写 AddBookDialog:从 60 行到 30 行</h2>
+
+<h3>5.1 最终版</h3>
+
+<pre><code><span class="cmt">// src/features/books/AddBookDialog.tsx</span>
+<span class="kw">import</span> { useActionState } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} <span class="kw">from</span> <span class="str">'@/components/ui/dialog'</span>;
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+<span class="kw">import</span> { Input } <span class="kw">from</span> <span class="str">'@/components/ui/input'</span>;
+<span class="kw">import</span> { Label } <span class="kw">from</span> <span class="str">'@/components/ui/label'</span>;
+<span class="kw">import</span> { Textarea } <span class="kw">from</span> <span class="str">'@/components/ui/textarea'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { toast } <span class="kw">from</span> <span class="str">'sonner'</span>;
+
+<span class="kw">type</span> <span class="ty">Status</span> = <span class="str">'want'</span> | <span class="str">'reading'</span> | <span class="str">'finished'</span>;
+
+<span class="kw">type</span> <span class="ty">FormState</span> =
+  | { status: <span class="str">'idle'</span> }
+  | { status: <span class="str">'error'</span>; message: <span class="kw">string</span>; values: { title: <span class="kw">string</span>; author: <span class="kw">string</span>; notes: <span class="kw">string</span>; status: Status } };
+
+<span class="kw">async function</span> <span class="fn">addBookAction</span>(
+  _prev: FormState,
+  formData: FormData,
+): Promise&lt;FormState&gt; {
+  <span class="kw">const</span> values = {
+    title:  (formData.<span class="fn">get</span>(<span class="str">'title'</span>)  <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>(),
+    author: (formData.<span class="fn">get</span>(<span class="str">'author'</span>) <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>(),
+    notes:  (formData.<span class="fn">get</span>(<span class="str">'notes'</span>)  <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>(),
+    status: (formData.<span class="fn">get</span>(<span class="str">'status'</span>) <span class="kw">as</span> Status) ?? <span class="str">'want'</span>,
+  };
+
+  <span class="kw">if</span> (!values.title) {
+    <span class="kw">return</span> { status: <span class="str">'error'</span>, message: <span class="str">'书名必填'</span>, values };
+  }
+
+  <span class="kw">const</span> id = crypto.randomUUID();
+  useStore.<span class="fn">getState</span>().<span class="fn">addBook</span>({ id, ...values });
+  <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已加入书架:</span><span class="hl">${values.title}</span><span class="str">`</span>);
+
+  <span class="cmt">// 这里需要"重置 + 关闭",但 action 不能调 useState</span>
+  <span class="cmt">// 见 5.2 节的 useEffect 模式</span>
+  <span class="kw">return</span> { status: <span class="str">'idle'</span> };
+}
+
+<span class="kw">export function</span> <span class="fn">AddBookDialog</span>() {
+  <span class="kw">const</span> [state, dispatch, isPending] = <span class="fn">useActionState</span>(addBookAction, {
+    status: <span class="str">'idle'</span>,
+  });
+
+  <span class="cmt">// 表单 ref 用于 reset</span>
+  <span class="kw">const</span> formRef = <span class="fn">useRef</span>&lt;HTMLFormElement&gt;(<span class="kw">null</span>);
+
+  <span class="cmt">// 提交成功后 reset + 关闭 dialog</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (state.status === <span class="str">'idle'</span> &amp;&amp; formRef.current) {
+      <span class="cmt">// 注意:需要更精细的 success 标志,见 5.2</span>
+    }
+  }, [state]);
+
+  <span class="cmt">// 拿到上次的输入值(出错时回填)</span>
+  <span class="kw">const</span> values = state.status === <span class="str">'error'</span> ? state.values : <span class="kw">null</span>;
+
+  <span class="kw">return</span> (
+    &lt;Dialog&gt;
+      &lt;DialogTrigger asChild&gt;
+        &lt;Button&gt;+ 新增书&lt;/Button&gt;
+      &lt;/DialogTrigger&gt;
+      &lt;DialogContent&gt;
+        <span class="hl">&lt;form ref={formRef} action={dispatch} className=<span class="str">"space-y-4"</span>&gt;</span>
+          &lt;DialogHeader&gt;
+            &lt;DialogTitle&gt;新增一本书&lt;/DialogTitle&gt;
+            &lt;DialogDescription&gt;填好之后点击保存&lt;/DialogDescription&gt;
+          &lt;/DialogHeader&gt;
+
+          &lt;div className=<span class="str">"grid gap-4 py-4"</span>&gt;
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"title"</span>&gt;书名&lt;/Label&gt;
+              <span class="hl">&lt;Input</span> id=<span class="str">"title"</span> <span class="hl">name="title"</span> defaultValue={values?.title} required /&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"author"</span>&gt;作者&lt;/Label&gt;
+              &lt;Input id=<span class="str">"author"</span> name=<span class="str">"author"</span> defaultValue={values?.author} /&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"status"</span>&gt;状态&lt;/Label&gt;
+              &lt;select
+                id=<span class="str">"status"</span>
+                name=<span class="str">"status"</span>
+                defaultValue={values?.status ?? <span class="str">'want'</span>}
+                className=<span class="str">"border-input bg-background rounded-md border px-3 py-2 text-sm"</span>
+              &gt;
+                &lt;option value=<span class="str">"want"</span>&gt;想读&lt;/option&gt;
+                &lt;option value=<span class="str">"reading"</span>&gt;在读&lt;/option&gt;
+                &lt;option value=<span class="str">"finished"</span>&gt;读完&lt;/option&gt;
+              &lt;/select&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"notes"</span>&gt;初始笔记(可选)&lt;/Label&gt;
+              &lt;Textarea id=<span class="str">"notes"</span> name=<span class="str">"notes"</span> rows={<span class="num">3</span>} defaultValue={values?.notes} /&gt;
+            &lt;/div&gt;
+
+            {state.status === <span class="str">'error'</span> &amp;&amp; (
+              &lt;p className=<span class="str">"text-sm text-destructive"</span>&gt;{state.message}&lt;/p&gt;
+            )}
+          &lt;/div&gt;
+
+          &lt;DialogFooter&gt;
+            &lt;DialogClose asChild&gt;
+              &lt;Button type=<span class="str">"button"</span> variant=<span class="str">"outline"</span>&gt;取消&lt;/Button&gt;
+            &lt;/DialogClose&gt;
+            &lt;Button type=<span class="str">"submit"</span> disabled={isPending}&gt;
+              {isPending ? <span class="str">'保存中...'</span> : <span class="str">'保存'</span>}
+            &lt;/Button&gt;
+          &lt;/DialogFooter&gt;
+        &lt;/form&gt;
+      &lt;/DialogContent&gt;
+    &lt;/Dialog&gt;
+  );
+}</code></pre>
+
+<p>核心简化:</p>
+<ul>
+  <li><strong>无 useState</strong> 输入框状态 —— <code>defaultValue</code> + FormData 读 <code>name</code></li>
+  <li><strong>无 onSubmit</strong> —— <code>action={dispatch}</code> 自动接住</li>
+  <li><strong>无 preventDefault</strong> —— React 自动挡</li>
+  <li><strong>无手动 pending</strong> —— <code>isPending</code> 自动</li>
+  <li><strong>无手动 setState 收集错误</strong> —— action 返回 state 包含 errors</li>
+</ul>
+
+<h3>5.2 提交成功后 reset + close</h3>
+
+<p>上面 5.1 节有个隐藏问题:<code>state.status === 'idle'</code> 不能区分"还没提交"和"提交成功"。修正方案 —— 加 success 标志:</p>
+
+<pre><code><span class="kw">type</span> <span class="ty">FormState</span> =
+  | { status: <span class="str">'idle'</span> }
+  | { status: <span class="str">'success'</span>; bookId: <span class="kw">string</span> }
+  | { status: <span class="str">'error'</span>; message: <span class="kw">string</span>; values: { ... } };
+
+<span class="kw">async function</span> <span class="fn">addBookAction</span>(_prev, formData): Promise&lt;FormState&gt; {
+  <span class="cmt">// ... 校验 ...</span>
+
+  <span class="kw">const</span> id = crypto.randomUUID();
+  useStore.<span class="fn">getState</span>().<span class="fn">addBook</span>({ id, ...values });
+  <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已加入书架:</span><span class="hl">${values.title}</span><span class="str">`</span>);
+
+  <span class="kw">return</span> { status: <span class="str">'success'</span>, bookId: id };
+}
+
+<span class="kw">function</span> <span class="fn">AddBookForm</span>() {
+  <span class="kw">const</span> [state, dispatch, isPending] = <span class="fn">useActionState</span>(addBookAction, { status: <span class="str">'idle'</span> });
+  <span class="kw">const</span> [open, setOpen] = <span class="fn">useState</span>(<span class="kw">false</span>);
+  <span class="kw">const</span> formRef = <span class="fn">useRef</span>&lt;HTMLFormElement&gt;(<span class="kw">null</span>);
+
+  <span class="cmt">// success 时 reset + 关闭</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (state.status === <span class="str">'success'</span>) {
+      formRef.current?.<span class="fn">reset</span>();
+      <span class="fn">setOpen</span>(<span class="kw">false</span>);
+    }
+  }, [state]);
+
+  <span class="cmt">// 打开 dialog 时重置 state(避免上次的 error 还显示)</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (open) formRef.current?.<span class="fn">reset</span>();
+  }, [open]);
+
+  <span class="cmt">// ... JSX 同上</span>
+}</code></pre>
+
+<p>关键模式:<strong>action 返回 success state,组件用 useEffect 监听 success 做副作用</strong>。这是 React 19 Actions 的标准范式。</p>
+
+<blockquote class="callout warn">
+  <p><strong>为什么用 useEffect 而不是直接 setState?</strong>action 是 async 函数,不能直接调 <code>setOpen</code>(它在 action 外部的闭包里,但 action 执行期间 React 状态可能还没准备好,而且 action 不应直接触发 UI 副作用)。让 action 返回新 state,React 在 commit 阶段后 useEffect 触发 UI 副作用,这是单向数据流。</p>
+</blockquote>
+
+<h2>6. 校验模式:action 返回错误状态</h2>
+
+<h3>6.1 三种校验粒度</h3>
+
+<table>
+  <tr><th>粒度</th><th>做在哪</th><th>适用</th></tr>
+  <tr><td>HTML5 原生</td><td><code>required</code>、<code>minLength</code>、<code>pattern</code>、<code>type="email"</code></td><td>格式校验、必填</td></tr>
+  <tr><td>Action 内</td><td>action 函数里 <code>return { status: 'error', ... }</code></td><td>业务规则、跨字段、异步校验</td></tr>
+  <tr><td>字段级错误显示</td><td>在 input 旁显示</td><td>用户聚焦可见</td></tr>
+</table>
+
+<h3>6.2 字段级错误(进阶)</h3>
+
+<pre><code><span class="kw">type</span> <span class="ty">FormState</span> =
+  | { status: <span class="str">'idle'</span> }
+  | { status: <span class="str">'error'</span>; fieldErrors: { title?: <span class="kw">string</span>; author?: <span class="kw">string</span> } }
+  | { status: <span class="str">'success'</span> };
+
+<span class="kw">async function</span> <span class="fn">action</span>(_prev, formData): Promise&lt;FormState&gt; {
+  <span class="kw">const</span> errors: { title?: <span class="kw">string</span>; author?: <span class="kw">string</span> } = {};
+  <span class="kw">const</span> title = (formData.<span class="fn">get</span>(<span class="str">'title'</span>) <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>();
+  <span class="kw">if</span> (!title) errors.title = <span class="str">'书名必填'</span>;
+  <span class="kw">if</span> (title.length &gt; <span class="num">200</span>) errors.title = <span class="str">'最多 200 字'</span>;
+
+  <span class="kw">if</span> (Object.<span class="fn">keys</span>(errors).length &gt; <span class="num">0</span>) {
+    <span class="kw">return</span> { status: <span class="str">'error'</span>, fieldErrors: errors };
+  }
+
+  <span class="cmt">// ...</span>
+  <span class="kw">return</span> { status: <span class="str">'success'</span> };
+}
+
+<span class="cmt">// JSX 里</span>
+&lt;div className=<span class="str">"grid gap-2"</span>&gt;
+  &lt;Label htmlFor=<span class="str">"title"</span>&gt;书名&lt;/Label&gt;
+  &lt;Input
+    id=<span class="str">"title"</span>
+    name=<span class="str">"title"</span>
+    aria-invalid={state.status === <span class="str">'error'</span> &amp;&amp; !!state.fieldErrors.title}
+  /&gt;
+  {state.status === <span class="str">'error'</span> &amp;&amp; state.fieldErrors.title &amp;&amp; (
+    &lt;p className=<span class="str">"text-sm text-destructive"</span>&gt;{state.fieldErrors.title}&lt;/p&gt;
+  )}
+&lt;/div&gt;</code></pre>
+
+<p><code>aria-invalid</code> 让屏幕阅读器知道这个输入框当前是错的,提升无障碍。</p>
+
+<h3>6.3 异步校验(查重)</h3>
+
+<pre><code><span class="kw">async function</span> <span class="fn">action</span>(_prev, formData): Promise&lt;FormState&gt; {
+  <span class="kw">const</span> title = (formData.<span class="fn">get</span>(<span class="str">'title'</span>) <span class="kw">as string</span> ?? <span class="str">''</span>).<span class="fn">trim</span>();
+
+  <span class="cmt">// 查重(本地数据)</span>
+  <span class="kw">const</span> exists = useStore.<span class="fn">getState</span>().books.<span class="fn">some</span>(
+    (b) =&gt; b.title.toLowerCase() === title.toLowerCase(),
+  );
+  <span class="kw">if</span> (exists) {
+    <span class="kw">return</span> { status: <span class="str">'error'</span>, message: <span class="str">'这本书已经在书架上了'</span> };
+  }
+
+  <span class="cmt">// ...</span>
+}</code></pre>
+
+<p>action 是 async,你可以 await 任何事。Shelf 没服务端,查重查本地数据;有服务端就 await fetch。</p>
+
+<h2>7. 表单 reset:提交成功后清空</h2>
+
+<p>两种主流模式:</p>
+
+<h3>7.1 ref + useEffect(本课用这个)</h3>
+
+<pre><code><span class="kw">const</span> formRef = <span class="fn">useRef</span>&lt;HTMLFormElement&gt;(<span class="kw">null</span>);
+
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">if</span> (state.status === <span class="str">'success'</span>) {
+    formRef.current?.<span class="fn">reset</span>();
+  }
+}, [state]);</code></pre>
+
+<p><code>form.reset()</code> 是原生 HTMLFormElement 方法,把表单所有字段重置到 HTML 默认值(不是 React state)。配合 <code>defaultValue</code>,字段回到初始状态。</p>
+
+<h3>7.2 key 强制 remount</h3>
+
+<pre><code><span class="kw">const</span> [formKey, setFormKey] = <span class="fn">useState</span>(<span class="num">0</span>);
+
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">if</span> (state.status === <span class="str">'success'</span>) {
+    <span class="fn">setFormKey</span>((k) =&gt; k + <span class="num">1</span>);  <span class="cmt">// 整个表单 remount,所有 defaultValue 生效</span>
+  }
+}, [state]);
+
+&lt;form key={formKey} action={dispatch}&gt;...&lt;/form&gt;</code></pre>
+
+<p>简单粗暴,但每次提交整个子树 unmount + mount,可能丢失焦点 / 滚动位置。仅当表单字段多、且依赖 reset 不彻底时才考虑。</p>
+
+<h3>7.3 action 返回 success 后被新一次提交"刷新"</h3>
+
+<p>另一种角度:每次 action 返回新 state,如果表单字段用 <code>key</code> 绑 state 的某个字段(比如 timestamp),state 变就重置:</p>
+
+<pre><code><span class="hl">&lt;Input name=</span><span class="str">"title"</span><span class="hl"> key={</span><span class="hl">`</span><span class="hl">title-</span><span class="hl">${</span>state.<span class="hl">resetKey ?? 0}</span><span class="hl">`</span><span class="hl"> defaultValue={values?.title} /&gt;</span></code></pre>
+
+<p>action 返回 <code>{ status: 'success', resetKey: Date.now() }</code> → Input 的 key 变 → unmount + remount → defaultValue 生效。</p>
+
+<p>三种取舍:</p>
+<table>
+  <tr><th>方法</th><th>优点</th><th>缺点</th></tr>
+  <tr><td>ref + form.reset()</td><td>DOM 原生,简单</td><td>依赖 form ref</td></tr>
+  <tr><td>key + remount</td><td>绝对可靠</td><td>子树重渲染成本</td></tr>
+  <tr><td>defaultValue 绑 state</td><td>细粒度</td><td>每个字段都要写</td></tr>
+</table>
+
+<p>Shelf 用 7.1 ref + form.reset()。</p>
+
+<h2>8. Actions + Zustand 的协作</h2>
+
+<p>action 里写业务逻辑,直接调 Zustand 的 action:</p>
+
+<pre><code><span class="cmt">// action 在组件外,可以拿到 store 但不能直接用 hooks</span>
+<span class="kw">async function</span> <span class="fn">addBookAction</span>(_prev, formData) {
+  <span class="cmt">// ✓ getState() 在 React 外也能用</span>
+  <span class="kw">const</span> store = useStore.<span class="fn">getState</span>();
+  store.<span class="fn">addBook</span>({ title, author });
+
+  <span class="cmt">// 也可以:订阅(不需要 re-render)</span>
+  <span class="kw">const</span> unsubscribe = useStore.<span class="fn">subscribe</span>(
+    (s) =&gt; s.books.length,
+    (len, prev) =&gt; console.<span class="fn">log</span>(<span class="str">`books:</span><span class="hl">${prev}</span><span class="str"> → </span><span class="hl">${len}</span><span class="str">`</span>),
+  );
+  <span class="fn">unsubscribe</span>();
+}</code></pre>
+
+<blockquote class="callout tip">
+  <p>Lesson 0007 学过 <code>getState()</code> 是"React 外访问 store"的官方方式。在 action 这种"普通 async 函数"里,只能 <code>getState()</code> 而不能 <code>useStore()</code>(后者是 hook,只能用在组件内)。</p>
+</blockquote>
+
+<h2>9. Vite SPA 的边界:没有 server actions</h2>
+
+<p>React 19 Actions 有两种形态:</p>
+
+<table>
+  <tr><th></th><th>Client Action</th><th>Server Action</th></tr>
+  <tr><td>action 写在哪</td><td>前端组件文件</td><td>服务端代码(Next.js 等)</td></tr>
+  <tr><td>JS 关掉时</td><td>表单不工作(浏览器提交没 action handler)</td><td>表单仍能提交到 URL</td></tr>
+  <tr><td>Vite SPA 能用吗</td><td>✓</td><td>✗(没服务端)</td></tr>
+  <tr><td>Next.js / Remix</td><td>✓</td><td>✓(原生支持)</td></tr>
+</table>
+
+<p>Shelf 是 Vite SPA,只能用 client actions(本课全部内容)。如果将来迁移到 Next.js,client action 直接搬到 server action 即可 —— API 几乎一样。</p>
+
+<h3>9.1 一个反直觉的事实</h3>
+
+<blockquote class="callout warn">
+  <p>client action 在 <strong>JS 关闭时表单不工作</strong>。因为 React 拦截 submit,如果 JS 没加载,拦截失败,浏览器按默认行为提交(URL 无对应路径 → 404)。<br><br>
+  <strong>取舍</strong>:SPA 整体都依赖 JS,client actions 的"JS-off 退化"在 SPA 语境下不是问题(没 JS 整个 app 都跑不起来)。如果你的产品必须在 JS-off 下工作,选 Next.js + server actions。</p>
+</blockquote>
+
+<h2>10. Actions 配 React Router loader/action</h2>
+
+<p>React Router v7 也有 <code>loader</code> / <code>action</code> 概念(Lesson 0002 提过)。跟 React 19 Actions 是 <strong>两套独立机制</strong>,但能配合:</p>
+
+<table>
+  <tr><th></th><th>React Router action</th><th>React 19 action</th></tr>
+  <tr><td>写在哪</td><td>路由配置的 <code>action</code> 字段</td><td>组件内的 async 函数</td></tr>
+  <tr><td>触发方式</td><td><code>&lt;Form method="post"&gt;</code>(RR 组件)</td><td><code>&lt;form action={fn}&gt;</code>(任意 form)</td></tr>
+  <tr><td>数据流</td><td>通过 <code>useActionData()</code> 取</td><td>通过 <code>useActionState</code> 取</td></tr>
+  <tr><th>适用</th><td>路由级数据变更(URL 关联)</td><td>组件内表单(任意位置)</td></tr>
+</table>
+
+<p>Shelf 的 AddBookDialog 不需要改 URL,用 React 19 action 即可。<br>
+Shelf 的 BookEditPage(URL = <code>/books/:id/edit</code>)提交时改 URL,可以用 RR 的 action + <code>&lt;Form method="post"&gt;</code>。</p>
+
+<blockquote class="callout">
+  <p>Lesson 0012 说过 React Router 把 navigation 当 transition。这里有个有趣的现象:RR 的 <code>action</code> + <code>useNavigation</code> + <code>&lt;Form&gt;</code> 整体就是 React 19 Actions 的"路由级实现"。两套体系配合良好,选哪套看你的表单是否绑 URL。</p>
+</blockquote>
+
+<h2>11. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. action 里直接调 setState</strong></p>
+  <pre><code><span class="cmt">// ❌ action 里不能用 hook(Lesson 0007)</span>
+<span class="kw">async function</span> <span class="fn">action</span>(formData) {
+  <span class="kw">const</span> [x, setX] = <span class="fn">useState</span>();  <span class="cmt">// 报错</span>
+  <span class="fn">setX</span>(<span class="num">1</span>);
+}</code></pre>
+  <p>action 是普通函数,不能用 hook。要更新 UI 状态,只能 return state,组件 useEffect 监听 state 变化。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. action 同步写代码(假装 async)</strong></p>
+  <pre><code><span class="cmt">// ❌ 不用 async 关键字,React 19 不给你 pending</span>
+<span class="kw">function</span> <span class="fn">action</span>(formData) {
+  <span class="fn">doWork</span>(formData);
+}</code></pre>
+  <p><strong>必须 async</strong>(返回 Promise)。React 19 的所有 pending / interrupt 行为都依赖 Promise。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>3. action 里 throw 错误</strong></p>
+  <pre><code><span class="cmt">// ❌ throw 会让 React 显示 error boundary,UI 大变</span>
+<span class="kw">if</span> (!title) <span class="kw">throw new</span> <span class="ty">Error</span>(<span class="str">'书名必填'</span>);</code></pre>
+  <p>业务校验错误应该 <strong>return</strong> 状态,不是 throw。throw 留给"真出 bug 了"(网络挂了、代码崩了)。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 用 useActionState 包一个不需要状态的简单 form</strong></p>
+  <p>如果你的 form 不需要返回状态(提交完父组件自己 toast),直接 <code>&lt;form action={fn}&gt;</code> 就行,不要套 useActionState。例如 Lesson 0009 写的"删除按钮":</p>
+  <pre><code>&lt;form action={deleteBookAction}&gt;
+  &lt;input type=<span class="str">"hidden"</span> name=<span class="str">"id"</span> value={book.id} /&gt;
+  &lt;Button type=<span class="str">"submit"</span> variant=<span class="str">"destructive"</span>&gt;删除&lt;/Button&gt;
+&lt;/form&gt;</code></pre>
+  <p>三行,无 boilerplate,React 自动 pending。useActionState 是 <strong>需要看到返回值</strong> 时才上。</p>
+</blockquote>
+
+<h2>12. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · <code>&lt;form action={fn}&gt;</code> 和 <code>&lt;form onSubmit={(e) =&gt; { e.preventDefault(); fn(); }}&gt;</code> 表面看起来差不多,本质区别是什么?</summary>
+  <p>React 19 的 <code>action</code> prop 让 React <strong>自己处理</strong> preventDefault、构造 FormData、跟踪 pending、允许打断重复提交。<code>onSubmit</code> 是普通事件,你需要手动做这些,React 不知道你的函数什么时候完成。<strong>用 action prop 才进入 React 19 的"调度世界"</strong>,才能用 isPending / 被打断 / transition 联动这些能力。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · useFormStatus 必须在 form 内部调用,但 SubmitButton 已经是 form 的子组件了,跟直接读 isPending 有什么区别?</summary>
+  <p>区别是 <strong>解耦</strong>。SubmitButton 不知道父组件用什么 hook(可能是 useActionState,也可能是 RR 的 useNavigation,甚至是父组件自己 setPending)。useFormStatus 自动从 React 上下文读"当前最近的 form 是否在 pending"。好处:SubmitButton 可以随便搬,行为不变。<br>
+  直接读 isPending 需要把 isPending 通过 props 传给 SubmitButton,SubmitButton 就要知道父组件的 hook 选择,耦合。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · action 里不能调 hook,但有些场景需要在 action 里"更新父组件状态"(比如关闭 dialog)。正确做法是什么?</summary>
+  <p>action return 一个 state(比如 <code>{ status: 'success' }</code>),父组件用 <code>useEffect</code> 监听 state 变化触发副作用(关 dialog)。这是 <strong>单向数据流</strong>:action 只产出数据,UI 副作用在 useEffect 里做。不要在 action 里直接 setState。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · 校验失败的"用户输入值"为什么要回填到 state?直接清空不行吗?</summary>
+  <p>清空的话用户改了 5 个字段,只填错了一个 → 提交 → 报错 → 5 个字段全空 → 用户骂街。回填 state.values(只回填校验逻辑能拿到的字段)保证错误信息旁边的字段不丢。配合 <code>defaultValue={values?.title}</code>,React 在 state 变化时把已存的字段再设回去。这是 <strong>用户体感上</strong> 的巨大差异。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · React Router v7 的 action 和 React 19 的 action 名字撞了。怎么选?</summary>
+  <p>看表单是否绑 URL:<br>
+  - <strong>绑 URL</strong>(比如编辑某本书,提交后跳到详情页)→ 用 RR 的 <code>action</code> + <code>&lt;Form method="post"&gt;</code>;URL 变了,RR 自动重新跑 loader<br>
+  - <strong>不绑 URL</strong>(弹窗加书、关闭弹窗后 URL 不变)→ 用 React 19 的 <code>action</code> + <code>useActionState</code>;纯组件状态管理<br>
+  两者 API 几乎一样,可以混用。</p>
+</details>
+
+<h2>13. 完成清单</h2>
+
+<ul class="checklist">
+  <li>把 <code>AddBookDialog</code> 从 useState 受控 + preventDefault 改为 useActionState + native form</li>
+  <li>所有 Input / Textarea / select 加 <code>name</code> 属性,去掉 onChange</li>
+  <li>改用 <code>defaultValue</code>(回填 state.values)+ <code>useRef</code>(form.reset())</li>
+  <li>action 返回 <code>{ status: 'success', bookId }</code>,useEffect 监听做 reset + close</li>
+  <li>校验失败的字段回填 + 显示 <code>state.message</code></li>
+  <li>把 Delete 按钮(<code>AlertDialog</code> 里)改为 <code>&lt;form action={deleteAction}&gt;</code></li>
+  <li>写一个独立的 <code>SubmitButton</code> 组件,用 useFormStatus 显示 pending</li>
+  <li>对比 Lesson 0011 与 Lesson 0013 版本的代码量,记下减少的行数</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0014 加 <code>useOptimistic</code> —— 提交还没完成时,UI 已经显示出"成功后的样子"。比如用户点"开始阅读"按钮,瞬间 UI 把书移到"在读"区,后台慢慢持久化。如果失败就回滚。这是 Actions + UI 反馈的最后一环。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0012-concurrent-react.html">Lesson 0012 · 并发 React</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0014-use-optimistic.html">Lesson 0014 · useOptimistic →</a>
+  </p>
+  <p>引用:<a href="https://react.dev/reference/react/useActionState">useActionState</a> · <a href="https://react.dev/reference/react-dom/hooks/useFormStatus">useFormStatus</a> · <a href="https://react.dev/reference/react-dom/components/form">React 19 &lt;form&gt;</a> · <a href="https://react.dev/reference/rsc/server-functions">Server Functions</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0014-use-optimistic.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0014(<code>useOptimistic</code>:立即可见的 UI + 失败回滚,在 Shelf 的"开始阅读""加书""删除"上实战)</li>
+    <li><strong>"我想看 RR action 完整版"</strong> —— 写 BookEditPage 用 React Router action + <code>&lt;Form method="post"&gt;</code> + 跨 loader 重新验证</li>
+    <li><strong>"我想看 useActionState 测试"</strong> —— 用 Vitest + Testing Library 测 action 的所有分支(idle / error / success)</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

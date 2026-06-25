@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0004 · API 设计规范</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 0.88rem; font-family: -apple-system, sans-serif; }
+  th { text-align: left; font-weight: 600; padding: 10px 8px; border-bottom: 2px solid var(--ink); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td:first-child { font-family: "SF Mono", monospace; font-size: 0.85em; white-space: nowrap; color: var(--accent); font-weight: 600; }
+  .compare {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0;
+  }
+  .compare > div {
+    background: var(--bg-soft); padding: 14px 16px;
+    border-radius: 3px; font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .compare .label {
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600; margin-bottom: 6px;
+  }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+  @media (max-width: 600px) { .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0004 · L4</span>
+<h1>API 设计规范</h1>
+<p class="subtitle">让团队所有接口遵循同一个契约。</p>
+
+<h2><span class="num">§1</span>为什么需要"规范"</h2>
+<p class="lead">没有规范的项目，三个月后你会发现同一个 404 错误有 7 种不同的返回结构。</p>
+<p>前端同事找你："你们接口的 422 到底什么时候返回？"你说"看代码"。这是不规范项目的常态。</p>
+<p>规范的价值不是"显得专业"，而是<strong>降低团队协作成本</strong>。新人写接口看一眼规范就知道怎么写，前端同事处理错误看一眼响应就知道怎么展示。</p>
+
+<h2><span class="num">§2</span>HTTP 状态码：语义要精确</h2>
+<p>很多人对状态码的理解停留在"200 是成功，500 是出错"。这是错的。</p>
+<table>
+  <thead><tr><th>状态码</th><th>语义</th><th>使用场景</th></tr></thead>
+  <tbody>
+    <tr><td>200 OK</td><td>通用成功</td><td>GET / PUT / PATCH 返回数据</td></tr>
+    <tr><td>201 Created</td><td>资源已创建</td><td>POST 创建成功后</td></tr>
+    <tr><td>204 No Content</td><td>成功但无返回</td><td>DELETE 成功</td></tr>
+    <tr><td>400 Bad Request</td><td>请求格式错</td><td>JSON 解析失败</td></tr>
+    <tr><td>401 Unauthorized</td><td>未认证</td><td>token 缺失或过期</td></tr>
+    <tr><td>403 Forbidden</td><td>已认证但无权限</td><td>普通用户访问管理员接口</td></tr>
+    <tr><td>404 Not Found</td><td>资源不存在</td><td>查不到该 id 的订单</td></tr>
+    <tr><td>409 Conflict</td><td>资源冲突</td><td>邮箱已被注册、库存不足</td></tr>
+    <tr><td>422 Unprocessable</td><td>校验失败</td><td>请求格式对但业务规则不满足</td></tr>
+    <tr><td>429 Too Many Requests</td><td>请求过频</td><td>触发限流</td></tr>
+    <tr><td>500 Internal</td><td>服务端错</td><td>未捕获的异常</td></tr>
+  </tbody>
+</table>
+<p>关键区分：</p>
+<ul>
+  <li><strong>400 vs 422</strong>：400 是请求本身格式错（语法），422 是请求合法但业务不通过（语义）。</li>
+  <li><strong>401 vs 403</strong>：401 是"你是谁？"，403 是"你能做什么？"。</li>
+  <li><strong>404 vs 409</strong>：资源<strong>不存在</strong>用 404，资源<strong>存在但状态冲突</strong>用 409。</li>
+</ul>
+
+<h2><span class="num">§3</span>统一错误响应格式</h2>
+<p>这是规范里最值钱的部分。一旦定下来，团队所有接口都遵循：</p>
+<pre>{
+  <span class="k">"code"</span>: <span class="c">"ORDER_NOT_FOUND"</span>,
+  <span class="k">"message"</span>: <span class="c">"订单 #12345 不存在"</span>,
+  <span class="k">"details"</span>: { <span class="c">"orderId"</span>: <span class="c">"12345"</span> },
+  <span class="k">"traceId"</span>: <span class="c">"a1b2c3d4"</span>
+}</pre>
+<p>四个字段各有用途：</p>
+<ul>
+  <li><code>code</code>：机器可读的错误码，前端用它做 i18n 和分支处理</li>
+  <li><code>message</code>：人类可读的消息，<strong>可以直接给用户看</strong></li>
+  <li><code>details</code>：可选的额外上下文，方便调试</li>
+  <li><code>traceId</code>：请求追踪 ID，出问题时用户报给你，你拿这个去日志查</li>
+</ul>
+<p>NestJS 实现起来很简单——一个全局 ExceptionFilter：</p>
+<pre><span class="k">@Catch</span>()
+<span class="k">export class</span> GlobalExceptionFilter <span class="k">implements</span> ExceptionFilter {
+  <span class="k">catch</span>(exception: unknown, host: ArgumentsHost) {
+    <span class="k">const</span> ctx = host.switchToHttp()
+    <span class="k">const</span> res = ctx.getResponse()
+    <span class="k">const</span> req = ctx.getRequest()
+    <span class="k">const</span> status = exception <span class="k">instanceof</span> HttpException
+      ? exception.getStatus() : 500
+    <span class="k">const</span> code = exception <span class="k">instanceof</span> BizException
+      ? exception.code : <span class="c">'INTERNAL_ERROR'</span>
+    res.status(status).json({
+      code,
+      message: exception.message,
+      traceId: req.id
+    })
+  }
+}</pre>
+
+<h2><span class="num">§4</span>分页：offset 还是 cursor</h2>
+<p>两种主流方案，区别不只是技术：</p>
+<div class="compare">
+  <div>
+    <div class="label">Offset 分页</div>
+    <pre>GET /orders?page=2&size=20</pre>
+    <p>简单，跳页方便。但<strong>大数据量下性能差</strong>（OFFSET 100000 仍要扫前 100000 行），且数据新增/删除时会出现重复或漏读。</p>
+  </div>
+  <div>
+    <div class="label">Cursor 分页</div>
+    <pre>GET /orders?cursor=xyz&limit=20</pre>
+    <p>稳定、适合无限滚动，<strong>数据变动时不会重复</strong>。但只能"下一页"，不能跳到第 100 页。</p>
+  </div>
+</div>
+<p>选择建议：</p>
+<ul>
+  <li><strong>管理后台列表</strong>（需要跳页） → offset</li>
+  <li><strong>移动端 feed / 通知流</strong>（只翻下一页） → cursor</li>
+</ul>
+
+<h2><span class="num">§5</span>URL 设计：资源即名词</h2>
+<p>几个最容易踩的坑：</p>
+<div class="compare">
+  <div>
+    <div class="label">❌ 错的写法</div>
+    <pre>POST /createOrder
+GET  /getOrderById/123
+POST /order/delete/123</pre>
+  </div>
+  <div>
+    <div class="label">✅ 对的写法</div>
+    <pre>POST /orders
+GET  /orders/123
+DELETE /orders/123</pre>
+  </div>
+</div>
+<p>URL 只描述<strong>资源</strong>，动作由 HTTP method 表达。动词绝不出现在 URL 里。</p>
+
+<h2><span class="num">§6</span>版本演进：什么时候升 v2</h2>
+<p>常见三种策略：</p>
+<ul>
+  <li><strong>URL path</strong>：<code>/api/v1/orders</code>、<code>/api/v2/orders</code>——最清晰，但每个客户端都要换 base URL。</li>
+  <li><strong>Header</strong>：<code>Accept: application/vnd.myapi.v2+json</code>——优雅但难调试。</li>
+  <li><strong>不版本，演进</strong>：保持同一 URL，只新增字段、保留旧字段兼容——成本最低，但前提是设计时留余地。</li>
+</ul>
+<p>实践建议：<strong>前期不版本</strong>，等真有破坏性变更再走 path 版本。过度设计版本号比没设计更糟。</p>
+
+<h2><span class="num">§7</span>OpenAPI：规范的可执行版本</h2>
+<p>OpenAPI（原 Swagger）是一份机器可读的 API 描述。NestJS 通过装饰器自动生成：</p>
+<pre><span class="k">import</span> { SwaggerModule, DocumentBuilder } <span class="k">from</span> '@nestjs/swagger'
+
+<span class="k">const</span> config = <span class="k">new</span> DocumentBuilder()
+  .setTitle(<span class="c">'Shop API'</span>)
+  .setVersion(<span class="c">'1.0'</span>)
+  .addBearerAuth()
+  .build()
+<span class="k">const</span> document = SwaggerModule.createDocument(app, config)
+SwaggerModule.setup(<span class="c">'/docs'</span>, app, document)</pre>
+<p>访问 <code>/docs</code> 看到完整 API 文档，前端可以直接点 "Try it out" 测试。</p>
+
+<h2><span class="num">§8</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能写一份团队 API 规范文档，包含状态码语义、错误响应结构、分页策略、URL 命名约定、版本演进方案。你能向新人解释"为什么这个错误是 409 不是 422"。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>在 shop-api 项目里集成 <code>@nestjs/swagger</code></li>
+  <li>给 Product 接口加上 <code>@ApiProperty</code> 装饰器</li>
+  <li>写一个全局 <code>GlobalExceptionFilter</code> 实现统一错误格式</li>
+  <li>访问 <code>/docs</code> 验证文档生成成功</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design">Microsoft API Design Best Practices</a> 与 <a href="https://datatracker.ietf.org/doc/html/rfc7807">RFC 7807 (Problem Details)</a> 为权威依据。OpenAPI 规范参考 <a href="https://swagger.io/specification/">官方 spec</a>。</p>
+</div>
+
+<div class="nav">
+  <a href="0003-prisma-data-layer.html">← 0003 Prisma 数据层</a>
+  <a href="0005-auth-security.html" class="next">0005 认证与安全 →</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0004 · L4 · API Design</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

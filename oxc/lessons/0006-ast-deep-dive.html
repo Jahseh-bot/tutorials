@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 6 课 · AST 深潜</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0005-rolldown-vite.html">第 5 课</a> · 第 6 课 · <a href="0007-parser-walk.html">第 7 课</a></nav>
+<p class="meta">第 6 课 · 10 分钟</p>
+
+<h1>AST 深潜</h1>
+<p class="lede">所有 oxc 工具的<strong>唯一核心数据</strong>是 AST。要读懂 oxc 源码,必须先理解它的 AST 长什么样、为什么 Identifier 要分三种、节点怎么在内存里布局。</p>
+
+<h2>AST 是什么(复习)</h2>
+<p>把一段 JS 源码解析成树。例如:</p>
+<pre><code>const x = a + b;</code></pre>
+<p>变 AST:</p>
+<pre><code>VariableDeclaration
+  └─ VariableDeclarator
+       ├─ BindingIdentifier  name="x"
+       └─ BinaryExpression  op="+"
+            ├─ IdentifierReference  name="a"
+            └─ IdentifierReference  name="b"</code></pre>
+<p>这是你写 lint / transform 规则时遍历的树。</p>
+
+<h2>oxc AST 三大特征</h2>
+
+<h3>1. Identifier 三分</h3>
+<p>estree 只有一个 <code>Identifier</code>。oxc 按 ECMAScript 规范拆成三种:</p>
+<table>
+<thead><tr><th>节点</th><th>含义</th><th>例子</th></tr></thead>
+<tbody>
+<tr><td><code>BindingIdentifier</code></td><td>声明一个名字</td><td><code>const x = ...</code> 里的 <code>x</code></td></tr>
+<tr><td><code>IdentifierReference</code></td><td>引用一个名字(读)</td><td><code>console.log(x)</code> 里的 <code>x</code></td></tr>
+<tr><td><code>IdentifierName</code></td><td>属性名 / 标签名,不进入作用域</td><td><code>obj.foo</code> 里的 <code>foo</code>、<code>label:</code></td></tr>
+</tbody>
+</table>
+
+<p>为什么这重要?你写 <code>no-unused-vars</code> 时,只想标记 <code>BindingIdentifier</code> 中"没有对应 <code>IdentifierReference</code>"的;写 <code>no-shadow</code> 时,scope 检查只对前两者有意义。estree 写法里你需要手动 <code>if (parent.type === "VariableDeclarator" &amp;&amp; parent.id === node)</code> 这种 hack,oxc 不用。</p>
+
+<h3>2. Arena 分配</h3>
+<p>普通 AST 节点用 <code>Box&lt;T&gt;</code> / <code>Rc&lt;T&gt;</code>,每次创建节点都要分配。oxc 一次性申请一大块内存(<code>oxc_allocator::Arena</code>),所有节点贴在一起:</p>
+<pre><code>// 伪代码,不是真的 oxc API
+let arena = Arena::new();
+let decl: &amp;VariableDeclaration = arena.alloc(VariableDeclaration { ... });
+let id:   &amp;BindingIdentifier  = arena.alloc(BindingIdentifier { name: "x" });
+// decl 和 id 的内存地址相邻</code></pre>
+
+<p>这带来三个收益:</p>
+<ul>
+<li><strong>分配快</strong>:arena 是 <code>bump pointer</code>,O(1) 不释放,文件结束一次性回收</li>
+<li><strong>缓存友好</strong>:相邻节点几乎同时被访问,CPU cache line 命中率高</li>
+<li><strong>无引用计数</strong>:节点用 <code>&amp;'a T</code> 借用,不需要 <code>Rc/Arc</code> 的原子操作</li>
+</ul>
+
+<p>代价:lifetime 必须串到 parser 结尾(<code>Program&lt;'a&gt;</code>),Rust 写起来比 <code>Box</code> 紧。</p>
+
+<h3>3. 生成的 visitor</h3>
+<p>oxc 用过程宏(<code>oxc_ast_visit</code>)自动生成 <code>Visit</code> 和 <code>VisitMut</code> trait。写 transform 时:</p>
+<pre><code>use oxc_ast::ast::*;
+use oxc_ast_visit::VisitMut;
+
+struct MyTransformer;
+impl&lt;'a&gt; VisitMut&lt;'a&gt; for MyTransformer {
+    fn visit_variable_declarator(&amp;mut self, decl: &amp;mut VariableDeclarator&lt;'a&gt;) {
+        // 改这个节点
+        decl.init = Some(self.something_new());
+    }
+}</code></pre>
+<p>编译器自动提供 <code>visit_program</code> / <code>visit_block</code> / <code>visit_expression</code> 等数百个方法,你只覆盖关心的。</p>
+
+<h2>怎么读 AST 节点定义</h2>
+<p>AST 定义在 <code>crates/oxc_ast/src/ast</code> 目录下,核心文件 <code>js.rs</code> 包含所有 JS 节点。看一段简化版:</p>
+<pre><code>// crates/oxc_ast/src/generated/ast_kind.rs (节选)
+pub enum AstKind {
+    Program(Program&lt;'a&gt;),
+    VariableDeclaration(VariableDeclaration&lt;'a&gt;),
+    BindingIdentifier(BindingIdentifier),
+    IdentifierReference(IdentifierReference),
+    // ... 几百个变体
+}</code></pre>
+
+<p>和 ECMAScript 规范 1:1 对应。读规范时遇到的"Static Semantics"几乎都能映射到这里的节点类型。</p>
+
+<h2>用 playground 实际看</h2>
+<p>最直观的学习方式:</p>
+<ol>
+<li>打开 <a href="https://playground.oxc.rs/">playground.oxc.rs</a></li>
+<li>在左边贴一段代码,比如:
+<pre><code>function add(a: number, b: number): number {
+  return a + b;
+}
+add(1, 2);</code></pre></li>
+<li>切到 "AST" 视图</li>
+<li>看节点的字段(<code>FunctionDeclaration.id</code> 是 <code>BindingIdentifier</code>,<code>CallExpression</code> 里 <code>add</code> 是 <code>IdentifierReference</code>)</li>
+</ol>
+
+<div class="task">
+<p><strong>打开 playground 做这件事:</strong></p>
+<ol>
+<li>访问 <a href="https://playground.oxc.rs/">playground.oxc.rs</a></li>
+<li>输入:
+<pre><code>const greet = (name) =&gt; `hello, ${name}!`;
+greet("world");</code></pre></li>
+<li>看 AST 视图,标出每个 Identifier 是哪种(三分法)</li>
+<li>改成:
+<pre><code>import { foo } from "./bar";
+foo.x = foo.y + 1;</code></pre></li>
+<li>看 import 和 member access 的 AST 差异</li>
+</ol>
+<p>做完你会形成"看到 JS 就能画出 AST"的直觉。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxc AST 的 <strong>Identifier 三分</strong>(Binding / Reference / Name)是和 estree 的最大差别。</li>
+<li><strong>Arena 分配</strong>让节点连续分布,这是 oxc 快的关键之一——读源码时会反复看到 <code>&amp;'a T</code>。</li>
+<li>写 transform 走 <strong>visitor trait</strong>(<code>VisitMut</code>),只覆盖关心的节点。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/learn/parser_in_rust/ast.html">oxc Learn: AST</a>。这一节所有概念和官方教学一致。</p>
+
+<h2>下一课</h2>
+<p>第 7 课:打开 <code>crates/oxc_parser/src/lib.rs</code>,走一遍 parser 入口,看一段 JS 怎么变成 AST。</p>
+
+<footer>
+<a href="0005-rolldown-vite.html">← 第 5 课</a> · <a href="0007-parser-walk.html">第 7 课 →</a>
+</footer>
+
+</body>
+</html>

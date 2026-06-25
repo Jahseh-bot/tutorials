@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>差距地图：从 Node.js CRUD 到企业级全栈</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink-soft: #4a4a4a;
+    --paper: #fafaf7;
+    --accent: #8b3a3a;
+    --accent-soft: #c08585;
+    --rule: #e0ddd5;
+    --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+  .lesson-tag {
+    display: inline-block;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent-soft);
+    padding: 4px 10px;
+    border-radius: 2px;
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0 0 12px;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    font-style: italic;
+    color: var(--ink-soft);
+    font-size: 1.15rem;
+    margin: 0 0 56px;
+    line-height: 1.5;
+  }
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 56px 0 20px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    letter-spacing: -0.005em;
+  }
+  h2 .num {
+    color: var(--accent);
+    font-family: -apple-system, "SF Pro Display", sans-serif;
+    font-size: 0.85rem;
+    vertical-align: super;
+    margin-right: 8px;
+    letter-spacing: 0.1em;
+  }
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 32px 0 12px;
+  }
+  p {
+    margin: 0 0 16px;
+  }
+  p.lead {
+    font-size: 1.1rem;
+    color: var(--ink);
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid var(--accent-soft);
+  }
+  a:hover {
+    background: var(--bg-soft);
+  }
+  .sidenote {
+    float: right;
+    clear: right;
+    width: 180px;
+    margin: 4px -200px 16px 16px;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    font-style: italic;
+    padding-left: 12px;
+    border-left: 2px solid var(--accent-soft);
+  }
+  @media (max-width: 900px) {
+    .sidenote { float: none; display: block; width: auto; margin: 16px 0; }
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0 32px;
+    font-size: 0.92rem;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+  }
+  thead th {
+    text-align: left;
+    font-weight: 600;
+    padding: 10px 8px;
+    border-bottom: 2px solid var(--ink);
+    color: var(--ink);
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  tbody td {
+    padding: 14px 8px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  .layer-num {
+    font-family: -apple-system, sans-serif;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  code {
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.88em;
+    background: var(--bg-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: var(--ink);
+  }
+  pre {
+    background: var(--bg-soft);
+    border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    margin: 20px 0;
+    border-radius: 2px;
+  }
+  blockquote {
+    margin: 24px 0;
+    padding: 12px 20px;
+    border-left: 3px solid var(--accent);
+    background: var(--bg-soft);
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0;
+    padding: 20px 24px;
+    background: var(--bg-soft);
+    border-radius: 4px;
+    border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  ul {
+    padding-left: 22px;
+    margin: 12px 0 16px;
+  }
+  li { margin-bottom: 6px; }
+  .path-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 24px 0;
+  }
+  .path-card {
+    border: 1px solid var(--rule);
+    padding: 14px 16px;
+    border-radius: 4px;
+    background: #fff;
+    transition: all 0.15s ease;
+  }
+  .path-card:hover {
+    border-color: var(--accent-soft);
+    transform: translateY(-1px);
+  }
+  .path-card .id {
+    font-family: -apple-system, sans-serif;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+  .path-card .title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 4px 0 2px;
+    line-height: 1.3;
+  }
+  .path-card .status {
+    font-family: -apple-system, sans-serif;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+  .path-card.current {
+    background: var(--bg-soft);
+    border-color: var(--accent-soft);
+  }
+  hr {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: 56px 0 32px;
+  }
+  .footer {
+    font-family: -apple-system, sans-serif;
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    text-align: center;
+    margin-top: 64px;
+  }
+  .footer-meta {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0001 · Gap Map</span>
+
+<h1>从 Node.js CRUD 到企业级全栈</h1>
+<p class="subtitle">看清 6 层鸿沟，你就知道自己当下站在哪里、要往哪走。</p>
+
+<h2><span class="num">§1</span>你现在的样子</h2>
+
+<p class="lead">你已经能用 Node.js 写一个能跑的 CRUD 服务——Express 起路由、连个数据库、写几个接口、调通前端。这一步你已经走过了。</p>
+
+<p>但如果你打开任何一个企业级 Node.js 项目的源码（无论是字节、阿里、美团还是国外 Vercel、Netflix），你会发现代码风格和你写的几乎不像同一种语言。原因不是别人更"高级"，而是<strong>别人在 6 个你还没系统训练过的层面上下过功夫</strong>。</p>
+
+<blockquote>这节课不教任何具体写法，只交付一张地图。每一层都是后续一节课的入口。</blockquote>
+
+<h2><span class="num">§2</span>6 层鸿沟地图</h2>
+
+<p>从"能跑"到"能上生产"，后端工程师的能力不是单点的，而是分布在 6 个相互关联的层面：</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>层</th>
+      <th>核心问题</th>
+      <th>企业级标志</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="layer-num">L1</td>
+      <td>语言与运行时</td>
+      <td>TS 严格模式、async 错误不丢、信号优雅处理</td>
+    </tr>
+    <tr>
+      <td class="layer-num">L2</td>
+      <td>框架架构</td>
+      <td>模块化、依赖注入、清晰的分层（controller/service/repository）</td>
+    </tr>
+    <tr>
+      <td class="layer-num">L3</td>
+      <td>数据层</td>
+      <td>Schema as Code、迁移策略、事务边界、索引设计</td>
+    </tr>
+    <tr>
+      <td class="layer-num">L4</td>
+      <td>API 契约</td>
+      <td>统一错误格式、分页标准、版本演进、OpenAPI 文档</td>
+    </tr>
+    <tr>
+      <td class="layer-num">L5</td>
+      <td>横切关注点</td>
+      <td>鉴权/授权、结构化日志、限流、缓存、安全头</td>
+    </tr>
+    <tr>
+      <td class="layer-num">L6</td>
+      <td>生产交付</td>
+      <td>容器化、健康检查、优雅停机、可观测性、CI/CD</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>6 层不是按"重要性"排序，而是按"你遇到问题的早晚"排序。一个新入职的工程师，先在 L1/L2 写代码，在 L3/L4 设计数据和服务边界，在 L5 写横切逻辑，最后在 L6 把服务送到生产环境。</p>
+
+<div class="sidenote">CRUD 教程通常只覆盖 L2 的一小部分 + L3 的最浅层。剩下 5 层都得自己补。</div>
+
+<h2><span class="num">§3</span>每一层的"血泪现场"</h2>
+
+<p>只看名词不够。每一层都有它在生产环境对应的"翻车现场"。你不需要现在解决它们，但要先认识它们。</p>
+
+<h3>L1 · 语言与运行时</h3>
+<p>一个经典的"上线就炸"：你写了一个同步读取大文件的函数，事件循环被卡住，所有请求超时。HTTP 接口能跑，不代表你懂 Node.js 的运行模型。<code>process.on('SIGTERM')</code> 没人监听，K8s 滚动更新时请求被腰斩，事务写到一半。</p>
+
+<h3>L2 · 框架架构</h3>
+<p>5000 行的 <code>app.ts</code>，所有逻辑塞在一个文件里。一个新功能改了 12 处地方，每处都看起来像"碰一下就好"。三个月后没人敢动这块代码。</p>
+
+<h3>L3 · 数据层</h3>
+<p>商品列表页加载要 8 秒，因为列表里嵌了商家信息，商家信息嵌了店主信息，每次都 N+1 查询。或者：迁移脚本在生产执行了一半挂了，没人知道回滚到哪。</p>
+
+<h3>L4 · API 契约</h3>
+<p>前端同事找你："你们接口的 422 错误到底什么时候返回？"你回："看心情。"——错误码没规范、错误响应结构每个接口不一样、分页有的用 offset 有的用 cursor。</p>
+
+<h3>L5 · 横切关注点</h3>
+<p>线上出 bug，查日志只有 <code>console.log('error', err)</code>，找不到是哪个请求、哪个用户、哪条 trace。一个没做限流的接口被脚本小子一刷，数据库连接池被打满，整个服务挂了。</p>
+
+<h3>L6 · 生产交付</h3>
+<p>代码在本地跑得好好的，上线后第一晚宕机。运维问："健康检查端点呢？"——没有。"可以滚动升级吗？"——一升级请求就 502，因为旧进程还没处理完就被杀掉了。</p>
+
+<h2><span class="num">§4</span>你的前端技能能复用多少</h2>
+
+<p>好消息：你不是从零开始。前端多年的训练在后端几乎全部用得上：</p>
+
+<ul>
+  <li><strong>TypeScript 严格模式</strong>：后端要求的 TS 比前端更严，但你的肌肉记忆已经在了。</li>
+  <li><strong>Vuex/Pinia 的 module 划分</strong> → 对应 NestJS 的 module。你已经懂"按业务切分状态"的思路。</li>
+  <li><strong>Vue Router 的导航守卫</strong> → 对应 NestJS 的 Guard。你懂"在请求到达业务前先做权限判断"的模式。</li>
+  <li><strong>axios interceptor</strong> → 对应后端 middleware/ interceptor。错误统一处理你已经写过一遍。</li>
+  <li><strong>REST 调用</strong>：你一直在"消费"REST API，现在你要"生产"REST API。视角反转，理解会立刻更深。</li>
+  <li><strong>错误边界</strong>：前端 try-catch、错误边界 → 后端 exception filter。逻辑本质相同。</li>
+</ul>
+
+<p>前端工程师转后端真正的难点<strong>不是语言，是新一层</strong>：并发、进程、IO、数据库事务、部署。这些是"操作系统 + 数据库"领域，前端几乎碰不到。</p>
+
+<h2><span class="num">§5</span>学习路径</h2>
+
+<p>接下来的 7 节课，每节攻一层。每节都不长，但每节都会给你一个可以写进简历、或者明天上班就能用的具体能力。</p>
+
+<div class="path-grid">
+  <div class="path-card current">
+    <div class="id">0001</div>
+    <div class="title">差距地图</div>
+    <div class="status">← 当前</div>
+  </div>
+  <a href="0002-nestjs-architecture.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0002</div>
+    <div class="title">NestJS 架构基础</div>
+    <div class="status">L1 + L2</div>
+  </a>
+  <a href="0003-prisma-data-layer.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0003</div>
+    <div class="title">Prisma 数据层</div>
+    <div class="status">L3</div>
+  </a>
+  <a href="0004-api-design.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0004</div>
+    <div class="title">API 设计规范</div>
+    <div class="status">L4</div>
+  </a>
+  <a href="0005-auth-security.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0005</div>
+    <div class="title">认证与安全</div>
+    <div class="status">L5 (上)</div>
+  </a>
+  <a href="0006-observability.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0006</div>
+    <div class="title">可观测性</div>
+    <div class="status">L5 (下)</div>
+  </a>
+  <a href="0007-cache-queue.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0007</div>
+    <div class="title">缓存与队列</div>
+    <div class="status">L5 (深)</div>
+  </a>
+  <a href="0008-production.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0008</div>
+    <div class="title">生产交付</div>
+    <div class="status">L6</div>
+  </a>
+  <a href="0009-modular-monolith-ddd.html" class="path-card" style="text-decoration:none;color:inherit;display:block">
+    <div class="id">0009</div>
+    <div class="title">模块化单体与 DDD</div>
+    <div class="status">进阶</div>
+  </a>
+</div>
+
+<h2><span class="num">§6</span>本课交付的胜利</h2>
+
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你不再需要用"我写过 Node.js"来描述自己，而是能用"我在 L1~L6 这 6 层里，当前已掌握 X 层、正在攻克 Y 层"来精准描述自己的位置。这个语言会改变你和同事、面试官的对话质量。</p>
+</div>
+
+<h3>请你做一件事</h3>
+<p>合上浏览器，对照上面的 6 层表格，依次问自己："这一层，我能不能不查文档讲 5 分钟？"把答案发给我。</p>
+
+<p>这决定了我们下一节从哪开始——如果 L1 和 L2 你都清楚，我们就跳到 L3 数据层；如果 L1 你还有盲区（比如说不清 event loop），我们会先在 L1 扎一下。</p>
+
+<hr>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课的"企业级"标准来源于 <a href="https://github.com/goldbergyoni/nodebestpractices">Node.js Best Practices</a>——这是 Node.js 生态最被认可的实践清单，10 万+ star，每条都标注成熟度。后续每一节都会引用其中的具体章节。</p>
+</div>
+
+<h3>和老师对话</h3>
+<p>任何不清楚的地方直接问。常见问题：</p>
+<ul>
+  <li>"L1 里某项我之前没意识到，这正常吗？"</li>
+  <li>"我们的项目其实用了 Egg/Express/Koa，不换 NestJS 行不行？"</li>
+  <li>"6 层里我最强的是 L2，最弱的是 L3，下一节能直接从 L3 开始吗？"</li>
+  <li>"我们公司用的是 MySQL 不是 PostgreSQL，对路径有影响吗？"</li>
+</ul>
+
+<div class="footer">
+  <div>Lesson 0001 · Gap Map</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

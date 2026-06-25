@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 10 课 · minifier:压缩与混淆</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0009-transformer-codegen.html">第 9 课</a> · 第 10 课 · <a href="0011-rust-with-oxc.html">第 11 课</a></nav>
+<p class="meta">第 10 课 · 8 分钟</p>
+
+<h1>minifier</h1>
+<p class="lede">minifier 把源码压成最小体积——删没用的代码、算常量、把长名字变短名字。oxc-minifier 还在 Alpha,但 API 已经稳定。这一课讲它做什么、什么时候能上生产、什么时候该继续用 esbuild/Terser。</p>
+
+<h2>minifier 的三类工作</h2>
+
+<h3>1. 死代码消除(DCE)</h3>
+<p>永远跑不到的代码,删掉:</p>
+<pre><code>// 输入
+if (false) {
+  console.log("永远不执行");
+}
+function unused() { return 1; }
+// (假设 unused 没有任何引用)
+
+// 输出
+// 全部删除</code></pre>
+
+<p>实现靠 CFG(上一课):遍历所有基本块,从入口开始做"可达性分析",不可达的删掉。</p>
+
+<h3>2. 常量折叠(constant folding)</h3>
+<p>编译期能算出来的表达式,直接算成值:</p>
+<pre><code>// 输入
+const x = 1 + 2 * 3;
+if ("abc" + "def" === "abcdef") { /* ... */ }
+
+// 输出
+const x = 7;
+if (true) { /* ... */ }</code></pre>
+
+<p>进一步,常量传播:把 <code>const x = 7</code> 后面所有 <code>x</code> 替换成 <code>7</code>。</p>
+
+<h3>3. 名字混淆(mangling)</h3>
+<p>本地变量、函数参数改成 <code>a</code>、<code>b</code>、<code>aa</code>:</p>
+<pre><code>// 输入
+function calculateTotal(items, taxRate) {
+  let sum = 0;
+  for (const item of items) {
+    sum += item.price;
+  }
+  return sum * (1 + taxRate);
+}
+
+// 输出
+function a(b, c) {
+  let d = 0;
+  for (const e of b) d += e.price;
+  return d * (1 + c);
+}</code></pre>
+
+<p>实现靠 <code>oxc_mangler</code> crate。它读 scope 信息,只在不冲突的前提下改短名字。导出名字(<code>export function</code>)和全局对象属性<strong>不改</strong>。</p>
+
+<h2>oxc-minifier 的状态</h2>
+
+<table>
+<thead><tr><th>特性</th><th>oxc-minifier</th><th>esbuild</th><th>Terser</th></tr></thead>
+<tbody>
+<tr><td>DCE</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>常量折叠</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Mangling</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>条件 / 死分支消除</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>语法降级(可选链合并)</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Tree-shaking 跨模块</td><td>✅(在 Rolldown)</td><td>有限</td><td>有限</td></tr>
+<tr><td>极限压缩(compress pass ×2)</td><td>⏳ Alpha</td><td>✅</td><td>✅</td></tr>
+<tr><td>源码混淆(控制流平坦化)</td><td>❌</td><td>❌</td><td>❌(用 javascript-obfuscator)</td></tr>
+</tbody>
+</table>
+
+<p><strong>当前判断</strong>:</p>
+<ul>
+<li>Rolldown 内置的 minify 已经能用于<strong>绝大多数生产构建</strong>——80% 项目 OK</li>
+<li>需要极限压缩(每个 KB 都算钱的场景):继续 Terser</li>
+<li>oxc-minifier 还在补"第二次 compress pass"——按 ESBuild 的策略,跑两遍 fold 能多压 5–10%</li>
+</ul>
+
+<h2>怎么用</h2>
+<h3>A. 在 Rolldown 里(默认走 oxc-minifier)</h3>
+<pre><code>// rolldown.config.js
+export default {
+  minify: true,    // 生产构建 minify
+  // 内部用 oxc-minifier
+};</code></pre>
+
+<h3>B. 独立 oxc-minifier CLI</h3>
+<p>(2026 仍在补,2025 起有实验性 <code>oxminify</code> 命令)</p>
+
+<h3>C. Rust 内嵌</h3>
+<pre><code>use oxc_minifier::Minifier;
+use oxc_minifier::MinifierOptions;
+
+let minifier = Minifier::new(MinifierOptions {
+    mangle: true,
+    compress: true,
+    remove_dead_code: true,
+});
+let minified = minifier.minify(&amp;program);</code></pre>
+
+<h2>什么时候<strong>不要</strong>切</h2>
+<ul>
+<li>对产物体积极其敏感(移动端 H5、SDK 包):继续 Terser</li>
+<li>代码里有大量 dynamic property access(<code>obj[someKey]</code>),mangling 容易误伤</li>
+<li>依赖 mangling 后报错的第三方代码(虽然理论上不该发生)</li>
+</ul>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>minifier 三件套:<strong>DCE + 常量折叠 + mangling</strong>。oxc-minifier 都做。</li>
+<li>80% 的项目已经可以上,极限压缩场景继续 Terser。</li>
+<li>Rolldown 默认走 oxc-minifier,不用单独配。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage/minifier/overview.html">oxc Minifier 文档</a>。具体 pass 看 <a href="https://github.com/oxc-project/oxc/tree/main/crates/oxc_minifier">oxc_minifier 源码</a>。</p>
+
+<h2>下一课</h2>
+<p>第 11 课:用 Rust 写一个真实的小程序——parse 一段 JS 并打印 AST。</p>
+
+<footer>
+<a href="0009-transformer-codegen.html">← 第 9 课</a> · <a href="0011-rust-with-oxc.html">第 11 课 →</a>
+</footer>
+
+</body>
+</html>

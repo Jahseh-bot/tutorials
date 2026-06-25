@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0002-react-native-expo-project: 用 Expo 进入 RN：先搭项目，不先碰原生工程</title>
+  <style>
+  :root {
+    color-scheme: light;
+    --ink: #18212a;
+    --muted: #5a6570;
+    --line: #d7dee5;
+    --paper: #fffdf8;
+    --surface: #ffffff;
+    --soft: #edf6f4;
+    --accent: #0f766e;
+    --accent-2: #8b5e34;
+    --bad: #9f2d20;
+    --good: #146c43;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 44px 22px 72px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 28px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.12; letter-spacing: 0; }
+  h2 { margin: 34px 0 12px; font-size: 22px; line-height: 1.25; letter-spacing: 0; }
+  h3 { margin: 0 0 10px; font-size: 16px; line-height: 1.3; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  .lede { max-width: 760px; color: var(--muted); font-size: 18px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; color: var(--muted); font-size: 14px; }
+  .pill { border: 1px solid var(--line); background: var(--surface); padding: 4px 9px; border-radius: 999px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 18px 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .flow { display: grid; gap: 10px; margin: 16px 0; }
+  .step { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .label { color: var(--accent); font-weight: 750; }
+  pre { overflow-x: auto; margin: 0; padding: 14px; border-radius: 7px; background: var(--code); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); margin-top: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { background: var(--soft); color: #254d48; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  .quiz { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  button { min-height: 44px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 10px 12px; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 3px solid #94d5cc; outline-offset: 2px; }
+  .feedback { min-height: 28px; margin-top: 12px; font-weight: 650; }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .callout { margin-top: 22px; padding: 16px 18px; border-left: 4px solid var(--accent); background: var(--soft); }
+  .sources { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .next { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; font-size: 14px; }
+  @media (max-width: 720px) {
+    main { padding: 32px 16px 56px; }
+    h1 { font-size: 28px; }
+    .grid, .choices { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 1fr; }
+    .next { flex-direction: column; }
+  }
+  @media print {
+    body { background: white; }
+    main { padding: 24px; }
+    nav, button, .next { display: none; }
+    .quiz, .panel { break-inside: avoid; }
+    a { color: black; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <nav><a href="../index.html">课程目录</a> / React Native</nav>
+    <header>
+      <h1>用 Expo 进入 RN：先搭项目，不先碰原生工程</h1>
+      <p class="lede">React Native 官方现在建议新项目从框架开始，Expo 是最常见入口。对前端开发者来说，它的价值是把路由、构建、原生能力和预览流程先收拢起来。</p>
+      <div class="meta">
+        <span class="pill">React Native</span>
+        <span class="pill">7 分钟</span>
+        <span class="pill">目标：能说清楚为什么新 RN 项目通常先从 Expo 开始，以及项目里哪些东西不是普通 Vite Web 项目。</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. 本节抓住什么</h2>
+      <p>能说清楚为什么新 RN 项目通常先从 Expo 开始，以及项目里哪些东西不是普通 Vite Web 项目。</p>
+      <div class="flow">
+      <div class="step">
+        <div class="label">Expo Framework</div>
+        <div>提供项目脚手架、开发工具、通用原生模块和构建服务入口。</div>
+      </div>
+      <div class="step">
+        <div class="label">Expo Router</div>
+        <div>基于文件的路由，把移动端页面组织成可导航结构。</div>
+      </div>
+      <div class="step">
+        <div class="label">Native runtime</div>
+        <div>你写 TS，但运行目标是原生 App、模拟器、真机或 Web。</div>
+      </div>
+      <div class="step">
+        <div class="label">EAS</div>
+        <div>Expo Application Services，负责构建、提交、更新等发布链路。</div>
+      </div></div>
+    </section>
+
+    <section>
+      <h2>2. 从你已有的前端经验迁移</h2>
+      <div class="grid">
+        <div class="panel">
+          <h3>创建项目</h3>
+          <pre><code>npx create-expo-app@latest
+cd your-app
+npx expo start</code></pre>
+        </div>
+        <div class="panel">
+          <h3>路由心智</h3>
+          <pre><code>app/
+  _layout.tsx
+  index.tsx
+  settings.tsx
+
+// 文件结构不是装饰，它就是导航图。</code></pre>
+        </div>
+      </div>
+      <div class="callout"><strong>判断规则：</strong>RN 初学阶段不要急着管理 iOS/Android 原生目录。先把屏幕、路由、状态和设备预览跑通。</div>
+    </section>
+
+    <section>
+      <h2>3. 快速检索练习</h2>
+      <p>新 RN 项目里，哪个入口最适合先降低原生工程成本？</p>
+      <div class="quiz" data-answer="Expo" data-good="正确。Expo 把常见原生能力和工程流程先整合起来。" data-bad="再想一下：这里问的是 RN 生态里的项目框架入口。">
+        <div class="choices" role="group" aria-label="retrieval quiz">
+          <button type="button" data-choice="Expo">Expo</button>
+<button type="button" data-choice="Vite">Vite</button>
+<button type="button" data-choice="Rust">Rust</button>
+<button type="button" data-choice="Dart">Dart</button>
+        </div>
+        <div class="feedback" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. 下一步实践</h2>
+      <p>把本节的判断规则写到你自己的项目笔记里，然后打开主资料读 5 分钟。遇到不清楚的地方，直接问我，我会按当前学习记录继续接下去。</p>
+      <p>配套参考：<a href="../reference/0001-cross-platform-runtime-map.html">跨端运行时地图</a>、<a href="../reference/0004-runtime-decision-matrix.html">选择矩阵</a>。</p>
+    </section>
+
+    <div class="next">
+      <span><a href="./0001-react-native-core-components.html">上一节：React Native</a></span>
+      <span><a href="./0003-react-native-layout-style-input.html">下一节：React Native</a></span>
+    </div>
+
+    <footer class="sources">
+      <p>主资料：</p>
+      <ul><li><a href="https://reactnative.dev/docs/environment-setup">React Native: Get Started</a></li>
+<li><a href="https://docs.expo.dev/">Expo Documentation</a></li>
+<li><a href="https://docs.expo.dev/tutorial/create-your-first-app/">Expo: Create your first app</a></li>
+<li><a href="https://docs.expo.dev/router/introduction/">Expo Router</a></li></ul>
+    </footer>
+  </main>
+  <script>
+    const quiz = document.querySelector(".quiz");
+    const feedback = quiz.querySelector(".feedback");
+    quiz.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-choice]");
+      if (!button) return;
+      const correct = button.dataset.choice === quiz.dataset.answer;
+      feedback.className = "feedback " + (correct ? "good" : "bad");
+      feedback.textContent = correct ? quiz.dataset.good : quiz.dataset.bad;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>参考 · oxlint 规则速查</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.85rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.4rem 0.5rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:bold;font-style:normal;background:#f4ecd8;}
+  code.r{color:var(--accent);}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+  .small{font-size:0.85rem;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="../lessons/0002-oxlint-essentials.html">第 2 课</a> · 参考</nav>
+<p class="meta">参考文档 · 速查</p>
+
+<h1>oxlint 规则速查</h1>
+<p>oxlint 内置 200+ 规则,按 category 分组。本表列出最常用的项目会用到的规则。<strong>完整列表</strong>见 <a href="https://oxc.rs/docs/guide/usage/oxlint/rules.html">官方规则页</a>。</p>
+
+<h2>六个 categories</h2>
+<table>
+<thead><tr><th>Category</th><th>意图</th><th>推荐级别</th></tr></thead>
+<tbody>
+<tr><td><code>correctness</code></td><td>几乎肯定是 bug</td><td>error</td></tr>
+<tr><td><code>suspicious</code></td><td>代码气味</td><td>error / warn</td></tr>
+<tr><td><code>perf</code></td><td>性能隐患</td><td>warn</td></tr>
+<tr><td><code>style</code></td><td>风格统一</td><td>warn / off</td></tr>
+<tr><td><code>restriction</code></td><td>强制某些写法</td><td>off(团队约定后开)</td></tr>
+<tr><td><code>nursery</code></td><td>新规则,可能误报</td><td>off(项目级 enable)</td></tr>
+</tbody>
+</table>
+
+<h2>correctness(必开)</h2>
+<table>
+<thead><tr><th>规则</th><th>作用</th><th>原 ESLint 对应</th></tr></thead>
+<tbody>
+<tr><td><code class="r">no-unused-vars</code></td><td>未使用的变量/导入/参数</td><td>no-unused-vars</td></tr>
+<tr><td><code class="r">no-undef</code></td><td>引用未声明的全局</td><td>no-undef</td></tr>
+<tr><td><code class="r">no-unreachable</code></td><td>return 之后的代码</td><td>no-unreachable</td></tr>
+<tr><td><code class="r">no-dupe-keys</code></td><td>对象字面量重复 key</td><td>no-dupe-keys</td></tr>
+<tr><td><code class="r">no-const-assign</code></td><td>给 const 重新赋值</td><td>no-const-assign</td></tr>
+<tr><td><code class="r">no-empty</code></td><td>空块</td><td>no-empty</td></tr>
+<tr><td><code class="r">eqeqeq</code></td><td>强制 ===</td><td>eqeqeq</td></tr>
+<tr><td><code class="r">no-compare-neg-zero</code></td><td>和 -0 比较</td><td>no-compare-neg-zero</td></tr>
+<tr><td><code class="r">use-isnan</code></td><td>必须 isNaN(x),不能 x === NaN</td><td>use-isnan</td></tr>
+<tr><td><code class="r">no-self-assign</code></td><td>x = x</td><td>no-self-assign</td></tr>
+</tbody>
+</table>
+
+<h2>suspicious(建议开)</h2>
+<table>
+<thead><tr><th>规则</th><th>作用</th><th>原 ESLint 对应</th></tr></thead>
+<tbody>
+<tr><td><code class="r">no-console</code></td><td>禁用 console</td><td>no-console</td></tr>
+<tr><td><code class="r">no-debugger</code></td><td>禁用 debugger</td><td>no-debugger</td></tr>
+<tr><td><code class="r">no-duplicate-imports</code></td><td>合并同名 import</td><td>no-duplicate-imports</td></tr>
+<tr><td><code class="r">no-ex-assign</code></td><td>catch 里别重新赋值 e</td><td>no-ex-assign</td></tr>
+<tr><td><code class="r">no-async-promise-executor</code></td><td>Promise 构造器不能 async</td><td>no-async-promise-executor</td></tr>
+<tr><td><code class="r">no-misleading-character-class</code></td><td>正则里奇怪的 unicode 字符</td><td>no-misleading-character-class</td></tr>
+<tr><td><code class="r">no-prototype-builtins</code></td><td>obj.hasOwnProperty(...) 改 Object.prototype.hasOwnProperty.call</td><td>no-prototype-builtins</td></tr>
+<tr><td><code class="r">no-regex-spaces</code></td><td>正则里多个连续空格</td><td>no-regex-spaces</td></tr>
+<tr><td><code class="r">no-sparse-arrays</code></td><td>稀疏数组 [1,,3]</td><td>no-sparse-arrays</td></tr>
+<tr><td><code class="r">no-unused-labels</code></td><td>未使用的 label</td><td>no-unused-labels</td></tr>
+</tbody>
+</table>
+
+<h2>perf(性能隐患)</h2>
+<table>
+<thead><tr><th>规则</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><code class="r">no-accumulating-spread</code></td><td>[...a, ...b] 在循环里累积</td></tr>
+<tr><td><code class="r">no-async-iterator</code></td><td>async iterator 性能差</td></tr>
+<tr><td><code class="r">no-for-in-array</code></td><td>for...in 遍历数组</td></tr>
+<tr><td><code class="r">no-useless-rename</code></td><td>import { x as x }</td></tr>
+<tr><td><code class="r">prefer-array-index-of</code></td><td>indexOf 比 findIndex 略快</td></tr>
+</tbody>
+</table>
+
+<h2>style(风格)</h2>
+<table>
+<thead><tr><th>规则</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><code class="r">prefer-const</code></td><td>不变就用 const</td></tr>
+<tr><td><code class="r">prefer-template</code></td><td>用模板字符串而非 + 拼接</td></tr>
+<tr><td><code class="r">prefer-arrow-callback</code></td><td>回调函数用箭头</td></tr>
+<tr><td><code class="r">no-var</code></td><td>禁用 var</td></tr>
+<tr><td><code class="r">object-shorthand</code></td><td>{ x: x } → { x }</td></tr>
+<tr><td><code class="r">quote-props</code></td><td>统一对象 key 引号</td></tr>
+<tr><td><code class="r">arrow-body-style</code></td><td>单行箭头不加大括号</td></tr>
+</tbody>
+</table>
+
+<h2>restriction(强约束,默认关)</h2>
+<table>
+<thead><tr><th>规则</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><code class="r">no-restricted-imports</code></td><td>禁止某些 import</td></tr>
+<tr><td><code class="r">no-restricted-globals</code></td><td>禁止某些全局变量</td></tr>
+<tr><td><code class="r">no-restricted-syntax</code></td><td>禁止某些 AST 节点</td></tr>
+</tbody>
+</table>
+
+<p>这三条<strong>不是 bug 检查</strong>,而是"团队代码规范"。开之前确认团队同意,不要一上来全开。</p>
+
+<h2>nursery(新规则,谨慎开)</h2>
+<p>nursery 是 oxlint 实验性规则的"暂存区"。规则可能在 1–2 个版本后改成默认开 / 改成 correctness / 删除。开之前看 <a href="https://oxc.rs/docs/guide/usage/oxlint/rules.html">changelog</a>。</p>
+
+<h2>Plugin 速查</h2>
+<p>在 <code>plugins</code> 字段写名字即可,不需要 npm install:</p>
+<table>
+<thead><tr><th>Plugin</th><th>规则数(约)</th><th>常见规则</th></tr></thead>
+<tbody>
+<tr><td><code>react</code></td><td>50+</td><td>react/jsx-key, react/no-array-index-key, react/jsx-no-useless-fragment</td></tr>
+<tr><td><code>react-perf</code></td><td>10+</td><td>react-perf/jsx-no-jsx-as-prop</td></tr>
+<tr><td><code>typescript</code></td><td>60+</td><td>typescript/no-explicit-any, typescript/consistent-type-imports</td></tr>
+<tr><td><code>import</code></td><td>30+</td><td>import/no-cycle, import/order, import/no-default-export</td></tr>
+<tr><td><code>jsx-a11y</code></td><td>40+</td><td>jsx-a11y/alt-text, jsx-a11y/click-events-have-key-events</td></tr>
+<tr><td><code>nextjs</code></td><td>10+</td><td>@next/next/no-img-element</td></tr>
+<tr><td><code>promise</code></td><td>20+</td><td>promise/always-return, promise/no-callback-in-promise</td></tr>
+<tr><td><code>vitest</code></td><td>30+</td><td>vitest/no-disabled-tests</td></tr>
+<tr><td><code>jest</code></td><td>50+</td><td>jest/expect-expect</td></tr>
+<tr><td><code>unicorn</code></td><td>100+</td><td>unicorn/prefer-array-some, unicorn/no-null</td></tr>
+</tbody>
+</table>
+
+<h2>迁移自 ESLint 的常见对应</h2>
+<table>
+<thead><tr><th>ESLint 习惯</th><th>oxlint 对应</th></tr></thead>
+<tbody>
+<tr><td><code>extends: "eslint:recommended"</code></td><td>默认 categories</td></tr>
+<tr><td><code>extends: "plugin:react/recommended"</code></td><td><code>"plugins": ["react"]</code></td></tr>
+<tr><td><code>extends: "plugin:@typescript-eslint/recommended"</code></td><td><code>"plugins": ["typescript"]</code></td></tr>
+<tr><td><code>extends: "airbnb"</code></td><td>手动开 style + restriction</td></tr>
+<tr><td><code>extends: "next/core-web-vitals"</code></td><td><code>"plugins": ["nextjs", "react", "react-perf"]</code></td></tr>
+<tr><td><code>"no-restricted-imports": ["lodash"]</code></td><td>同名字段,语法相同</td></tr>
+</tbody>
+</table>
+
+<h2>常用 CLI 组合</h2>
+<pre><code># 日常开发
+oxlint
+
+# CI(标准)
+oxlint --format=github
+
+# 自动修
+oxlint --fix
+
+# 找规则冲突(列出被开启的规则)
+oxlint --rules
+
+# 只跑指定规则
+oxlint --rule "no-unused-vars:error" --rule "eqeqeq:error"
+
+# 看每个规则耗时(性能调优)
+oxlint --timing
+
+# 不输出 emoji / 颜色
+oxlint --no-fancy</code></pre>
+
+<hr>
+
+<footer>
+本速查表是参考。规则可能随时增减,以 <a href="https://oxc.rs/docs/guide/usage/oxlint/rules.html">oxc 官方</a> 为准。<br>
+<a href="../lessons/0001-oxlint-essentials.html">← 回到课程</a>
+</footer>
+
+</body>
+</html>

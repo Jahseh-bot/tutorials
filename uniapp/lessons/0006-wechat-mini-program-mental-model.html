@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L6 · 微信小程序端的心智模型</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px} .diagram{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--rule);border-radius:4px;padding:18px;white-space:pre;overflow-x:auto;line-height:1.5;margin:18px 0 24px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0006 · 知识 · 预计 13 分钟</p>
+
+<h1>微信小程序端的心智模型</h1>
+<p class="lede">很多 uniapp 跨端 bug,根因都是"用 web 思维写小程序"。这一节帮你把 web 思维切换成小程序思维——这是写好 uniapp 小程序端最值钱的能力。</p>
+
+<h2>1. 核心差异:双线程架构</h2>
+
+<p>Web 是<strong>单线程</strong>(JS 引擎 + 渲染都在主线程)。小程序是<strong>双线程</strong>:</p>
+
+<div class="diagram">
+┌─────────────────────────┐     ┌─────────────────────────┐
+│  逻辑层 (JSCore / V8)    │     │  视图层 (WebView/Render) │
+│  · 运行 JS 代码          │     │  · 渲染 wxml             │
+│  · 业务逻辑、数据处理     │     │  · 处理事件              │
+│  · 不能操作 DOM           │ ←→ │  · 跑 wxs               │
+│  · 不能用 window.*       │     │  · 不能直接调 JS 函数     │
+└─────────────────────────┘     └─────────────────────────┘
+         ↑                                  ↑
+         └──── 跨线程通信: setData / 事件 ────┘</div>
+
+<p><strong>这意味着什么</strong>:</p>
+<ul>
+  <li><span class="warn">❌</span> 不能用 <code>document.querySelector</code>、<code>window.addEventListener</code>、<code>localStorage</code> 直接调——这些都该走 <code>uni.*</code></li>
+  <li><span class="warn">❌</span> 数据变更 → 视图更新,要"过桥"——这条桥就是 <code>setData</code>(vue 里你感受不到,但编译器在帮你做)</li>
+  <li><span class="ok">✅</span> 复杂动画/手势可以放 <strong>wxs</strong>(视图层跑的 JS,跟逻辑层走不同通信),性能比 JS 强几倍</li>
+</ul>
+
+<h2>2. 编译产物长啥样</h2>
+
+<p>编完 <code>pnpm build:mp-weixin</code> 后,产物在 <code>dist/build/mp-weixin</code>。你会看到:</p>
+
+<pre><code>dist/build/mp-weixin/
+├── app.js                  # 启动文件(从 main.ts 编译)
+├── app.json                # 应用配置(从 manifest.json + pages.json 合成)
+├── app.wxss                # 全局样式
+├── pages/index/index.{wxml,js,wxss,json}   # 每个 .vue 编译成 4 个文件
+├── pages/index/index.json  # 页面配置(从 pages.json 单项)
+├── common/                 # vendor.js(全部 npm 依赖打包)
+├── static/                 # 静态资源
+└── project.config.json     # 给微信开发者工具用</code></pre>
+
+<p><strong>关键观察</strong>:一个 <code>.vue</code> 编译成 4 个文件——<code>wxml</code>(模板)、<code>js</code>(逻辑)、<code>wxss</code>(样式)、<code>json</code>(页面配置)。所以你看到的"小程序的页面"和"vue 组件"不是 1:1,中间有个翻译层。</p>
+
+<h2>3. 那些"我以为可以,其实不行"的事</h2>
+
+<table>
+  <tr><th>想做</th><th>小程序真能?</th><th>该用</th></tr>
+  <tr><td>用 <code>localStorage</code></td><td>❌</td><td><code>uni.setStorageSync</code></td></tr>
+  <tr><td>直接 <code>import 'lodash'</code></td><td>⚠ 只能引纯 JS 无依赖的包</td><td>用 <code>lodash-es</code> 的单独函数,或换 <code>dayjs</code></td></tr>
+  <tr><td>用 <code>document.getElementById</code></td><td>❌</td><td>用 ref + 组件</td></tr>
+  <tr><td>用 <code>window.onresize</code></td><td>❌</td><td><code>uni.onWindowResize</code></td></tr>
+  <tr><td>在 <code>style</code> 里写 <code>* { box-sizing }</code></td><td>❌ wxss 不支持通配</td><td>显式列</td></tr>
+  <tr><td>动画用 <code>requestAnimationFrame</code></td><td>⚠ 行为有差异</td><td>用 <code>uni.createAnimation</code> 或 wxs</td></tr>
+  <tr><td>用 <code>v-html</code> 渲染富文本</td><td>❌</td><td><code>rich-text</code> 组件(传 nodes 数组)</td></tr>
+  <tr><td>用 <code>filter: blur(10px)</code></td><td>⚠ 老基础库不支持</td><td>检查基础库版本</td></tr>
+</table>
+
+<h2>4. wxs:视图层的小 JS</h2>
+
+<p>有些场景——手势识别、复杂动画、列表过滤——把逻辑放逻辑层性能不行(过桥太频繁)。<strong>wxs</strong> 是在视图层跑的小 JS,跟逻辑层是<strong>独立通信</strong>。</p>
+
+<pre><code>// filter.wxs
+var filter = function(list, keyword) {
+  return list.filter(function(item) {
+    return item.name.indexOf(keyword) &gt; -1
+  })
+}
+module.exports = { filter: filter }</code></pre>
+
+<pre><code>&lt;!-- 模板里用 wxs --&gt;
+&lt;wxs module="filter" src="./filter.wxs" /&gt;
+&lt;view wx:for="{{ filter.filter(list, keyword) }}"&gt;{{ item.name }}&lt;/view&gt;</code></pre>
+
+<p>在 uniapp 里,wxs 需要条件编译包裹(<code>#ifdef MP-WEIXIN</code>),否则其他端会报错。</p>
+
+<h2>5. 分包:突破 2M 主包限制</h2>
+
+<p>微信小程序主包不能超过 2MB,总包 20MB。超了就用<strong>分包预加载</strong>:</p>
+
+<pre><code>// manifest.json → mp-weixin
+{
+  "optimization": { "subPackages": true }
+}
+
+// pages.json
+{
+  "subPackages": [
+    { "root": "pages/shop", "pages": [{ "path": "list" }, { "path": "detail" }] }
+  ],
+  "preloadRule": {
+    "pages/index/index": { "network": "all", "packages": ["pages/shop"] }
+  }
+}</code></pre>
+
+<h2>6. 登录 & 用户信息:三套 API,各管各的</h2>
+
+<table>
+  <tr><th>API</th><th>用途</th><th>注意</th></tr>
+  <tr><td><code>uni.login</code></td><td>拿 <code>code</code>,换 <code>openid</code></td><td>code 5 分钟过期,只能换一次</td></tr>
+  <tr><td><code>uni.getUserProfile</code></td><td>拿用户头像/昵称(需用户点按钮)</td><td>2021 年后强制要求用户主动触发</td></tr>
+  <tr><td><code>uni.checkSession</code></td><td>检查登录态是否过期</td><td>必查,不要假设登录态有效</td></tr>
+  <tr><td><code>uni.getUserInfo</code></td><td>⚠ 已废弃,只能拿匿名信息</td><td>不要在新代码里用</td></tr>
+</table>
+
+<h2>7. 调试技巧</h2>
+
+<ul>
+  <li>编译产物 <code>dist/dev/mp-weixin</code> 直接用微信开发者工具"导入项目"</li>
+  <li>开发者工具的"调试器" = Chrome DevTools,断点直接打</li>
+  <li>看 <strong>wxml</strong> 面板验证编译后的模板对不对</li>
+  <li>看 <strong>AppData</strong> 面板 = 当前页 data 的实时快照(setData 错了立刻看到)</li>
+</ul>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>为什么小程序端不能直接用 <code>localStorage</code>?</li>
+  <li>vue 里的响应式数据变更后,小程序是怎么"过桥"到视图的?</li>
+  <li>做"手指拖动一个块并实时跟随"这种高频手势,逻辑层还是 wxs?</li>
+  <li>主包超 2M 怎么办?</li>
+</ol>
+<p class="answer">1. 没有 window/document,小程序沙箱里只有 wx API 和逻辑/视图层自带的桥;2. 编译器在每次响应式数据变化时生成 setData 调用,把变更"序列化"过桥;3. wxs(避免逻辑/视图层频繁通信,直接视图层内处理);4. 启用分包 + 把非首屏页面/静态资源拆到分包里。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>"我 H5 上跑得好好的,小程序白屏了"——这种 80% 是用了 web-only API。把代码贴出来,我帮你圈出哪行在小程序里没意义。</div>
+
+<p class="nav"><a href="0005-conditional-compilation.html">← L5 条件编译</a> · 下一节:<a href="0007-h5-platform-pitfalls.html">L7 H5 端差异与坑</a></p>
+
+</body></html>

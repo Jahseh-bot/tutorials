@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 21 课：渐进式迁移 — Strangler Fig 模式</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 21 课 · Phase 3 构建与基础设施</div>
+  <h1>渐进式迁移策略<br>Strangler Fig 模式</h1>
+  <div class="subtitle">老系统怎么拆，而不是"重写"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>很多团队面对老系统的第一反应是"重写"。但重写 90% 的结局是：</p>
+<blockquote>
+<em>18 个月后，新系统还没上线，老系统已经 2 年没维护了——业务停摆。</em>
+</blockquote>
+
+<p>本课讲<em>渐进式迁移</em>的经典模式——Strangler Fig（绞杀榕）。</p>
+
+<h2>一、什么是 Strangler Fig 模式</h2>
+
+<p>名字来自热带绞杀榕——它不会立刻杀死宿主树，而是<em>慢慢缠绕、慢慢替代</em>。Martin Fowler 2004 年把这个模式引入软件架构。</p>
+
+<p>核心思想：</p>
+<ol>
+  <li>新功能用<em>新技术</em>写</li>
+  <li>新功能在<em>主入口处</em>（路由器 / 路由分发）被调用</li>
+  <li>老功能<em>慢慢迁移</em>到新系统</li>
+  <li>老系统<em>继续运行</em>，直到所有功能迁完</li>
+  <li>最后<em>删掉老系统</em></li>
+</ol>
+
+<h2>二、前端的实现</h2>
+
+<p>前端 Strangler Fig 通常在<em>路由层</em>实现：</p>
+<pre><code>// router.tsx
+import { lazy } from 'react';
+
+// 老路由
+const LegacyApp = lazy(() =&gt; import('./legacy/App'));
+
+// 新路由
+const NewDashboard = lazy(() =&gt; import('./new/Dashboard'));
+const NewProfile = lazy(() =&gt; import('./new/Profile'));
+
+const routes = [
+  { path: '/dashboard', component: NewDashboard },  // 迁了
+  { path: '/profile', component: NewProfile },       // 迁了
+  { path: '/settings', component: LegacyApp },       // 老的，继续保留
+  { path: '/reports', component: LegacyApp },        // 老的，继续保留
+];</code></pre>
+
+<p>每个迭代迁一个页面，老页面保持运行。<em>业务不中断，团队不焦虑</em>。</p>
+
+<h2>三、3 个关键步骤</h2>
+
+<h3>步骤 1 · 找到"绞杀点"</h3>
+<p>选择一个<em>风险最低、收益最高</em>的页面/功能开始。判断标准：</p>
+<ul>
+  <li>页面访问量适中（不要最高也不要最低）</li>
+  <li>业务逻辑相对独立（不和太多老代码耦合）</li>
+  <li>老代码"没人在维护"（迁移不会伤害任何人）</li>
+</ul>
+
+<h3>步骤 2 · 建立"共存机制"</h3>
+<p>新页面和老页面<em>必须能共存</em>：</p>
+<ul>
+  <li>统一的导航（用户在新老页面跳转不察觉）</li>
+  <li>共享的登录态、用户信息</li>
+  <li>统一的样式（视觉一致性）</li>
+</ul>
+<p>这是迁移的<em>基础设施</em>，先建好，再迁内容。</p>
+
+<h3>步骤 3 · 增量替换</h3>
+<p>每个迭代（2-4 周）迁 1-3 个页面。配套：</p>
+<ul>
+  <li>把老页面路由<em>灰度切换</em>（10% → 50% → 100%）</li>
+  <li>新旧页面<em>数据验证</em>（同一接口返回要一致）</li>
+  <li>用<em>金丝雀发布</em>（先小流量）</li>
+</ul>
+
+<h2>四、3 个真实陷阱</h2>
+
+<div class="callout">
+<div class="callout-label">陷阱 1 · "半生不熟"的双系统</div>
+<p>迁到一半发现：老系统的 API 被新系统用，新系统的数据被老系统用。<em>解耦没做好会变成双重维护</em>。</p>
+<p>预防：<em>明确数据所有权</em>。一个数据源只能由一个系统拥有，另一个只读。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">陷阱 2 · 用户体验断层</div>
+<p>新页面和老页面长得不一样、交互不一致。<em>用户会困惑</em>。</p>
+<p>预防：先统一<em>设计系统</em>，再迁页面。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">陷阱 3 · 老系统没人维护</div>
+<p>迁移开始后老系统"没人管了"，结果老系统出 bug、停摆。</p>
+<p>预防：迁移期间老系统<em>仍要维护</em>，只是不增加新功能。</p>
+</div>
+
+<h2>五、迁移完成的标准</h2>
+
+<p>什么时候说"迁完了"？</p>
+<ul>
+  <li><em>老系统 0 个页面</em>在线上路由</li>
+  <li><em>老系统代码</em>从仓库删除</li>
+  <li><em>新系统 100% 用户</em>在用</li>
+</ul>
+<p>未达到前，不要停止迁移——<em>半成品是迁移的最大敌人</em>。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：Strangler Fig 模式的核心思想是？</div>
+<label class="quiz-opt">A. 一次性重写</label>
+<label class="quiz-opt">B. 渐进式替换，老系统继续运行</label>
+<label class="quiz-opt">C. 推倒重来</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。绞杀榕模式：老系统继续运行，新系统一个页面一个页面地替换，最终老系统被完全替代。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：迁移前应该先建什么？</div>
+<label class="quiz-opt">A. 新系统</label>
+<label class="quiz-opt">B. 共存机制（统一路由/状态/样式）</label>
+<label class="quiz-opt">C. 文档</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。没有共存机制，新旧系统会互相打架。先建基础设施，再迁内容。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>列出你项目里"用户最常用"和"最不重要"的页面各 1 个。</li>
+  <li>问自己：哪个适合作为"绞杀点"开始？</li>
+  <li>如果"都不适合"——写下 3 个你必须先建好的"共存基础设施"。</li>
+  <li>如果项目很小<em>根本不需要迁移</em>——记录判断理由，未来再评估。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"CI/CD 流水线设计"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Martin Fowler《StranglerFigApplication》</strong> 原文（<a href="https://martinfowler.com/bliki/StranglerFigApplication.html">martinfowler.com</a>）—— 模式的开山之作，10 分钟读完。</p>
+<p>实战：<em>Sam Newman《Monolith to Microservices》</strong> 第 8 章"Strangler Fig"—— 后端视角，前端可借鉴。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 22 课 · CI/CD 流水线设计 — 单元/集成/E2E/灰度/回滚</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

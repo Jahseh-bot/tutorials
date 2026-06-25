@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>跨端运行时地图</title><style>
+  :root {
+    color-scheme: light;
+    --ink: #172026;
+    --muted: #5a6670;
+    --line: #d9e0e6;
+    --paper: #fffdf8;
+    --band: #eef6f2;
+    --accent: #0f766e;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: 0; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lede { margin: 0 0 28px; max-width: 760px; color: var(--muted); font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); margin: 16px 0 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  th { background: var(--band); font-size: 13px; text-transform: uppercase; color: #2a4b47; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  .rule { margin-top: 28px; padding: 18px 20px; border-left: 4px solid var(--accent); background: var(--band); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) { main { padding: 32px 16px 56px; } h1 { font-size: 28px; } }
+  @media print { body { background: white; } main { padding: 24px; } nav { display: none; } a { color: black; text-decoration: none; } }
+</style></head>
+<body><main><nav><a href="../index.html">课程目录</a></nav><h1>跨端运行时地图</h1><p class="lede">同样是“跨端”，本质差异在于 UI 是谁画的、业务代码运行在哪里、以及访问平台能力时穿过什么边界。</p>
+<table><thead><tr><th>技术</th><th>主要目标</th><th>UI 模型</th><th>前端能力怎么迁移</th><th>第一边界</th></tr></thead><tbody>
+<tr><td><strong>React Native</strong></td><td>iOS / Android</td><td>React 组件映射到平台原生视图</td><td>React、TS、组件状态、声明式 UI</td><td>不是 DOM，没有浏览器 CSS cascade</td></tr>
+<tr><td><strong>Flutter</strong></td><td>移动、桌面、Web</td><td>Dart widget 树，由 Flutter 自己渲染</td><td>声明式 UI、组合、状态驱动渲染</td><td>语言切到 Dart，UI 不依赖系统控件</td></tr>
+<tr><td><strong>Tauri</strong></td><td>桌面为主，也有移动方向</td><td>系统 WebView 渲染前端，Rust 提供后端能力</td><td>Vite、React/Vue、HTML/CSS/JS</td><td>平台能力通过命令、权限、插件暴露</td></tr>
+<tr><td><strong>Electron</strong></td><td>桌面应用</td><td>Chromium 渲染 Web UI，Node 主进程管理应用</td><td>完整 Web 技术栈、Node.js、构建工具</td><td>主进程和渲染进程必须隔离</td></tr>
+</tbody></table><div class="rule"><strong>选择心法：</strong>移动端优先比较 RN 和 Flutter；桌面端优先比较 Tauri 和 Electron。先问 UI 和平台能力，再问团队偏好。</div></main></body></html>

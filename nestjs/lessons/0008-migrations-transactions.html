@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0008 — 迁移、事务与并发</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0008 · Phase 3 · Data Layer</div>
+  <h1>迁移、事务与并发：migration、QueryRunner、Unit of Work、乐观锁</h1>
+  <p class="subtitle">把"半夜 DB 不一致"挡在事务边界外</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>Migration 工作流：generate / run / revert / show</li>
+    <li>不要用 synchronize: true</li>
+    <li>事务的三种写法：save / manager.transaction / QueryRunner</li>
+    <li>隔离级别与现象：脏读、不可重复读、幻读</li>
+    <li>乐观锁 vs 悲观锁：TypeORM 的版本号</li>
+    <li>死锁诊断与超时设置</li>
+  </ol>
+</div>
+
+<h2>1. Migration 工作流</h2>
+
+<p>永远不要在生产用 <code>synchronize: true</code>。<strong>它会按 Entity 定义自动改 schema</strong>，没有 review，没有回滚，没有审计 —— 删字段是瞬间的事故。</p>
+
+<pre><code># 一次性生成迁移文件
+npm run typeorm migration:generate src/migrations/AddUserStatus -d data-source.ts
+
+# 跑迁移
+npm run typeorm migration:run -d data-source.ts
+
+# 回滚
+npm run typeorm migration:revert -d data-source.ts
+
+# 查看状态
+npm run typeorm migration:show -d data-source.ts</code></pre>
+
+<p>生产部署流程：</p>
+
+<ol>
+  <li>本地改 Entity → <code>migration:generate</code></li>
+  <li>commit 迁移文件到 Git（和代码一起 review）</li>
+  <li>CI 跑 <code>migration:run</code>（在 staging）</li>
+  <li>CD 在新版本发布<strong>前</strong>先 <code>migration:run</code>（让新代码假设 schema 已就绪）</li>
+  <li>回滚策略：写反向 migration + 旧版本代码</li>
+</ol>
+
+<h2>2. 事务的三种写法</h2>
+
+<h3>2.1 单 Entity 保存（隐式事务）</h3>
+
+<pre><code>await this.repo.save(user);  // 内部一个事务</code></pre>
+
+<h3>2.2 多个 Repository 协作 —— <code>manager.transaction</code></h3>
+
+<pre><code>await this.dataSource.transaction(async (manager) =&gt; {
+  const order = await manager.save(Order, { ... });
+  await manager.update(User, order.userId, { lastOrderAt: new Date() });
+});</code></pre>
+
+<p>回调里抛异常 → 自动回滚。这是最常用的写法。</p>
+
+<h3>2.3 需要 QueryRunner 控制 SQL —— 显式事务</h3>
+
+<pre><code>const qr = this.dataSource.createQueryRunner();
+await qr.connect();
+await qr.startTransaction('SERIALIZABLE');
+try {
+  await qr.manager.save(order);
+  await qr.manager.update(...);
+  await qr.commitTransaction();
+} catch (e) {
+  await qr.rollbackTransaction();
+  throw e;
+} finally {
+  await qr.release();
+}</code></pre>
+
+<p>用在：需要手动指定隔离级别、需要 SELECT FOR UPDATE、跨数据库连接等场景。</p>
+
+<h2>3. 隔离级别与现象</h2>
+
+<table>
+  <thead><tr><th>隔离级别</th><th>脏读</th><th>不可重复读</th><th>幻读</th></tr></thead>
+  <tbody>
+    <tr><td>READ UNCOMMITTED</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>READ COMMITTED (Postgres default)</td><td>✗</td><td>✓</td><td>✓</td></tr>
+    <tr><td>REPEATABLE READ (MySQL default)</td><td>✗</td><td>✗</td><td>✓</td></tr>
+    <tr><td>SERIALIZABLE</td><td>✗</td><td>✗</td><td>✗</td></tr>
+  </tbody>
+</table>
+
+<p>生产默认 READ COMMITTED。需要严格一致（如金融扣账）才上 SERIALIZABLE。注意 SERIALIZABLE 性能代价大，慎用。</p>
+
+<h2>4. 乐观锁 vs 悲观锁</h2>
+
+<h3>乐观锁：<code>@VersionColumn</code></h3>
+
+<pre><code>@Entity()
+export class Account {
+  @PrimaryGeneratedColumn() id: string;
+  @Column() balance: number;
+  @VersionColumn() version: number;
+}
+
+// 更新时 TypeORM 自动在 WHERE 加 version = ?
+await this.repo.save(account);
+// UPDATE accounts SET balance=?, version=? WHERE id=? AND version=?</code></pre>
+
+<p>如果 0 行受影响，TypeORM 抛 <code>OptimisticLockVersionMismatchError</code>。重试一次或返回 409 给用户。</p>
+
+<h3>悲观锁：<code>SELECT ... FOR UPDATE</code></h3>
+
+<pre><code>await this.repo
+  .createQueryBuilder('a')
+  .setLock('pessimistic_write')
+  .where('a.id = :id', { id })
+  .getOne();</code></pre>
+
+<p>数据库行级锁，事务结束才释放。适合"扣账 - 加钱"这种强一致场景。</p>
+
+<h3>取舍</h3>
+<ul>
+  <li><strong>乐观锁</strong>：冲突少、读多写少（<code>version</code> 机制）</li>
+  <li><strong>悲观锁</strong>：冲突频繁、写多（DB 行锁）</li>
+</ul>
+
+<h2>5. 死锁与超时</h2>
+
+<p>死锁：两个事务互相等对方的锁。Postgres 会自动检测并 abort 一个，MySQL 同理。</p>
+
+<p>预防：</p>
+<ul>
+  <li>固定顺序加锁（按 ID 升序）</li>
+  <li>事务尽量短</li>
+  <li>加超时：<code>SET LOCAL lock_timeout = '5s'</code></li>
+</ul>
+
+<p>诊断：</p>
+<ul>
+  <li>Postgres <code>pg_stat_activity</code> / <code>pg_locks</code></li>
+  <li>MySQL <code>SHOW ENGINE INNODB STATUS</code></li>
+  <li>应用层记录每个事务的开始时间与锁等待时间</li>
+</ul>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 生产环境能否用 <code>synchronize: true</code>？给一个英文词。</p>
+  <p><strong>Q2</strong>. Postgres 默认的隔离级别是什么？给一个英文短语。</p>
+  <p><strong>Q3</strong>. TypeORM 的乐观锁字段装饰器是哪个？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>No</li>
+      <li>READ COMMITTED</li>
+      <li>VersionColumn</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：给 <code>User</code> Entity 加一个 <code>email_verified</code> 列，用 <code>migration:generate</code> 生成 migration 文件，自己 review 一下生成的 SQL，跑 / 回滚各一次。</p>
+  <p><strong>动手 2</strong>：把 Service 里"创建订单 + 扣用户余额 + 加日志"的三步用 <code>dataSource.transaction</code> 包起来，造一个抛异常的 case 验证回滚。</p>
+  <p><strong>动手 3</strong>：给 <code>Account</code> 加 <code>@VersionColumn</code>，用 jest 写并发测试 —— 两次 <code>save()</code> 同一 record，验证第二次抛 <code>OptimisticLockVersionMismatchError</code>。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://typeorm.io/migrations">TypeORM · Migrations</a></li>
+  <li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">Postgres · Transaction Isolation</a></li>
+  <li><a href="https://dev.mysql.com/doc/refman/8.0/en/innodb-locking.html">MySQL · InnoDB Locking</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0009-prisma.html"><strong>0009</strong> · Prisma 与 TypeORM 对比</a>，帮你做"新项目选哪个"的判断。</p>
+<p class="nav">
+  <a href="0007-typeorm-deep-dive.html">← 0007 · TypeORM</a>
+  <a href="0009-prisma.html">0009 · Prisma →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

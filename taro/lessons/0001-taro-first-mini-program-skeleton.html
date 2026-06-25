@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 课：读懂 Taro 小程序最小骨架</title>
+  <style>
+    :root {
+      --bg: #f8f7f3;
+      --paper: #ffffff;
+      --ink: #1d2026;
+      --muted: #667085;
+      --line: #d7dde7;
+      --accent: #0f766e;
+      --accent-2: #8b5cf6;
+      --soft: #e7f3f0;
+      --code-bg: #15181d;
+      --code-ink: #f7fafc;
+      --bad: #b42318;
+      --good: #047857;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 42px 24px 80px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      padding-bottom: 26px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    h1 {
+      max-width: 860px;
+      margin: 0;
+      font-size: clamp(34px, 6vw, 64px);
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 40px 0 12px;
+      font-size: 25px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    p { margin: 0 0 14px; }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--paper);
+      padding: 4px 10px;
+    }
+
+    .lede {
+      max-width: 780px;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .panel strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+
+    .flow div {
+      min-height: 96px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    code {
+      background: #eef2f6;
+      border: 1px solid #dfe5ee;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+
+    pre {
+      margin: 14px 0 0;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: 8px;
+      overflow-x: auto;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    pre code {
+      background: transparent;
+      border: 0;
+      color: inherit;
+      padding: 0;
+    }
+
+    .task {
+      border-left: 4px solid var(--accent-2);
+      background: #f1edff;
+      padding: 16px;
+      margin: 18px 0;
+    }
+
+    .quiz {
+      display: grid;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .question {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .answers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:hover, button:focus {
+      outline: 2px solid #9ad7ce;
+      outline-offset: 2px;
+    }
+
+    button.correct {
+      border-color: var(--good);
+      background: #ecfdf3;
+      color: var(--good);
+    }
+
+    button.wrong {
+      border-color: var(--bad);
+      background: #fef3f2;
+      color: var(--bad);
+    }
+
+    .feedback {
+      min-height: 28px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .feedback.good { color: var(--good); }
+    .feedback.bad { color: var(--bad); }
+
+    .next {
+      background: var(--soft);
+      border: 1px solid #bbddd6;
+      border-radius: 8px;
+      padding: 18px;
+      margin-top: 22px;
+    }
+
+    ul { padding-left: 22px; }
+
+    @media (max-width: 720px) {
+      main { padding: 28px 16px 56px; }
+      .flow { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: white; }
+      main { padding: 24px 0; }
+      .panel, .question, .flow div { break-inside: avoid; }
+      button { border: 1px solid #999; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="meta">
+        <span class="pill">Taro / 第 1 课</span>
+        <span class="pill">目标：微信小程序</span>
+        <span class="pill">前置：React + TypeScript + uniapp</span>
+      </div>
+      <h1>读懂 Taro 小程序最小骨架</h1>
+      <p class="lede">这一课只解决一个问题：当你看到一个 Taro React/TS 小程序时，能立刻说出入口、页面、配置、组件、命令分别负责什么。</p>
+    </header>
+
+    <section>
+      <h2>先建立系统地图</h2>
+      <p>Taro 官方文档把它定义为跨端方案，支持用 React/Vue 等框架开发微信等小程序、H5、React Native 等应用。对你现在的目标来说，先把它缩小为：用真实 React 写微信小程序页面，同时遵守小程序的路由、配置、组件和 API 规范。</p>
+      <p>推荐先读的主资源：<a href="https://docs.taro.zone/docs/react-overall">Taro React 概述</a>。配套资源：<a href="https://docs.taro.zone/docs/GETTING-STARTED">快速开始</a>、<a href="https://docs.taro.zone/docs/app-config">全局配置</a>、<a href="https://docs.taro.zone/docs/components-desc">组件库说明</a>。</p>
+
+      <div class="flow" aria-label="Taro mini program flow">
+        <div>
+          <strong>1. 入口</strong>
+          <p><code>src/app.ts</code> 是应用入口组件。</p>
+        </div>
+        <div>
+          <strong>2. 全局配置</strong>
+          <p><code>src/app.config.ts</code> 声明页面、窗口、tabBar。</p>
+        </div>
+        <div>
+          <strong>3. 页面</strong>
+          <p><code>src/pages/**/index.tsx</code> 是 React 页面组件。</p>
+        </div>
+        <div>
+          <strong>4. 编译</strong>
+          <p><code>pnpm dev:weapp</code> 生成微信小程序产物。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>跟 uniapp 的关键差异</h2>
+      <div class="compare">
+        <div class="panel">
+          <h3>uniapp 直觉</h3>
+          <p>你可能习惯从 <code>pages.json</code> 看页面列表，从 <code>.vue</code> 单文件组件进入页面。</p>
+        </div>
+        <div class="panel">
+          <h3>Taro 直觉</h3>
+          <p>先看 <code>app.config.ts</code> 的 <code>pages</code>，再打开对应 <code>index.tsx</code>。页面就是 React 组件。</p>
+        </div>
+      </div>
+      <div class="task">
+        <strong>今天的迁移规则</strong>
+        <p>不要把 Taro 当成“React 版 uniapp”。更稳的理解是：React 负责表达 UI 和状态，小程序规范负责页面、组件宿主和端能力，Taro 负责把两者接起来。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>最小 demo：一个计数首页</h2>
+      <p>如果你已经初始化了 Taro React/TS 项目，可以把首页改成下面这样。还没有项目也没关系，先读懂每个文件的职责。</p>
+
+      <div class="grid">
+        <div class="panel">
+          <strong><code>src/app.config.ts</code></strong>
+          <pre><code>export default defineAppConfig({
+  pages: ['pages/index/index'],
+  window: {
+    navigationBarTitleText: 'Taro Demo',
+    navigationBarTextStyle: 'black',
+  },
+})</code></pre>
+        </div>
+
+        <div class="panel">
+          <strong><code>src/app.ts</code></strong>
+          <pre><code>import type { PropsWithChildren } from 'react'
+import './app.scss'
+
+export default function App({ children }: PropsWithChildren) {
+  return children
+}</code></pre>
+        </div>
+
+        <div class="panel">
+          <strong><code>src/pages/index/index.config.ts</code></strong>
+          <pre><code>export default definePageConfig({
+  navigationBarTitleText: '首页',
+})</code></pre>
+        </div>
+
+        <div class="panel">
+          <strong><code>src/pages/index/index.tsx</code></strong>
+          <pre><code>import { useState } from 'react'
+import { View, Text, Button } from '@tarojs/components'
+import './index.scss'
+
+export default function Index() {
+  const [count, setCount] = useState(0)
+
+  return (
+    &lt;View className="page"&gt;
+      &lt;Text&gt;当前计数：{count}&lt;/Text&gt;
+      &lt;Button onClick={() =&gt; setCount(count + 1)}&gt;+1&lt;/Button&gt;
+    &lt;/View&gt;
+  )
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3 个检索练习</h2>
+      <p>先别回看上面内容，凭记忆选。答错会立刻提示；这是为了建立长期记忆，不是测智商。</p>
+
+      <div class="quiz">
+        <div class="question" data-answer="首屏页面">
+          <strong><code>pages</code> 数组第一项通常决定什么？</strong>
+          <div class="answers">
+            <button>首屏页面</button>
+            <button>默认样式</button>
+            <button>接口域名</button>
+            <button>组件前缀</button>
+          </div>
+          <div class="feedback" aria-live="polite"></div>
+        </div>
+
+        <div class="question" data-answer="标准组件">
+          <strong><code>View</code>、<code>Text</code>、<code>Button</code> 属于哪类能力？</strong>
+          <div class="answers">
+            <button>页面路由</button>
+            <button>构建命令</button>
+            <button>标准组件</button>
+            <button>全局配置</button>
+          </div>
+          <div class="feedback" aria-live="polite"></div>
+        </div>
+
+        <div class="question" data-answer="React事件">
+          <strong>Taro React 里点击按钮时，<code>onClick</code> 体现哪种写法？</strong>
+          <div class="answers">
+            <button>页面配置</button>
+            <button>React事件</button>
+            <button>样式文件</button>
+            <button>接口代理</button>
+          </div>
+          <div class="feedback" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>课后动作</h2>
+      <ul>
+        <li>打开参考页：<a href="../reference/0001-taro-mini-program-map.html">Taro 小程序速查</a>。</li>
+        <li>如果本机准备好了 Node 和微信开发者工具，下一课可以直接初始化一个 React/TS Taro 项目。</li>
+        <li>遇到不清楚的点，直接问我；我会按这个学习记录继续接上。</li>
+      </ul>
+      <div class="next">
+        下一课建议：真正初始化一个 Taro React/TS 项目，运行 <code>dev:weapp</code>，然后在微信开发者工具里找到编译产物和页面入口。
+      </div>
+    </section>
+  </main>
+
+  <script>
+    for (const question of document.querySelectorAll('.question')) {
+      const answer = question.dataset.answer;
+      const feedback = question.querySelector('.feedback');
+      for (const button of question.querySelectorAll('button')) {
+        button.addEventListener('click', () => {
+          const ok = button.textContent.trim() === answer;
+          for (const peer of question.querySelectorAll('button')) {
+            peer.classList.remove('correct', 'wrong');
+          }
+          button.classList.add(ok ? 'correct' : 'wrong');
+          feedback.className = 'feedback ' + (ok ? 'good' : 'bad');
+          feedback.textContent = ok
+            ? '对。把这个位置记住，后面加页面、tabBar、分包都会回到这里。'
+            : '再想一下：这里问的是小程序启动时先进入哪个页面。';
+        });
+      }
+    }
+  </script>
+</body>
+</html>

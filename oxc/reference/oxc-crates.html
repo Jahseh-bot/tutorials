@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>参考 · oxc crate 速查</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.85rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.4rem 0.5rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:bold;font-style:normal;background:#f4ecd8;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+  .layer{font-size:0.9rem;color:var(--accent);font-weight:bold;letter-spacing:0.05em;margin-top:1.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="../lessons/0006-ast-deep-dive.html">第 6 课</a> · 参考</nav>
+<p class="meta">参考文档 · 速查</p>
+
+<h1>oxc crate 速查</h1>
+<p>oxc monorepo 里有 <strong>30+ 个 crate</strong>。本表按"层 + 用途"分组,标注"我会不会用到"。</p>
+
+<h2>Foundation 层(底层原语)</h2>
+<p class="layer">/crates/oxc_allocator</p>
+<table>
+<thead><tr><th>用途</th><th>Arena 内存分配器</th></tr></thead>
+<tbody>
+<tr><td>谁用</td><td>所有上层 crate</td></tr>
+<tr><td>何时自己用</td><td>写 Rust 工具时,<code>Allocator::new()</code> 一次,所有 AST 节点从这里分配</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_span</p>
+<table>
+<thead><tr><th>用途</th><th>源码位置 / Span / SourceType</th></tr></thead>
+<tbody>
+<tr><td>谁用</td><td>所有上层 crate</td></tr>
+<tr><td>何时自己用</td><td>需要记录源码位置时(<code>Span::new(start, end)</code>)</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_syntax</p>
+<table>
+<thead><tr><th>用途</th><th>JS/TS 语言定义(token、关键字、feature flag)</th></tr></thead>
+<tbody>
+<tr><td>谁用</td><td>parser、semantic</td></tr>
+<tr><td>何时自己用</td><td>需要识别 token 类型时</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_diagnostics</p>
+<table>
+<thead><tr><th>用途</th><th>错误 / 警告 / LSP 诊断</th></tr></thead>
+<tbody>
+<tr><td>谁用</td><td>parser、semantic、linter、transformer</td></tr>
+<tr><td>何时自己用</td><td>写工具时要输出可读错误时</td></tr>
+</tbody>
+</table>
+
+<h2>Core 处理层</h2>
+<p class="layer">/crates/oxc_ast</p>
+<table>
+<thead><tr><th>用途</th><th>AST 节点定义 + Visitor trait</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_allocator, oxc_span, oxc_syntax</td></tr>
+<tr><td>何时自己用</td><td>遍历 / 修改 AST 必用</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_parser</p>
+<table>
+<thead><tr><th>用途</th><th>JS/TS 解析器</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_diagnostics, oxc_syntax</td></tr>
+<tr><td>何时自己用</td><td>Rust 项目需要 parse JS 时(几乎所有 oxc 工具的入口)</td></tr>
+<tr><td>性能</td><td>3× swc,Test262 stage4</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_ast_visit</p>
+<table>
+<thead><tr><th>用途</th><th>生成的 Visit / VisitMut trait</th></tr></thead>
+<tbody>
+<tr><td>何时自己用</td><td>写 transform / lint 时,实现这个 trait 来遍历节点</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_semantic</p>
+<table>
+<thead><tr><th>用途</th><th>作用域分析、符号表、CFG</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_cfg, oxc_diagnostics</td></tr>
+<tr><td>何时自己用</td><td>需要"x 是谁?" / "x 被用过吗?" 这类问题</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_cfg</p>
+<table>
+<thead><tr><th>用途</th><th>控制流图</th></tr></thead>
+<tbody>
+<tr><td>何时自己用</td><td>检测死代码 / unreachable 时</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_linter</p>
+<table>
+<thead><tr><th>用途</th><th>ESLint 兼容的 linter 引擎</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_semantic</td></tr>
+<tr><td>何时自己用</td><td>写 Rust 的自定义 lint 规则(JS 规则不需要)</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_transformer</p>
+<table>
+<thead><tr><th>用途</th><th>TS / JSX / 语法降级</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_semantic, oxc_allocator</td></tr>
+<tr><td>何时自己用</td><td>把 TS 转 JS、JSX 转 JS 字符串</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_codegen</p>
+<table>
+<thead><tr><th>用途</th><th>AST → 字符串(带 sourcemap)</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_span</td></tr>
+<tr><td>何时自己用</td><td>任何 transform 之后需要输出 JS 时</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_minifier</p>
+<table>
+<thead><tr><th>用途</th><th>压缩:DCE、常量折叠、mangling</th></tr></thead>
+<tbody>
+<tr><td>依赖</td><td>oxc_ast, oxc_semantic, oxc_mangler</td></tr>
+<tr><td>何时自己用</td><td>production 构建做最后压缩</td></tr>
+<tr><td>状态</td><td>Alpha,80% 场景可用</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_mangler</p>
+<table>
+<thead><tr><th>用途</th><th>变量名 / 参数名混淆</th></tr></thead>
+<tbody>
+<tr><td>何时自己用</td><td>配合 oxc-minifier</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/crates/oxc_resolver</p>
+<table>
+<thead><tr><th>用途</th><th>Node 模块解析(CJS + ESM)</th></tr></thead>
+<tbody>
+<tr><td>独立发布</td><td><strong>是</strong>——被 swc-node / knip / Nova 引用</td></tr>
+<tr><td>性能</td><td>28× enhanced-resolve</td></tr>
+<tr><td>何时自己用</td><td>Rust 工具要解析 <code>import "foo"</code></td></tr>
+</tbody>
+</table>
+
+<h2>Application 层(给用户用)</h2>
+<p class="layer">/apps/oxlint</p>
+<table>
+<thead><tr><th>用途</th><th>oxlint CLI</th></tr></thead>
+<tbody><tr><td>用</td><td><code>npx oxlint</code></td></tr></tbody>
+</table>
+
+<p class="layer">/apps/oxfmt</p>
+<table>
+<thead><tr><th>用途</th><th>oxfmt CLI</th></tr></thead>
+<tbody><tr><td>用</td><td><code>npx oxfmt</code></td></tr></tbody>
+</table>
+
+<p class="layer">/apps/oxc_language_server</p>
+<table>
+<thead><tr><th>用途</th><th>LSP 服务(给 IDE 用)</th></tr></thead>
+<tbody>
+<tr><td>用</td><td>VS Code / Neovim 装 LSP 客户端连它</td></tr>
+</tbody>
+</table>
+
+<h2>napi 层(JS 集成)</h2>
+<p class="layer">/napi/parser</p>
+<table>
+<thead><tr><th>用途</th><th>Node.js N-API 绑定的 oxc-parser</th></tr></thead>
+<tbody>
+<tr><td>用</td><td><code>npm i oxc-parser</code></td></tr>
+<tr><td>典型场景</td><td>JS 工具要快速 parse 大量 JS 文件</td></tr>
+</tbody>
+</table>
+
+<p class="layer">/napi/transform</p>
+<table>
+<thead><tr><th>用途</th><th>Node.js N-API 绑定的 oxc-transformer</th></tr></thead>
+<tbody><tr><td>用</td><td><code>npm i oxc-transform</code></td></tr></tbody>
+</table>
+
+<p class="layer">/napi/minify</p>
+<table>
+<thead><tr><th>用途</th><th>Node.js 绑定到 oxc-minifier</th></tr></thead>
+<tbody><tr><td>用</td><td><code>npm i oxc-minify</code></td></tr></tbody>
+</table>
+
+<h2>依赖方向图</h2>
+<pre><code>Foundation:  allocator, span, syntax, diagnostics
+       │
+       ▼
+AST:         ast, ast_visit
+       │
+       ▼
+Core:        parser, semantic, cfg, linter, transformer, codegen
+       │
+       ▼
+Application: oxlint, oxfmt, language_server, napi/*</code></pre>
+
+<p>设计原则:<strong>每一层只依赖下层</strong>。你能只用 <code>oxc_allocator + oxc_parser</code> 写一个最小工具,不需要拉 transformer。</p>
+
+<h2>"我应该直接用哪个 crate?"</h2>
+<table>
+<thead><tr><th>你的需求</th><th>用这个</th></tr></thead>
+<tbody>
+<tr><td>JS/TS lint 跑得快</td><td>CLI: oxlint</td></tr>
+<tr><td>JS/TS 格式化</td><td>CLI: oxfmt</td></tr>
+<tr><td>JS 工具里 parse JS</td><td>npm: <code>oxc-parser</code></td></tr>
+<tr><td>Rust 工具里 parse JS</td><td>crate: <code>oxc_parser</code></td></tr>
+<tr><td>Rust 工具里 transform TS/JSX</td><td>crate: <code>oxc_transformer</code> + <code>oxc_codegen</code></td></tr>
+<tr><td>Node 模块解析</td><td>npm: <code>oxc-resolver</code></td></tr>
+<tr><td>生产构建压缩</td><td>走 Rolldown 间接用 oxc-minifier</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<footer>
+完整 crate 列表见 <a href="https://github.com/oxc-project/oxc/tree/main/crates">oxc GitHub</a>。<br>
+<a href="../lessons/0006-ast-deep-dive.html">← 回到课程</a>
+</footer>
+
+</body>
+</html>

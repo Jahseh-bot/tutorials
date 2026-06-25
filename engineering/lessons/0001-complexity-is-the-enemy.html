@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课：架构师的第一性思维 — 控制复杂度</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --paper: #faf8f5;
+    --rule: #d4cdbf;
+    --accent: #8b3a3a;
+    --soft: #5a5a5a;
+    --highlight: #fef3c7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 17px; }
+  body {
+    font-family: "Iowan Old Style", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    line-height: 1.7;
+    color: var(--ink);
+    background: var(--paper);
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 1.5rem; margin-bottom: 3rem; }
+  .eyebrow { font-size: 0.8rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--soft); font-family: -apple-system, sans-serif; }
+  h1 { font-size: 2.2rem; line-height: 1.2; font-weight: 600; margin: 0.5rem 0 0.5rem; letter-spacing: -0.01em; }
+  .subtitle { color: var(--soft); font-style: italic; font-size: 1.05rem; }
+  h2 { font-size: 1.5rem; margin: 3rem 0 1rem; font-weight: 600; letter-spacing: -0.01em; }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; font-weight: 600; }
+  p { margin: 1rem 0; }
+  em { color: var(--accent); font-style: normal; font-weight: 500; }
+  strong { color: var(--ink); }
+  blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 0.5rem 1.2rem;
+    margin: 1.5rem 0;
+    color: var(--soft);
+    font-style: italic;
+    background: #f3ede1;
+  }
+  ul, ol { margin: 1rem 0 1rem 1.5rem; }
+  li { margin: 0.4rem 0; }
+  hr { border: none; border-top: 1px solid var(--rule); margin: 3rem 0; }
+  .pull { font-size: 1.25rem; line-height: 1.5; text-align: center; margin: 2.5rem 0; color: var(--ink); }
+  .callout {
+    background: #f3ede1;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1.2rem 1.4rem;
+    margin: 1.5rem 0;
+  }
+  .callout-label { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-family: -apple-system, sans-serif; margin-bottom: 0.5rem; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--rule); }
+  th { background: #f3ede1; font-weight: 600; }
+  .quiz { background: #fef9e7; border: 1px solid #e6dbb0; border-radius: 4px; padding: 1.4rem 1.6rem; margin: 2rem 0; }
+  .quiz-q { font-weight: 600; margin-bottom: 0.8rem; }
+  .quiz-opt { display: block; margin: 0.4rem 0; padding-left: 1.4rem; text-indent: -1.4rem; }
+  .quiz-opt::before { content: "○"; color: var(--accent); margin-right: 0.6rem; }
+  details { margin-top: 0.8rem; }
+  summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; font-family: -apple-system, sans-serif; }
+  summary:hover { text-decoration: underline; }
+  details[open] summary { margin-bottom: 0.6rem; }
+  .action {
+    background: #1a1a1a;
+    color: var(--paper);
+    padding: 1.4rem 1.6rem;
+    border-radius: 4px;
+    margin: 2rem 0;
+  }
+  .action-label { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: #d4cdbf; font-family: -apple-system, sans-serif; margin-bottom: 0.6rem; }
+  .source { background: #f3ede1; padding: 1rem 1.4rem; border-radius: 4px; font-size: 0.95rem; margin: 1.5rem 0; }
+  .source-label { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-family: -apple-system, sans-serif; margin-bottom: 0.4rem; }
+  .next { border-top: 1px solid var(--rule); padding-top: 2rem; margin-top: 3rem; font-size: 0.95rem; color: var(--soft); }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
+  a:hover { background: var(--highlight); }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 0.9em; background: #f3ede1; padding: 0.1em 0.3em; border-radius: 2px; }
+  .meta { color: var(--soft); font-size: 0.85rem; font-family: -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">第 1 课 · 地基</div>
+  <h1>架构师的第一性思维<br>控制复杂度</h1>
+  <div class="subtitle">为什么你重构了三次，项目还是越改越乱？</div>
+  <div class="meta" style="margin-top: 0.8rem;">阅读时间 ≈ 8 分钟 · 配套行动 ≈ 15 分钟</div>
+</header>
+
+<section>
+<p>你之前一定经历过这种场景：</p>
+<ul>
+  <li>需求 A 来了，临时加个 if 解决。</li>
+  <li>需求 B 来了，再加个 if 解决。</li>
+  <li>需求 C 来了，if 套 if 套 if。</li>
+  <li>三个月后新人入职，看这段代码要两天。</li>
+  <li>半年后你自己回来看，也得想半天。</li>
+</ul>
+<p>这是工程界最经典的"复杂度熵增"现象。每一个需求都"合理"，但组合起来系统就腐烂了。</p>
+<p class="pull">架构师的核心工作不是写代码——<br>是<em>控制复杂度的增长速率</em>。</p>
+</section>
+
+<h2>一、两种复杂度：本质 vs 偶然</h2>
+
+<p>John Ousterhout（斯坦福教授、Tcl 语言作者）在《A Philosophy of Software Design》中把所有复杂度分成了两类：</p>
+
+<table>
+  <thead>
+    <tr><th>类型</th><th>来源</th><th>能消除吗？</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>本质复杂度</strong>（Essential）</td>
+      <td>业务问题本身</td>
+      <td>不能，只能管理</td>
+    </tr>
+    <tr>
+      <td><strong>偶然复杂度</strong>（Accidental）</td>
+      <td>实现方式</td>
+      <td>能，而且必须</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>举例：</p>
+<ul>
+  <li><strong>本质复杂度</strong>：电商订单要支持"满减 + 折扣 + 优惠券叠加，且互斥规则多"。这是业务本身就是这样，与你用什么技术无关。</li>
+  <li><strong>偶然复杂度</strong>：为了实现上面这个逻辑，你引入了 redux-saga + 12 个 action + 3 个 reducer + 一个独立优惠券服务。前端同学光是搞清楚"改一个优惠规则要改哪些文件"就要半天。</li>
+</ul>
+
+<blockquote>
+关键洞察：架构师的工作不是消灭复杂度（消灭不了），而是<em>用更少的偶然复杂度去承载同样的本质复杂度</em>。
+</blockquote>
+
+<p>你之前"重构越改越乱"的现象，本质上往往是<strong>用新的偶然复杂度去替换旧的偶然复杂度</strong>，本质复杂度从来没被认真管理过。这是为什么重构不解决根本问题——你只是把混乱"搬家"了。</p>
+</section>
+
+<h2>二、深模块 vs 浅模块：好接口的本质</h2>
+
+<p>同一本书里，Ousterhout 提了另一个对你更直接有用的概念：<strong>Deep Module（深模块）</strong>。</p>
+
+<div class="callout">
+<div class="callout-label">深模块定义</div>
+<p>以<em>简单接口</em>提供<em>强大功能</em>的模块。功能与接口复杂度的比值，越大越深。</p>
+</div>
+
+<p>举三个对比：</p>
+
+<table>
+  <thead>
+    <tr><th>模块</th><th>接口复杂度</th><th>功能</th><th>深？</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unix 的 <code>ls</code></td>
+      <td>10 个参数</td>
+      <td>列出文件、过滤、排序、格式化</td>
+      <td>深 ✓</td>
+    </tr>
+    <tr>
+      <td>React 的 <code>useState</code></td>
+      <td>1 个参数、返回数组</td>
+      <td>跨组件状态、闭包陷阱、并发安全</td>
+      <td>深 ✓</td>
+    </tr>
+    <tr>
+      <td>你的 utils 文件（导出 30 个函数）</td>
+      <td>30 个 export</td>
+      <td>30 个独立小工具</td>
+      <td>浅 ✗</td>
+    </tr>
+    <tr>
+      <td>你的 "FormContainer"（props 17 个）</td>
+      <td>17 个 props + 9 个 callback</td>
+      <td>把数据塞进表单</td>
+      <td>浅 ✗</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>浅模块是<strong>复杂度的温床</strong>，因为它把所有决策都推给了调用方：</p>
+<ul>
+  <li>调用方要懂所有参数组合</li>
+  <li>调用方要处理各种 edge case</li>
+  <li>调用方用错一个参数就埋下 bug</li>
+  <li>API 改了，所有调用方都要改</li>
+</ul>
+
+<p>深模块把决策<em>内化</em>了：</p>
+<ul>
+  <li>调用方只需要懂"这个模块做什么"</li>
+  <li>edge case 在模块内部被处理掉</li>
+  <li>接口稳定，内部实现可以重写</li>
+</ul>
+
+<p class="pull">好的架构 = <em>用最少的接口面积</em>，<br>封装<em>最大的决策面</em>。</p>
+</section>
+
+<h2>三、回到你的项目</h2>
+
+<p>你现在面对的"重构越改越乱"问题，几乎可以确定是这两种症状的某一种或组合：</p>
+
+<ol>
+  <li><strong>浅模块泛滥</strong>：项目里 60% 以上的组件/工具是"配置密集型"的——props 一大把、callback 一大把、状态全靠外部塞。这种组件每多一个，系统的耦合度指数级上升。</li>
+  <li><strong>偶然复杂度压垮本质复杂度</strong>：业务本身没那么复杂，但为了实现它引入的工程化方案（某个状态管理库、某个构建工具、某个微前端框架）反而成了最大的复杂度源。</li>
+</ol>
+
+<p>更糟糕的是这两者会<em>互相放大</em>：浅模块太多 → 调用方要做很多"胶水代码" → 这些胶水代码就是偶然复杂度 → 偶然复杂度让下次改动更容易出错 → 出错后用"再加一层"补丁 → 出现更多浅模块。这是<strong>技术债的复利</strong>。</p>
+</section>
+
+<h2>四、记忆检查</h2>
+
+<div class="quiz">
+<div class="quiz-q">问题 1：本课程提到的两种复杂度，区别是？</div>
+<label class="quiz-opt">A. 一个能消除一个不能</label>
+<label class="quiz-opt">B. 一个来自业务一个来自实现</label>
+<label class="quiz-opt">C. 一个重要一个不重要</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。本质复杂度来自业务（不可消除），偶然复杂度来自实现（可以降低）。架构师的工作不是消灭复杂度，而是把偶然复杂度压到最低。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：以下哪个是"深模块"的好例子？</div>
+<label class="quiz-opt">A. 一个导出 50 个函数的 utils 文件</label>
+<label class="quiz-opt">B. 一个有 18 个 props 的 FormContainer</label>
+<label class="quiz-opt">C. useState — 1 个参数，能管跨组件状态</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 C</strong>。深模块 = 简单接口 + 强大功能。React 的 <code>useState</code> 接口极简，但背后处理了闭包、并发、批更新、严格模式等大量决策。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：架构师最核心的工作是？</div>
+<label class="quiz-opt">A. 写更多代码</label>
+<label class="quiz-opt">B. 控制复杂度的增长速率</label>
+<label class="quiz-opt">C. 引入最新的技术</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。复杂度才是系统的敌人，新技术只是手段。架构师的价值在于"让系统 12 个月后还保持可演进"。</p>
+</details>
+</div>
+</section>
+
+<h2>五、今日行动（15 分钟）</h2>
+
+<div class="action">
+<div class="action-label">今晚 15 分钟可执行</div>
+<ol>
+  <li>打开你正在维护的项目。</li>
+  <li>挑出<strong>5 个组件/工具</strong>，数一下它们的 props / 参数 / export 数量。</li>
+  <li>用一句话写下："<em>这个模块为调用方做的决策 <u>大于</u> 调用方要做的决策吗？</em>"</li>
+  <li>如果 5 个里 <strong>3 个以上是"小于"</strong>——你看到了你的复杂度问题的根。</li>
+</ol>
+<p style="margin-top: 1rem; color: #d4cdbf;">把结果记在脑子里就行，下一节课我们接着讲"如何从设计开始就避免浅模块"。</p>
+</div>
+
+<h2>六、推荐一手资料</h2>
+
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《A Philosophy of Software Design》</strong> 整本书只有 200 页，但每一章都在回答"如何写出不容易腐烂的系统"。前 4 章是地基（<em>Complexity is incremental</em>，<em>Modules should be deep</em>，<em>Pull complexity downwards</em>，<em>Better together or better apart?</em>），今天讲的两个概念都来自这里。</p>
+<p>中文译本《软件设计的哲学》豆瓣评分 8.5+。如果你英文 OK，强烈建议读英文原版（作者文字极简精准）。</p>
+<p>配套公开课：<a href="https://web.stanford.edu/~ouster/cs190-winter20/lectures.html">Stanford CS190</a>，可以当背景音听。</p>
+</div>
+
+<hr>
+
+<p style="color: var(--soft); font-size: 0.95rem;">📝 <strong>本课新术语</strong>：已加入 <a href="../../GLOSSARY.md">GLOSSARY.md</a> 的"架构思维"分类：Complexity、Essential Complexity、Accidental Complexity、Deep Module、Shallow Module、Strategic vs Tactical Programming。下次用到时直接调用。</p>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 2 课 · 模块化的"边界感" — 高内聚低耦合不是口号</em>。<br>
+我们把"复杂度治理"这个抽象概念落地到具体的模块设计原则：哪些代码应该聚合在一起、哪些应该拆开？<code>&lt;FormContainer&gt;</code> 和 <code>&lt;UserList&gt;</code> 是该放一起还是分开？
+</div>
+
+<p style="margin-top: 2.5rem; text-align: center; color: var(--soft); font-size: 0.9rem;">— 完 —</p>
+</section>
+
+</body>
+</html>

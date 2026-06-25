@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>命令速查</title><style>
+  :root {
+    color-scheme: light;
+    --ink: #172026;
+    --muted: #5a6670;
+    --line: #d9e0e6;
+    --paper: #fffdf8;
+    --band: #eef6f2;
+    --accent: #0f766e;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: 0; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lede { margin: 0 0 28px; max-width: 760px; color: var(--muted); font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); margin: 16px 0 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  th { background: var(--band); font-size: 13px; text-transform: uppercase; color: #2a4b47; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  .rule { margin-top: 28px; padding: 18px 20px; border-left: 4px solid var(--accent); background: var(--band); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) { main { padding: 32px 16px 56px; } h1 { font-size: 28px; } }
+  @media print { body { background: white; } main { padding: 24px; } nav { display: none; } a { color: black; text-decoration: none; } }
+</style></head>
+<body><main><nav><a href="../index.html">课程目录</a></nav><h1>命令速查</h1><p class="lede">这些命令用于学习时启动项目。真实项目要以官方文档和项目 package scripts 为准。</p>
+<table><thead><tr><th>目标</th><th>命令</th><th>说明</th></tr></thead><tbody>
+<tr><td>创建 Expo/RN 项目</td><td><code>npx create-expo-app@latest</code></td><td>官方 RN 推荐路径之一，适合前端开发者起步。</td></tr>
+<tr><td>启动 Expo</td><td><code>npx expo start</code></td><td>打开开发服务，连接真机、模拟器或 Web。</td></tr>
+<tr><td>创建 Tauri 项目</td><td><code>npm create tauri-app@latest</code></td><td>选择 React/Vue/Svelte 等前端模板。</td></tr>
+<tr><td>启动 Tauri</td><td><code>npm run tauri dev</code></td><td>编译 Rust 并打开桌面窗口。</td></tr>
+<tr><td>Electron 入门</td><td><code>npm install electron --save-dev</code></td><td>Electron 官方教程从 npm 项目和 main.js 开始。</td></tr>
+<tr><td>启动 Electron</td><td><code>npm run start</code></td><td>通常脚本是 <code>electron .</code>。</td></tr>
+</tbody></table><div class="rule"><strong>提醒：</strong>不要在没理解运行边界前追求脚手架速度。先知道代码跑在哪里。</div></main></body></html>

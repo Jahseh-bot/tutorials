@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据层速查（TypeORM + Prisma）</title>
+<style>
+  body { font-family: "ETBembo", Georgia, serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; font-size: 16px; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  pre { background: #faf7f2; border-left: 3px solid #b04848; padding: 12px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  code { font-family: "JetBrains Mono", monospace; background: #faf7f2; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  pre code { background: transparent; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid #d8d8d8; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #faf7f2; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+  blockquote { border-left: 3px solid #d8d8d8; padding: 4px 16px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>数据层速查（TypeORM + Prisma）</h1>
+<p>对应 <a href="../lessons/0007-typeorm-deep-dive.html">0007</a> · <a href="../lessons/0008-migrations-transactions.html">0008</a> · <a href="../lessons/0009-prisma.html">0009</a>。</p>
+
+<h2>TypeORM 常用装饰器</h2>
+<pre><code>@Entity('users', { indexes: [{ fields: ['email'], unique: true }] })
+export class User {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ unique: true }) email: string;
+  @Column({ name: 'password_hash' }) passwordHash: string;
+  @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at' }) updatedAt: Date;
+  @DeleteDateColumn({ name: 'deleted_at' }) deletedAt: Date | null;
+  @VersionColumn() version: number;
+  @OneToMany(() =&gt; Order, o =&gt; o.user) orders: Order[];
+}</code></pre>
+
+<h2>Relation 写法</h2>
+<pre><code>// ManyToOne 是 owning side
+@ManyToOne(() =&gt; User, u =&gt; u.orders)
+@JoinColumn({ name: 'user_id' })
+user: User;
+
+@Column({ name: 'user_id' })
+userId: string;  // 显式存 FK</code></pre>
+
+<h2>三种事务写法</h2>
+<pre><code>// 1) 隐式（单 save）
+await repo.save(user);
+
+// 2) manager.transaction
+await dataSource.transaction(async (manager) =&gt; {
+  await manager.save(order);
+  await manager.update(User, id, { lastOrderAt: new Date() });
+});
+
+// 3) 显式 QueryRunner
+const qr = dataSource.createQueryRunner();
+await qr.connect();
+await qr.startTransaction('SERIALIZABLE');
+try { await qr.commitTransaction(); }
+catch { await qr.rollbackTransaction(); }
+finally { await qr.release(); }</code></pre>
+
+<h2>锁</h2>
+<table>
+<tr><th>类型</th><th>用法</th><th>代价</th></tr>
+<tr><td>乐观</td><td><code>@VersionColumn</code></td><td>无（应用层重试）</td></tr>
+<tr><td>悲观</td><td><code>.setLock('pessimistic_write')</code></td><td>DB 行锁</td></tr>
+</table>
+
+<h2>Migration 命令</h2>
+<pre><code>npm run typeorm migration:generate src/migrations/AddX -d data-source.ts
+npm run typeorm migration:run -d data-source.ts
+npm run typeorm migration:revert -d data-source.ts
+npm run typeorm migration:show -d data-source.ts</code></pre>
+
+<h2>Prisma 写法</h2>
+<pre><code>// schema.prisma
+model User {
+  id    String @id @default(uuid())
+  email String @unique
+  orders Order[]
+}
+
+// service
+const user = await this.prisma.user.findUnique({
+  where: { id },
+  include: { orders: true },
+});
+
+// 交互式事务
+await this.prisma.$transaction(async (tx) =&gt; {
+  const u = await tx.user.findUnique({ where: { id } });
+  await tx.account.update({ where: { userId: id }, data: { balance: { decrement: 100 } } });
+});</code></pre>
+
+<h2>TypeORM vs Prisma</h2>
+<table>
+<tr><th>维度</th><th>TypeORM</th><th>Prisma</th></tr>
+<tr><th>Schema</th><td>TS 装饰器</td><td>schema.prisma</td></tr>
+<tr><th>类型</th><td>手写</td><td>自动生成</td></tr>
+<tr><th>迁移</th><td>CLI 生成 migration</td><td>migrate dev 直接应用</td></tr>
+<tr><th>运行时</th><td>~3MB</td><td>~10MB</td></tr>
+<tr><th>Unit of Work</th><td>需手动</td><td>$transaction interactive</td></tr>
+</table>
+
+<div class="nav">
+  <a href="../lessons/0007-typeorm-deep-dive.html">← 0007</a> · <a href="../lessons/0009-prisma.html">0009 →</a>
+</div>
+
+</body>
+</html>

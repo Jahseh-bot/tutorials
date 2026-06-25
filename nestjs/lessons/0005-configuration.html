@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0005 — 配置与环境变量</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0005 · Phase 2 · Architecture</div>
+  <h1>配置与环境变量：@nestjs/config、Joi 校验、多环境策略</h1>
+  <p class="subtitle">让"启动时缺一个环境变量"直接 panic，而不是线上运行时神秘失败</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>@nestjs/config 基础：ConfigModule.forRoot</li>
+    <li>环境变量校验：Joi / Zod 模式</li>
+    <li>类型安全的 ConfigService</li>
+    <li>多环境管理：.env 层级、envSchema、secrets</li>
+    <li>命名空间（namespace）模式</li>
+    <li>配置中心化与 Feature Flag</li>
+  </ol>
+</div>
+
+<h2>1. @nestjs/config 基础</h2>
+
+<p>官方包 <code>@nestjs/config</code> 包装了 <a href="https://github.com/motdotla/dotenv">dotenv</a>，提供 <code>ConfigModule</code> 和 <code>ConfigService</code>。</p>
+
+<pre><code>import { ConfigModule } from '@nestjs/config';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,            // 全局可见，不用每个 module 重 import
+      cache: true,               // 缓存 .env 解析结果
+      envFilePath: ['.env.local', '.env'], // 多个文件，后者覆盖前者
+    }),
+  ],
+})
+export class AppModule {}</code></pre>
+
+<p>读：</p>
+
+<pre><code>constructor(private readonly config: ConfigService) {}
+
+const port = this.config.get&lt;number&gt;('PORT', 3000);</code></pre>
+
+<p class="sidenote"><code>config.get('PORT')</code> 返回 <code>string | undefined</code>，所以 <code>get&lt;number&gt;(...)</code> 的泛型<strong>只骗 TypeScript</strong>，不会自动转换。生产中用 Joi/Zod 校验 + 自定义 ConfigService 才能拿到真正的类型安全。</p>
+
+<h2>2. 环境变量校验：Joi / Zod 模式</h2>
+
+<p>启动时必须做校验 —— 缺一个必填变量或类型不对就直接崩溃，<strong>绝对不要</strong>等运行时再发现。</p>
+
+<pre><code>import * as Joi from 'joi';
+
+ConfigModule.forRoot({
+  validationSchema: Joi.object({
+    NODE_ENV: Joi.string().valid('development', 'test', 'production').required(),
+    PORT: Joi.number().port().default(3000),
+    DATABASE_URL: Joi.string().required(),
+    JWT_SECRET: Joi.string().min(32).required(),
+    REDIS_URL: Joi.string().uri().optional(),
+  }),
+  validationOptions: { abortEarly: false }, // 一次报所有错
+});</code></pre>
+
+<p>Zod 写法（更 TS 友好）：</p>
+
+<pre><code>import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']),
+  PORT: z.coerce.number().default(3000),
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(32),
+});
+
+ConfigModule.forRoot({
+  validate: (raw) =&gt; schema.parse(raw),  // 不通过直接抛异常
+});</code></pre>
+
+<h2>3. 类型安全的 ConfigService</h2>
+
+<p>默认 <code>ConfigService.get(key)</code> 没有类型检查。生产中用一个强类型的包装：</p>
+
+<pre><code>// config.schema.ts
+export type AppConfig = {
+  nodeEnv: 'development' | 'test' | 'production';
+  port: number;
+  database: { url: string };
+  jwt: { secret: string; expiresIn: string };
+};
+
+// typed-config.service.ts
+@Injectable()
+export class TypedConfigService {
+  constructor(private readonly raw: ConfigService) {}
+
+  get&lt;K extends keyof AppConfig&gt;(key: K): AppConfig[K] {
+    return this.raw.get(key) as AppConfig[K];
+  }
+}</code></pre>
+
+<p>或者直接覆盖 <code>ConfigService</code>：</p>
+
+<pre><code>// typed-config.service.ts
+@Injectable()
+export class TypedConfigService extends ConfigService&lt;AppConfig, true&gt; {}
+
+// 在 module 里
+{ provide: ConfigService, useClass: TypedConfigService }</code></pre>
+
+<p class="sidenote">第二种写法利用了 ConfigService 自身的泛型 + <code>infer: true</code>，<code>config.get('database.url')</code> 能直接拿到 <code>string</code>，且拼错 key 编译期就报错。详见 <a href="https://docs.nestjs.com/techniques/configuration#custom-environment-variables-file">官方文档</a>。</p>
+
+<h2>4. 多环境管理</h2>
+
+<p>常见误区：把 <code>.env</code> 写满 dev 配置然后推到生产。正确分层：</p>
+
+<table>
+  <thead><tr><th>文件</th><th>作用</th><th>提交？</th></tr></thead>
+  <tbody>
+    <tr><td><code>.env.example</code></td><td>列出所有变量，值为占位符</td><td>提交</td></tr>
+    <tr><td><code>.env</code></td><td>默认值（开发用）</td><td>提交（不放敏感信息）</td></tr>
+    <tr><td><code>.env.local</code></td><td>个人本地覆盖（gitignore）</td><td>不提交</td></tr>
+    <tr><td><code>.env.production</code></td><td>生产默认值</td><td>不提交（生产用 secrets）</td></tr>
+  </tbody>
+</table>
+
+<p>生产环境推荐用 <strong>secrets 管理</strong>（K8s Secret、AWS SSM、Vault），<strong>不要</strong>把 <code>JWT_SECRET</code> / <code>DB_PASSWORD</code> 写到 .env 文件。注入到进程环境变量即可，<code>dotenv</code> 不需要文件也能读 <code>process.env</code>。</p>
+
+<h2>5. 命名空间（namespace）</h2>
+
+<p>大项目里变量多了之后，<code>REDIS_HOST</code>、<code>REDIS_PORT</code>、<code>REDIS_PASSWORD</code> 平铺很难看。NestJS 支持 namespace：</p>
+
+<pre><code>ConfigModule.forRoot({
+  load: [
+    () =&gt; ({
+      redis: {
+        host: process.env.REDIS_HOST,
+        port: parseInt(process.env.REDIS_PORT, 10),
+      },
+    }),
+  ],
+});
+
+// 读
+this.config.get('redis.host'); // string</code></pre>
+
+<p>或按 feature 拆文件：</p>
+
+<pre><code>// config/database.config.ts
+export default () =&gt; ({
+  database: { url: process.env.DATABASE_URL, poolSize: 10 },
+});
+
+// config/redis.config.ts
+export default () =&gt; ({ /* ... */ });
+
+ConfigModule.forRoot({ load: [databaseConfig, redisConfig] });</code></pre>
+
+<h2>6. Feature Flag 雏形</h2>
+
+<p>很多产品逻辑需要"按用户 / 按环境灰度"。在 ConfigService 上加一个简单方法：</p>
+
+<pre><code>@Injectable()
+export class TypedConfigService extends ConfigService&lt;AppConfig, true&gt; {
+  isFeatureEnabled(flag: string, ctx?: { userId?: string }): boolean {
+    const map = this.get('featureFlags') ?? {};
+    const rule = map[flag];
+    if (!rule) return false;
+    if (rule.rollout === 100) return true;
+    if (!ctx?.userId) return false;
+    // 简易分桶
+    const bucket = hashCode(ctx.userId) % 100;
+    return bucket &lt; rule.rollout;
+  }
+}</code></pre>
+
+<p>真要做灰度，建议用 <a href="https://github.com/Unleash/unleash">Unleash</a> / <a href="https://launchdarkly.com/">LaunchDarkly</a>。自己造轮子在一致性、审计、回滚上很难做好。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 启动时校验环境变量最常用的两个库是？给两个英文名。</p>
+  <p><strong>Q2</strong>. 生产环境的 <code>JWT_SECRET</code> 应该写到哪里？给一个英文短语。</p>
+  <p><strong>Q3</strong>. <code>ConfigModule.forRoot({ isGlobal: true })</code> 的"isGlobal" 作用是？一句话。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Joi / Zod</li>
+      <li>Secrets manager（或者 Environment variable via K8s Secret）</li>
+      <li>让 ConfigService 全局可见，免去每个 module 重复 import。</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：用 Zod 给你的 <code>.env</code> 写一份 <code>envSchema</code>，故意删一个必填变量启动看崩溃信息。</p>
+  <p><strong>动手 2</strong>：把项目的 ConfigService 换成强类型版本（<code>extends ConfigService&lt;AppConfig, true&gt;</code>），看代码里哪些 <code>config.get('xxx')</code> 拼错 key 被编译器抓到。</p>
+  <p><strong>动手 3</strong>：把配置按 feature 拆成多个 <code>*.config.ts</code> 文件（database、redis、jwt、s3）。在 <code>forRoot</code> 里 <code>load</code> 它们。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/techniques/configuration">官方 · Configuration</a></li>
+  <li><a href="https://joi.dev/api/">Joi 文档</a></li>
+  <li><a href="https://zod.dev/">Zod 文档</a></li>
+  <li><a href="https://12factor.net/config">The Twelve-Factor App · Config</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0006-module-architecture.html"><strong>0006</strong> · 模块架构与 Dynamic Module</a>，把"什么时候拆 module、什么时候共享、什么时候写 forRoot"讲清楚。</p>
+<p class="nav">
+  <a href="0004-interceptors-and-filters.html">← 0004 · Interceptors</a>
+  <a href="0006-module-architecture.html">0006 · Module Architecture →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

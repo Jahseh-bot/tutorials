@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L12 · 性能、避坑、选型、未来</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0012 · 总结 · 预计 14 分钟</p>
+
+<h1>性能、避坑、选型与未来</h1>
+<p class="lede">最后一节:把前 11 节浓缩成 1 张避坑表 + 1 张选型决策 + 1 段对未来的判断。</p>
+
+<h2>1. 性能优化——能动手的地方就这么多</h2>
+
+<h3>1.1 启动速度</h3>
+<ul>
+  <li>启用<strong>分包加载</strong>(小程序硬性要求,也帮助所有端)</li>
+  <li>首页最小化,异步数据懒加载</li>
+  <li>图片走 CDN,加 <code>loading="lazy"</code></li>
+  <li>第三方 SDK 动态引入,不要全塞 main.ts</li>
+</ul>
+
+<h3>1.2 包体积</h3>
+<ul>
+  <li>Vite 的 <code>manualChunks</code> 拆 vendor</li>
+  <li>UI 库按需引入(uni-ui/easycom 已经做了)</li>
+  <li>用 <a href="https://github.com/uni-helper/vite-plugin-uni-manifest">vite-plugin-uni-manifest</a> 等压缩工具</li>
+  <li>图片用 webp、svgo、iconfont</li>
+</ul>
+
+<h3>1.3 运行时性能</h3>
+<ul>
+  <li>长列表(>200 条)用 <code>recycle-view</code> 或 UI 库的 list 组件(uni-list / u-list)</li>
+  <li>大量计算放 <strong>wxs</strong>(小程序)或 <strong>worker</strong>(H5)</li>
+  <li>图片用 <code>image</code> 组件而不是 <code>background-image</code>(前者有缓存)</li>
+  <li>App 端长列表考虑 nvue</li>
+</ul>
+
+<h3>1.4 小程序特有的 setData 优化</h3>
+<ul>
+  <li>一次 setData 包含所有需要变的字段(避免多次 setData 多次过桥)</li>
+  <li>不要传整个对象,只传变化的部分</li>
+  <li>大数据列表加分页,不要一次 setData 1000 条</li>
+</ul>
+
+<h2>2. Top 10 跨端坑(必背)</h2>
+
+<table>
+  <tr><th>#</th><th>坑</th><th>症状</th><th>正解</th></tr>
+  <tr><td>1</td><td>用了 <code>div</code> / <code>span</code></td><td>小程序样式异常</td><td>用 <code>view</code> / <code>text</code></td></tr>
+  <tr><td>2</td><td>小程序端 <code>localStorage</code></td><td>白屏报错</td><td><code>uni.setStorage</code></td></tr>
+  <tr><td>3</td><td>装了 axios 给小程序用</td><td>白屏</td><td>包装 <code>uni.request</code></td></tr>
+  <tr><td>4</td><td><code>v-html</code> 渲染富文本</td><td>小程序不显示</td><td><code>rich-text</code> 组件</td></tr>
+  <tr><td>5</td><td>改 manifest 没重新编译</td><td>改的配置没生效</td><td>改完停 dev 重启</td></tr>
+  <tr><td>6</td><td>easycom 命名不匹配</td><td>组件不渲染</td><td>连字符小写或 <code>comp/comp.vue</code></td></tr>
+  <tr><td>7</td><td>路由传复杂对象</td><td>取不到</td><td><code>JSON.stringify</code> + <code>JSON.parse</code></td></tr>
+  <tr><td>8</td><td>App 端要相机只配了 manifest</td><td>用户拒绝后崩</td><td>运行时 <code>uni.authorize</code></td></tr>
+  <tr><td>9</td><td>onLoad 异步取参问题</td><td>参数为 undefined</td><td>看 L3 的 query 模式</td></tr>
+  <tr><td>10</td><td>nvue 用了不支持的 CSS</td><td>App 端样式丢</td><td>只用 flex + 限定属性</td></tr>
+</table>
+
+<h2>3. 选型:uniapp vs 其他跨端方案</h2>
+
+<table>
+  <tr><th>方案</th><th>上手成本</th><th>生态</th><th>性能上限</th><th>包体积</th><th>适合</th></tr>
+  <tr><td><strong>uniapp</strong></td><td>Vue 背景 = 低</td><td>国内最强</td><td>中(nvue 救场)</td><td>小</td><td>国内小程序 + App + H5 业务</td></tr>
+  <tr><td><strong>Taro</strong></td><td>React 背景 = 低</td><td>京东系强</td><td>中</td><td>小</td><td>React 团队、国内跨端</td></tr>
+  <tr><td><strong>React Native</strong></td><td>JS 桥,中等</td><td>国际强</td><td>高(原生 UI)</td><td>中</td><td>海外 App、重交互</td></tr>
+  <tr><td><strong>Flutter</strong></td><td>Dart,陡</td><td>国际强</td><td>高(自绘)</td><td>大(基础 5M+)</td><td>重 UI/动画、不需小程序</td></tr>
+  <tr><td><strong>原生多套</strong></td><td>高</td><td>最强</td><td>最高</td><td>—</td><td>极致性能需求、超大项目</td></tr>
+</table>
+
+<p><strong>决策建议</strong>:</p>
+<ul>
+  <li><span class="ok">✅</span> 你做国内业务、必须有微信小程序 → <strong>uniapp</strong>(无悬念)</li>
+  <li><span class="ok">✅</span> 团队是 React 背景 → Taro</li>
+  <li><span class="ok">✅</span> 不需要小程序、要做海外重交互 App → RN 或 Flutter</li>
+  <li><span class="warn">⚠</span> 团队 0 前端经验 → 慎重,先 vue 基础</li>
+</ul>
+
+<h2>4. uniapp 未来 1-2 年的方向</h2>
+
+<p>基于 2026 现状,几个判断:</p>
+
+<ul>
+  <li><strong>uni-app x + UTS</strong>:2025 后 DCloud 主推,真原生渲染,语法像 TS。生态正在成形,新项目值得尝试,但团队学习成本有。</li>
+  <li><strong>HarmonyOS Next 适配</strong>:已可用,但还滞后于 iOS/Android。需要持续跟踪。</li>
+  <li><strong>AI Coding 集成</strong>:DCloud 推出"uni-ai"系列(uni-ai 框架、uni-cms AI 字段),是 SaaS 化方向,跟跨端本身关系不大。</li>
+  <li><strong>Vue 3 + Vite 全面支持</strong>:已成熟。Vue2 老项目建议迁移。</li>
+</ul>
+
+<p><strong>我的判断</strong>:uniapp 在"国内业务、小程序优先"的场景里 1-2 年内不会被替代。Taro 紧追,但 uniapp 社区、文档、UI 库生态还是领先。</p>
+
+<h2>5. 学完 12 节的检验清单</h2>
+
+<p>拿出纸笔,不看书回答:</p>
+<ol>
+  <li>uniapp 的编译器做了哪两件事?</li>
+  <li>写一段代码,展示 <code>#ifdef H5</code> 和 <code>#ifdef MP-WEIXIN</code> 各保留什么</li>
+  <li>讲清小程序"双线程"模型,以及 setData 为什么是性能关键</li>
+  <li>App 端 vue / nvue / uvue 三种页面的取舍</li>
+  <li>挑一个项目场景,说出选什么 UI 库、什么状态管理、什么网络方案</li>
+  <li>看到 <code>"uni.setStorageSync('token', t)"</code>,你能列出 3 个潜在风险吗</li>
+</ol>
+
+<blockquote>如果这 6 题都能口头答出 80%——你已经具备独立做跨端项目的能力。剩下的 20% 是经验,需要在项目里踩出来。</blockquote>
+
+<h2>6. 后续怎么继续学</h2>
+
+<ul>
+  <li>做一个<strong>端到端的小项目</strong>(电商?工具?):把 12 节都用上</li>
+  <li>读 <a href="https://github.com/uni-helper/awesome-uni-app">uni-helper/awesome-uni-app</a> 找进阶资料</li>
+  <li>关注 <a href="https://github.com/dcloudio/uni-app">dcloudio/uni-app</a> 仓库的 release notes,看编译器在改什么</li>
+  <li>遇到具体问题直接来问我,带上代码 + 平台 + 报错</li>
+</ul>
+
+<div class="quiz">
+<h3>结业自测(对 12 节综合)</h3>
+<ol>
+  <li>你做"微信小程序 + H5 + Android App"三端的电商项目,简述从工程脚手架到 UI 库到状态管理的技术选型</li>
+  <li>同一个组件在三端表现不一致时,排查的优先级是?</li>
+  <li>为什么大项目反而少用条件编译?</li>
+</ol>
+<p class="answer">1. scaffold 用 vitesse-uni-app(uni-helper);UI 库 uView 2.0;状态管理 Pinia;网络层自己包 uni.request;用平台分叉文件 + #ifdef 处理小差异;2. 编译产物 → manifest/pages.json → 条件编译生效性 → 平台原生限制 → uni.* API 兼容性;3. 条件编译会让代码可读性骤降,平台差异积累后更适合用平台分叉文件,业务代码保持平台无关。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>12 节学完不是结束——你最值钱的下一步是<strong>做一个真实项目</strong>。把项目想法告诉我(哪怕只是个 todo),我帮你按本课 12 节的设计原则搭出骨架。</div>
+
+<p class="nav"><a href="0011-third-party-and-uni-modules.html">← L11 第三方库</a> · <a href="../reference/cross-platform-compatibility-matrix.html">📋 跨端兼容速查表</a> · <a href="../reference/glossary.html">📖 Glossary</a></p>
+
+</body></html>

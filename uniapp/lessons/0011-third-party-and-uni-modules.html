@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L11 · 第三方库兼容 & uni_modules 规范</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0011 · 知识+技能 · 预计 12 分钟</p>
+
+<h1>第三方库兼容 & uni_modules 规范</h1>
+<p class="lede">"我 npm 装个 axios,小程序端报错了"——这是 90% 的"为什么我代码跑不起来"。本节把规则讲透,从此装包心里有数。</p>
+
+<h2>1. 各端对 npm 包的态度</h2>
+
+<table>
+  <tr><th>端</th><th>npm 兼容度</th><th>原因</th></tr>
+  <tr><td>H5</td><td>⭐⭐⭐⭐⭐</td><td>就是普通 Vite 项目</td></tr>
+  <tr><td>App 端 vue 模式</td><td>⭐⭐⭐⭐⭐</td><td>webview 同 H5</td></tr>
+  <tr><td>App 端 nvue</td><td>⭐⭐</td><td>weex 引擎限制多</td></tr>
+  <tr><td>小程序(全部)</td><td>⭐⭐</td><td>无 node_modules、无 require 任意路径</td></tr>
+  <tr><td>uni-app x(uvue)</td><td>⭐⭐⭐</td><td>纯原生,部分包要重写</td></tr>
+</table>
+
+<h2>2. 小程序端为什么限制多</h2>
+
+<p>编译产物结构决定了这一点:</p>
+
+<ul>
+  <li>没有 <code>node_modules</code> 目录,所有依赖被打成一个 <code>common/vendor.js</code></li>
+  <li>不能用 <code>node:fs</code>、<code>node:path</code> 等 Node 内置</li>
+  <li>不能用 <code>__dirname</code>、<code>__filename</code>(运行环境不一样)</li>
+  <li>包不能用 <code>require</code> 动态加载</li>
+  <li>不能用 <code>eval</code>、<code>Function('...')</code></li>
+  <li>包要兼容 ES5(老基础库要求),Babel 转译已自动做</li>
+</ul>
+
+<h2>3. 选包四步法</h2>
+
+<ol>
+  <li><strong>看仓库 README</strong>——有没有"平台支持"段</li>
+  <li><strong>看 package.json 依赖</strong>——有没有 <code>node:</code> 引用、native binding、electron 之类</li>
+  <li><strong>看包大小</strong>——小程序 2M 主包硬限,引 500KB 库很奢侈</li>
+  <li><strong>看维护</strong>——半年没更新的别用</li>
+</ol>
+
+<h2>4. 常见库兼容情况</h2>
+
+<table>
+  <tr><th>库</th><th>小程序</th><th>H5</th><th>App-vue</th><th>App-nvue</th><th>替代品</th></tr>
+  <tr><td>axios</td><td>❌</td><td>✅</td><td>✅</td><td>❌</td><td>uni.request / uni-network</td></tr>
+  <tr><td>dayjs</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>—</td></tr>
+  <tr><td>lodash</td><td>⚠ 全量会超</td><td>✅</td><td>✅</td><td>⚠</td><td>lodash-es 按需 / 自己写</td></tr>
+  <tr><td>echarts</td><td>⚠ 体积大,用定制版</td><td>✅</td><td>✅</td><td>❌</td><td>uCharts(uniapp 专版)</td></tr>
+  <tr><td>three.js</td><td>❌</td><td>✅</td><td>✅</td><td>❌</td><td>—</td></tr>
+  <tr><td>pinia</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>—</td></tr>
+  <tr><td>vueuse</td><td>✅(非 DOM 函数)</td><td>✅</td><td>✅</td><td>⚠</td><td>uni-use(uni-helper)</td></tr>
+  <tr><td>marked / markdown-it</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>—</td></tr>
+  <tr><td>uuid</td><td>✅(纯 JS 版)</td><td>✅</td><td>✅</td><td>✅</td><td>—</td></tr>
+  <tr><td>flyio</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>uni.request 包装</td></tr>
+  <tr><td>crypto-js</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>—</td></tr>
+</table>
+
+<h2>5. 实战模式:平台分叉的 npm 包</h2>
+
+<p>经常需要"H5 端用 axios、小程序端用 uni.request"——平台分叉文件最干净:</p>
+
+<pre><code>// utils/http.ts
+// #ifdef H5
+import axios from 'axios'
+export const http = axios.create({ baseURL: '/api' })
+// #endif
+
+// #ifdef MP-WEIXIN || APP-PLUS
+import { request } from './http.uniapp'
+export const http = request
+// #endif</code></pre>
+
+<h2>6. uni_modules:uniapp 生态的"合约"</h2>
+
+<p>uni_modules 是 DCloud 定义的<strong>组件/插件发布规范</strong>。遵循它,你的包就能:</p>
+<ul>
+  <li>在 HBuilderX 插件市场一键发布</li>
+  <li>被其他项目通过 easycom 自动引入</li>
+  <li>支持跨端编译</li>
+  <li>支持云函数/前端一体(可选)</li>
+</ul>
+
+<p>一个 uni_modules 包长这样:</p>
+
+<pre><code>uni_modules/
+└── my-lib/                  # 必须 uni_modules/ 下的独立目录
+    ├── package.json         # 标准 npm
+    ├── manifest.json        # uniapp 配置(平台、版本、组件声明)
+    ├── components/          # easycom 组件目录
+    │   └── my-button/
+    │       └── my-button.vue
+    ├── static/              # 静态资源
+    └── readme.md</code></pre>
+
+<p><code>manifest.json</code> 长这样:</p>
+
+<pre><code>{
+  "name": "my-lib",
+  "id": "my-lib",
+  "version": "1.0.0",
+  "description": "我的组件库",
+  "_dp_type": "uni_modules",
+  "_dp_grey": false
+}</code></pre>
+
+<p>发布到 HBuilderX 插件市场后,其他开发者"导入插件"即可,自动通过 easycom 注册。</p>
+
+<h2>7. 常见疑问</h2>
+
+<p><strong>Q:第三方库在 H5 跑得起来,小程序不能直接用吗?</strong><br>
+A:不一定。包里有 <code>window</code>、<code>document</code> 调用就完了。看源码或文档。</p>
+
+<p><strong>Q:怎么知道一个 npm 包能不能在小程序用?</strong><br>
+A:看它有没有做条件 require(比如 <code>browser</code>/<code>main</code> 字段),看 dependencies 有没有 <code>node:</code>。</p>
+
+<p><strong>Q:lodash 全量 70KB+,小程序放得下吗?</strong><br>
+A:放得下,但浪费。用 <code>lodash-es</code> 按需引入:<code>import { debounce } from 'lodash-es'</code>。或自己写 debounce(10 行)。</p>
+
+<h2>8. 选包心法(口诀)</h2>
+
+<blockquote>
+<strong>能纯 JS 不要有副作用;能 ESM 不要 CJS;能小不要大;能自己写不要引库</strong>。装包前先想"我能不能用 20 行实现"——很多时候能,引库反而降低跨端成功率。
+</blockquote>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>axios 能在小程序端用吗?为什么?</li>
+  <li>想在三端都跑通 HTTP 请求,有哪两种主流方案?</li>
+  <li>uni_modules 是什么?装一个 uni_modules 组件后还需要手动 import 吗?</li>
+  <li>为什么 lodash 建议用 <code>lodash-es</code> 而不是 <code>lodash</code>?</li>
+</ol>
+<p class="answer">1. 不能,axios 依赖 XMLHttpRequest 和 node 风格的 API,小程序沙箱不直接支持;2. 包装 uni.request / 用社区库如 flyio / uni-network;3. uniapp 生态的发布规范,装完自动通过 easycom 注册,不用 import;4. lodash-es 是 ESM,可按需 import;lodash 是 CJS,小程序会打包全量。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>想装某个 npm 包,不确定能不能用?把包名告诉我,我帮你看 npm 页面、package.json、dist 大小,给一个"能不能装 + 怎么装"的判断。</div>
+
+<p class="nav"><a href="0010-ui-library-decision-tree.html">← L10 UI 库</a> · 下一节:<a href="0012-perf-pitfalls-future.html">L12 性能、避坑、选型、未来</a></p>
+
+</body></html>

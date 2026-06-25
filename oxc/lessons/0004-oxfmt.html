@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 4 课 · oxfmt:Prettier 的超速替代</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0003-oxlint-advanced.html">第 3 课</a> · 第 4 课 · <a href="0005-rolldown-vite.html">第 5 课</a></nav>
+<p class="meta">第 4 课 · 7 分钟</p>
+
+<h1>oxfmt</h1>
+<p class="lede">oxfmt 是 oxc 的 formatter,声称 30× Prettier、3× Biome。对一个真实项目,迁移成本几乎为零——因为它的输出 <strong>默认和 Prettier 一致</strong>。但有几条边角 Prettier 支持而 oxfmt 不支持,这一课帮你避开坑。</p>
+
+<h2>安装与运行</h2>
+<pre><code>npm i -D oxfmt
+npx oxfmt          # 格式化 src/
+npx oxfmt --check  # 只检查,不写回(CI 用)
+npx oxfmt --write  # 显式写回(默认就是 write,这个 flag 主要是显式意图)</code></pre>
+
+<h2>配置:.oxfmtrc.json</h2>
+<p>和 Prettier 的 <code>.prettierrc</code> 字段<strong>同名同语义</strong>:</p>
+<pre><code>{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "arrowParens": "always",
+  "endOfLine": "lf"
+}</code></pre>
+
+<p>不写配置文件时,oxfmt 用 Prettier 的默认值。这意味着:你 <code>.prettierrc</code> 里有什么字段,搬过来即可。</p>
+
+<h2>和 Prettier 的关系</h2>
+<p>oxfmt 的设计目标是"在 99% 的项目里 drop-in 替换 Prettier"。证据:</p>
+<ul>
+<li>配置文件字段同名(<code>printWidth</code> / <code>semi</code> / <code>trailingComma</code> …)</li>
+<li>同样的 AST-aware 行为(不是按正则改文本)</li>
+<li>同样的 <code>--check</code> / <code>--write</code> 语义</li>
+<li>默认输出和 Prettier 字节级一致(官方用大量真实仓库做对齐测试)</li>
+</ul>
+
+<h2>oxfmt 比 Prettier 多做的</h2>
+<h3>1. 排序(Prettier 故意不做)</h3>
+<pre><code>{
+  "sortImports": {
+    "groups": ["type", "builtin", "external", "internal", ["parent", "sibling", "index"]],
+    "newlinesBetween": "always"
+  },
+  "sortPackageJson": true
+}</code></pre>
+<p>oxfmt 内置 import 排序和 <code>package.json</code> 字段排序——<strong>不依赖 prettier-plugin-sort-imports / sort-package-json</strong>。这通常能让项目少两个 devDep。</p>
+
+<h3>2. 嵌入式格式化</h3>
+<p>JSX 里嵌入 CSS-in-JS、Markdown、SQL,oxfmt 能识别并套用对应规则。Prettier 也支持,但 oxfmt 实现更新。</p>
+
+<h3>3. 速度</h3>
+<p>3MB 代码库:Prettier ~1.2s,Biome ~120ms,oxfmt ~40ms。这是换 oxfmt 的核心收益,不是输出差异。</p>
+
+<h2>oxfmt 故意不支持的</h2>
+<p>这是迁移前必须知道的:</p>
+<table>
+<thead><tr><th>Prettier 功能</th><th>状态</th><th>怎么办</th></tr></thead>
+<tbody>
+<tr><td>HTML / CSS / SCSS / Less</td><td>部分支持(主用 JS/TS)</td><td>用 Prettier 或 Biome 配合</td></tr>
+<tr><td>YAML / Markdown</td><td>支持中,功能不全</td><td>Prettier 仍然负责</td></tr>
+<tr><td>Plugin 系统(自定义 printer)</td><td>未公开 API</td><td>fork oxfmt 自己加(几乎没人需要)</td></tr>
+<tr><td><code>--embedded-language-formatting=off</code> 细粒度控制</td><td>默认全开</td><td>等 oxfmt 加</td></tr>
+</tbody>
+</table>
+
+<p><strong>实操建议</strong>:如果你的项目 <strong>纯 JS/TS + JSON</strong>,可以一刀切换 oxfmt。如果项目里 .vue 文件 / .md / .css 也参与格式化,保留 Prettier 给那些文件:</p>
+<pre><code>// .oxfmtrc.json
+{
+  "files": ["src/**/*.{ts,tsx,js,jsx,json}"],
+  // 其余交给 prettier
+}</code></pre>
+
+<h2>从 Prettier 迁移</h2>
+<h3>步骤 A:跑一次 diff</h3>
+<pre><code># 备份一份 Prettier 格式化结果
+npx prettier --check "src/**/*.{ts,tsx}" 2>&1 | tee prettier.log
+
+# 跑 oxfmt --check,看会"抱怨"什么
+npx oxfmt --check "src/**/*.{ts,tsx}"
+
+# 用 git 暂存格式化结果,逐文件对比
+npx oxfmt "src/**/*.{ts,tsx}"
+git diff --stat  # 看看改了哪些文件</code></pre>
+
+<h3>步骤 B:逐文件接受</h3>
+<p>对有差异的文件,选一种:</p>
+<ul>
+<li>接受 oxfmt 的输出(通常和 Prettier 一致)→ 提交</li>
+<li>oxfmt 不支持的语法 → 文件加 <code>// oxfmt-ignore-file</code> 或挪到 <code>files</code> 之外</li>
+</ul>
+
+<h3>步骤 C:卸载 Prettier</h3>
+<pre><code>npm uninstall prettier
+# 删 .prettierrc / .prettierignore
+# 把所有 prettier 脚本换成 oxfmt
+"scripts": {
+  "format": "oxfmt",
+  "format:check": "oxfmt --check"
+}</code></pre>
+
+<div class="task">
+<p><strong>在你的项目里做这件事:</strong></p>
+<pre><code># 1) 看 diff
+npx oxfmt --check src/
+
+# 2) 找一篇你常写的文件,看 oxfmt 改了什么
+npx oxfmt src/some-file.ts
+git diff src/some-file.ts
+# 如果接受:git add . &amp;&amp; git commit
+# 如果不接受:回滚,文件加 // oxfmt-ignore-file
+
+# 3) 加排序
+# 在 .oxfmtrc.json 加 "sortImports": { "groups": [...] }
+# 跑一次,看 import 块变化
+
+# 4) 算时间
+time npx prettier --write src/   # 旧
+time npx oxfmt src/              # 新</code></pre>
+<p>第 4 步的数字贴回来,放进第 12 课的"决策框架"里。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxfmt 和 Prettier <strong>字段同名、默认输出字节级一致</strong>,纯 JS/TS 项目可以无脑切。</li>
+<li>oxfmt <strong>多送</strong>import 排序和 package.json 排序,少两个 devDep。</li>
+<li>混语言项目(HTML / MD / CSS)暂时<strong>让 Prettier 继续负责那些</strong>,oxfmt 只管 JS/TS。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage/oxfmt/migrate-from-prettier.html">oxfmt: Migrate from Prettier</a> + <a href="https://oxc.rs/docs/guide/usage/oxfmt/features/unsupported.html">Unsupported features</a>。</p>
+
+<h2>下一课</h2>
+<p>第 5 课:Rolldown + Vite 8——什么时候把 bundler 也切过去。</p>
+
+<footer>
+<a href="0003-oxlint-advanced.html">← 第 3 课</a> · <a href="0005-rolldown-vite.html">第 5 课 →</a>
+</footer>
+
+</body>
+</html>

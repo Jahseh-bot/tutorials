@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>参考 · oxfmt vs Prettier 差异表</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.4rem 0.5rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:bold;font-style:normal;background:#f4ecd8;}
+  td.y{color:#0a6b1a;font-weight:bold;}
+  td.n{color:#9a3030;font-weight:bold;}
+  td.p{color:#a87a00;font-weight:bold;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+  ul.tight li{margin:0.2rem 0;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="../lessons/0004-oxfmt.html">第 4 课</a> · 参考</nav>
+<p class="meta">参考文档 · 速查</p>
+
+<h1>oxfmt vs Prettier 差异表</h1>
+<p>oxfmt 设计目标是 Prettier drop-in 替代。<strong>90%+ 的项目可以无脑切换</strong>。本表列已知差异。</p>
+
+<p>标记:<span class="y">✅</span> 完全支持 · <span class="p">⚠️</span> 部分支持 · <span class="n">❌</span> 不支持</p>
+
+<h2>核心配置字段(同名同语义)</h2>
+<table>
+<thead><tr><th>字段</th><th>oxfmt</th><th>Prettier</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>printWidth</code></td><td class="y">✅</td><td class="y">✅</td><td>行宽,默认 80</td></tr>
+<tr><td><code>tabWidth</code></td><td class="y">✅</td><td class="y">✅</td><td>缩进,默认 2</td></tr>
+<tr><td><code>useTabs</code></td><td class="y">✅</td><td class="y">✅</td><td>用 tab 还是空格</td></tr>
+<tr><td><code>semi</code></td><td class="y">✅</td><td class="y">✅</td><td>行末分号</td></tr>
+<tr><td><code>singleQuote</code></td><td class="y">✅</td><td class="y">✅</td><td>字符串单引号</td></tr>
+<tr><td><code>trailingComma</code></td><td class="y">✅</td><td class="y">✅</td><td>"all" / "es5" / "none"</td></tr>
+<tr><td><code>bracketSpacing</code></td><td class="y">✅</td><td class="y">✅</td><td>{ a } vs {a}</td></tr>
+<tr><td><code>arrowParens</code></td><td class="y">✅</td><td class="y">✅</td><td>"always" / "avoid"</td></tr>
+<tr><td><code>endOfLine</code></td><td class="y">✅</td><td class="y">✅</td><td>"lf" / "crlf" / "cr" / "auto"</td></tr>
+<tr><td><code>jsxSingleQuote</code></td><td class="y">✅</td><td class="y">✅</td><td>JSX 字符串引号</td></tr>
+<tr><td><code>quoteProps</code></td><td class="y">✅</td><td class="y">✅</td><td>"as-needed" / "consistent" / "preserve"</td></tr>
+</tbody>
+</table>
+
+<h2>oxfmt <strong>多支持</strong>的(Prettier 故意不做)</h2>
+<table>
+<thead><tr><th>特性</th><th>配置</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>Import 排序</td><td><code>"sortImports": { ... }</code></td><td>替代 prettier-plugin-sort-imports</td></tr>
+<tr><td>package.json 排序</td><td><code>"sortPackageJson": true</code></td><td>替代 sort-package-json</td></tr>
+<tr><td>多文件 <code>files</code></td><td><code>"files": ["src/**"]</code></td><td>Prettier 用 .prettierignore 模拟</td></tr>
+</tbody>
+</table>
+
+<h2>文件类型支持矩阵</h2>
+<table>
+<thead><tr><th>文件类型</th><th>oxfmt</th><th>Prettier</th></tr></thead>
+<tbody>
+<tr><td>JavaScript (<code>.js</code>, <code>.mjs</code>, <code>.cjs</code>)</td><td class="y">✅</td><td class="y">✅</td></tr>
+<tr><td>TypeScript (<code>.ts</code>, <code>.mts</code>, <code>.cts</code>)</td><td class="y">✅</td><td class="y">✅</td></tr>
+<tr><td>JSX / TSX</td><td class="y">✅</td><td class="y">✅</td></tr>
+<tr><td>JSON</td><td class="y">✅</td><td class="y">✅</td></tr>
+<tr><td>JSON5</td><td class="p">⚠️</td><td class="y">✅</td></tr>
+<tr><td>JSONC (with comments)</td><td class="p">⚠️</td><td class="y">✅</td></tr>
+<tr><td>HTML</td><td class="p">⚠️</td><td class="y">✅</td></tr>
+<tr><td>CSS</td><td class="n">❌</td><td class="y">✅</td></tr>
+<tr><td>SCSS / Less</td><td class="n">❌</td><td class="y">✅</td></tr>
+<tr><td>Vue SFC</td><td class="n">❌</td><td class="p">⚠️(用插件)</td></tr>
+<tr><td>Svelte SFC</td><td class="n">❌</td><td class="p">⚠️(用插件)</td></tr>
+<tr><td>Markdown</td><td class="p">⚠️</td><td class="y">✅</td></tr>
+<tr><td>YAML</td><td class="n">❌</td><td class="y">✅</td></tr>
+<tr><td>GraphQL</td><td class="n">❌</td><td class="p">⚠️(用插件)</td></tr>
+<tr><td>MDX</td><td class="n">❌</td><td class="p">⚠️(用插件)</td></tr>
+</tbody>
+</table>
+
+<h2>Prettier 插件生态</h2>
+<p>oxfmt <strong>没有</strong> Prettier 那样的插件系统(写自定义 printer)。这意味着:</p>
+<ul class="tight">
+<li><code>prettier-plugin-tailwindcss</code> → <strong>用 oxlint 替代</strong>(或保留 Prettier 给该文件)</li>
+<li><code>prettier-plugin-svelte</code> → <strong>保留 Prettier</strong> 给 .svelte 文件</li>
+<li><code>prettier-plugin-astro</code> → <strong>保留 Prettier</strong> 给 .astro 文件</li>
+<li><code>@trivago/prettier-plugin-sort-imports</code> → <strong>用 oxfmt 内置 sortImports</strong></li>
+<li><code>prettier-plugin-packagejson</code> → <strong>用 oxfmt 内置 sortPackageJson</strong></li>
+</ul>
+
+<h2>已知的输出差异(就算配置完全一致)</h2>
+<p>默认情况下 oxfmt 的输出和 Prettier <strong>字节级一致</strong>。少数已知差异:</p>
+<ol>
+<li><strong>注释换行</strong>:某些嵌套注释的折行位置可能不同(罕遇)</li>
+<li><strong>空行保留</strong>:连续空行的处理在某些场景略不同</li>
+<li><strong>对象 key 引号</strong>:<code>quoteProps: "consistent"</code> 时极少数情况下不同</li>
+</ol>
+<p>实际项目里这些差异 <strong>占比 &lt; 0.1%</strong>。如果发现新差异,<a href="https://github.com/oxc-project/oxc/issues">提 issue</a>。</p>
+
+<h2>性能对比(3MB 代码库)</h2>
+<table>
+<thead><tr><th>工具</th><th>耗时</th><th>vs Prettier</th></tr></thead>
+<tbody>
+<tr><td>Prettier</td><td>~1.2s</td><td>1×</td></tr>
+<tr><td>Biome</td><td>~120ms</td><td>10×</td></tr>
+<tr><td>oxfmt</td><td>~40ms</td><td>30×</td></tr>
+</tbody>
+</table>
+
+<h2>推荐的混用方案</h2>
+<p>如果你的项目混语言:</p>
+<pre><code># .oxfmtrc.json:oxfmt 管 JS/TS/JSON
+{
+  "files": ["src/**/*.{ts,tsx,js,jsx,json,md}"]
+}
+
+# prettier 管 HTML/Vue/CSS
+# package.json:
+{
+  "scripts": {
+    "format": "oxfmt && prettier --write '**/*.{html,vue,css}'",
+    "format:check": "oxfmt --check && prettier --check '**/*.{html,vue,css}'"
+  }
+}</code></pre>
+
+<hr>
+
+<footer>
+本表基于 2026 年的 oxfmt 与 Prettier 3.x。差异随版本变化,以 <a href="https://oxc.rs/docs/guide/usage/oxfmt/migrate-from-prettier.html">oxc 官方迁移文档</a> 为准。<br>
+<a href="../lessons/0004-oxfmt.html">← 回到课程</a>
+</footer>
+
+</body>
+</html>

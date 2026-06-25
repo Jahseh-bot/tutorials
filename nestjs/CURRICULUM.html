@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NestJS 生产工程师课程路线图</title>
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --max:820px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fdfcf9; }
+  body { color: var(--ink); font-family: "ETBembo", "Source Serif Pro", Georgia, serif; font-size: 17px; line-height: 1.55; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 56px 24px 120px; }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 40px; }
+  h1 { font-size: 32px; margin: 0 0 8px; }
+  .sub { color: var(--muted); font-style: italic; }
+  h2 { font-size: 22px; margin-top: 48px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin-top: 28px; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(176,72,72,0.3); }
+  .lesson-list { list-style: none; padding: 0; }
+  .lesson-list li { padding: 6px 0; border-bottom: 1px dotted #e8e8e8; display: flex; gap: 12px; }
+  .lesson-num { color: var(--muted); font-family: -apple-system, sans-serif; font-size: 13px; min-width: 50px; }
+  .lesson-title { flex: 1; }
+  .phase { background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 16px 20px; margin: 20px 0; }
+  .phase-num { font-family: -apple-system, sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #888; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid var(--rule); padding: 8px 10px; text-align: left; }
+  th { background: var(--code-bg); }
+  .checklist { list-style: none; padding: 0; }
+  .checklist li { padding: 4px 0; }
+  .checklist li::before { content: "☐ "; color: #888; font-weight: bold; }
+  .toc { background: #fff; border: 1px solid var(--rule); padding: 16px 20px; border-radius: 4px; }
+  .toc ol { margin: 8px 0 0; padding-left: 22px; }
+  .schedule { font-family: -apple-system, sans-serif; font-size: 13px; }
+  .schedule td { padding: 4px 8px; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid var(--rule); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>NestJS 生产工程师课程路线图</h1>
+  <p class="sub">从"会用 demo"到"能交付生产可运行后端"——18 课、6 个 Phase、约 10 个周末</p>
+</header>
+
+<div class="toc">
+  <strong>本页内容</strong>
+  <ol>
+    <li>课程结构（6 个 Phase、18 课）</li>
+    <li>学完后的能力检查清单</li>
+    <li>每周节奏建议</li>
+    <li>如何用这个工作区</li>
+  </ol>
+</div>
+
+<h2>课程结构</h2>
+
+<div class="phase">
+  <div class="phase-num">Phase 1 · 核心框架深入（4 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0001</span><a class="lesson-title" href="lessons/0001-dependency-injection-deep-dive.html">依赖注入深入：IoC 容器、Custom Provider、Scope、循环依赖</a></li>
+    <li><span class="lesson-num">0002</span><a class="lesson-title" href="lessons/0002-request-lifecycle.html">请求生命周期：Middleware → Guard → Interceptor → Pipe → Controller</a></li>
+    <li><span class="lesson-num">0003</span><a class="lesson-title" href="lessons/0003-pipes-and-validation.html">Pipe 与 DTO 校验：class-validator、ValidationPipe、Mass Assignment</a></li>
+    <li><span class="lesson-num">0004</span><a class="lesson-title" href="lessons/0004-interceptors-and-filters.html">Interceptor 与 Exception Filter：日志、响应包装、统一错误</a></li>
+  </ul>
+</div>
+
+<div class="phase">
+  <div class="phase-num">Phase 2 · 架构（2 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0005</span><a class="lesson-title" href="lessons/0005-configuration.html">配置与环境变量：@nestjs/config、Joi 校验、多环境策略</a></li>
+    <li><span class="lesson-num">0006</span><a class="lesson-title" href="lessons/0006-module-architecture.html">模块架构与 Dynamic Module：Feature / Shared / Global 的取舍</a></li>
+  </ul>
+</div>
+
+<div class="phase">
+  <div class="phase-num">Phase 3 · 数据层（3 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0007</span><a class="lesson-title" href="lessons/0007-typeorm-deep-dive.html">TypeORM 深入：Entity、Relation、Repository 模式、N+1 诊断</a></li>
+    <li><span class="lesson-num">0008</span><a class="lesson-title" href="lessons/0008-migrations-transactions.html">迁移、事务与并发：migration、QueryRunner、乐观锁、隔离级别</a></li>
+    <li><span class="lesson-num">0009</span><a class="lesson-title" href="lessons/0009-prisma.html">Prisma 与 TypeORM 对比：Schema-first vs Decorator-first</a></li>
+  </ul>
+</div>
+
+<div class="phase">
+  <div class="phase-num">Phase 4 · 认证与授权（3 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0010</span><a class="lesson-title" href="lessons/0010-jwt-auth.html">JWT 生产模式：Access + Refresh 轮换、Passport、安全存储</a></li>
+    <li><span class="lesson-num">0011</span><a class="lesson-title" href="lessons/0011-authorization.html">授权：RBAC、@CASL、ABAC 与 Reflector 进阶</a></li>
+    <li><span class="lesson-num">0012</span><a class="lesson-title" href="lessons/0012-oauth2.html">OAuth2 与第三方登录：Authorization Code Flow、PKCE、State</a></li>
+  </ul>
+</div>
+
+<div class="phase">
+  <div class="phase-num">Phase 5 · 企业级组件（3 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0013</span><a class="lesson-title" href="lessons/0013-caching-redis.html">缓存（Redis）：@Cacheable 装饰器、失效策略、击穿 / 雪崩</a></li>
+    <li><span class="lesson-num">0014</span><a class="lesson-title" href="lessons/0014-queues-bullmq.html">消息队列（BullMQ）：Producer / Consumer、Retry、DLQ、Scheduler</a></li>
+    <li><span class="lesson-num">0015</span><a class="lesson-title" href="lessons/0015-microservices.html">微服务：Message Pattern、Transport 选型、Hybrid App</a></li>
+  </ul>
+</div>
+
+<div class="phase">
+  <div class="phase-num">Phase 6 · 质量与运维（3 课）</div>
+  <ul class="lesson-list">
+    <li><span class="lesson-num">0016</span><a class="lesson-title" href="lessons/0016-api-docs.html">API 文档：Swagger / OpenAPI、Versioning、契约测试</a></li>
+    <li><span class="lesson-num">0017</span><a class="lesson-title" href="lessons/0017-testing.html">测试：Unit、Integration、E2E、Testcontainers、Mocking</a></li>
+    <li><span class="lesson-num">0018</span><a class="lesson-title" href="lessons/0018-observability-deployment.html">可观测性 + 部署：日志、Prometheus、Docker、Graceful Shutdown</a></li>
+  </ul>
+</div>
+
+<h2>学完后的能力检查清单</h2>
+<p>每阶段结束时回头自检，能做到就打勾，做不到就回去重读对应课。</p>
+<ul class="checklist">
+  <li>能说出 NestJS IoC 容器启动时做了什么，DI 与 Provider 关系的边界</li>
+  <li>能在白板画出请求生命周期，并解释为什么某个逻辑要放 Guard 而非 Interceptor</li>
+  <li>能用 class-validator 写出生产级 DTO，包括嵌套、分组、自定义校验</li>
+  <li>能独立设计 Feature Module 边界，识别何时该拆 Shared、何时该 Dynamic Module</li>
+  <li>能在 TypeORM / Prisma 中任选一个搭起 Entity → Migration → Repository → Service 的链路</li>
+  <li>能解释事务、隔离级别、乐观锁 vs 悲观锁的取舍</li>
+  <li>能实现 Access + Refresh 双 token 的 JWT 体系，包含轮换、撤销与安全存储</li>
+  <li>能用 @CASL 实现基于属性的细粒度授权</li>
+  <li>能接入 OAuth2 第三方登录并安全处理 state、PKCE</li>
+  <li>能用 Redis 实现装饰器式缓存，并能解释缓存击穿 / 雪崩 / 一致性</li>
+  <li>能用 BullMQ 实现异步任务，理解 retry / DLQ / delayed job 的区别</li>
+  <li>能搭起 NestJS Microservices，并解释 Message Pattern 与事件溯源的区别</li>
+  <li>能用 Swagger 自动生成 API 文档，能用版本管理 API</li>
+  <li>能写单测、集测、E2E 测试，并用 Testcontainers 跑真实数据库</li>
+  <li>能用 Docker 多阶段构建 NestJS 镜像，能配置 graceful shutdown</li>
+  <li>能用 Prometheus + Grafana 监控关键指标，能写 Health Check</li>
+</ul>
+
+<h2>每周节奏建议</h2>
+<table class="schedule">
+<thead><tr><th>周末</th><th>课次</th><th>时长估算</th></tr></thead>
+<tbody>
+<tr><td>W1</td><td>0001 → 0002</td><td>6-8h</td></tr>
+<tr><td>W2</td><td>0003 → 0004</td><td>6-8h</td></tr>
+<tr><td>W3</td><td>0005 → 0006</td><td>5-6h</td></tr>
+<tr><td>W4</td><td>0007 → 0008</td><td>7-9h（数据层重）</td></tr>
+<tr><td>W5</td><td>0009 → 0010</td><td>6-8h</td></tr>
+<tr><td>W6</td><td>0011 → 0012</td><td>6-8h（认证重）</td></tr>
+<tr><td>W7</td><td>0013 → 0014</td><td>6-7h</td></tr>
+<tr><td>W8</td><td>0015 → 0016</td><td>5-6h</td></tr>
+<tr><td>W9</td><td>0017</td><td>5-6h（测试重）</td></tr>
+<tr><td>W10</td><td>0018</td><td>5-6h（部署重）</td></tr>
+</tbody>
+</table>
+
+<h2>如何用这个工作区</h2>
+
+<table>
+<thead><tr><th>想做的事</th><th>看哪里</th></tr></thead>
+<tbody>
+<tr><td>看课程大纲与依赖关系</td><td><a href="CURRICULUM.html">CURRICULUM.html</a>（本页）</td></tr>
+<tr><td>看每课具体内容</td><td><a href="lessons/">lessons/</a> 目录</td></tr>
+<tr><td>查某个具体 API / 概念</td><td><a href="reference/">reference/</a> cheatsheet</td></tr>
+<tr><td>查术语标准译法</td><td><a href="reference/glossary.html">reference/glossary.html</a></td></tr>
+<tr><td>看学习进度与决策</td><td><a href="learning-records/">learning-records/</a></td></tr>
+<tr><td>看一手资源列表</td><td><a href="RESOURCES.md">RESOURCES.md</a></td></tr>
+<tr><td>看学习目标</td><td><a href="MISSION.md">MISSION.md</a></td></tr>
+</tbody>
+</table>
+
+<h3>读一课的流程</h3>
+<ol>
+  <li>先读该课的"提纲"，明确今天要学什么（30 秒）</li>
+  <li>读正文，遇到代码示例在本地跑一遍</li>
+  <li>做随堂测验，对答案（错的回去重读）</li>
+  <li>做动手练习，<strong>在你现有项目里改</strong>，不要另起 demo</li>
+  <li>卡住或想深挖 → 来问我（agent）</li>
+</ol>
+
+<h3>学完一课后</h3>
+<p>在学完一课后，告诉我：</p>
+<ol>
+  <li>哪些地方已经会了（我会跳过，不重复）</li>
+  <li>哪些地方卡住或想再深挖（我会在 LR 里记录，调整下一课的深度）</li>
+  <li>练习做完后有没有疑问（生产场景的具体问题最值得带进来）</li>
+</ol>
+
+<div class="nav">
+  <a href="MISSION.md">← MISSION</a> · <a href="RESOURCES.md">RESOURCES</a> · <a href="reference/glossary.html">GLOSSARY</a>
+</div>
+
+</div>
+</body>
+</html>

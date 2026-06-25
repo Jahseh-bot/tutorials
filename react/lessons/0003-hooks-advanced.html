@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0003 · Hooks 进阶 (useSyncExternalStore / useImperativeHandle / 自定义 hook)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0003 · 35–50 分钟 · 项目驱动</div>
+  <h1>Hooks 进阶:外部订阅 / Imperative API / 自定义 hook 设计</h1>
+  <p class="sub">把 Shelf 上"重复出现的 React 模式"抽成可复用的 hook,同时搞定 React 19 的 ref-as-prop 新写法。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么这三个 hook 是"进阶"</li>
+    <li><code>useSyncExternalStore</code>:并发渲染下的 tearing 问题</li>
+    <li>实战 1:<code>useMediaQuery</code></li>
+    <li>实战 2:<code>useLocalStorageState</code>(标准模板)</li>
+    <li><code>useImperativeHandle</code>:什么时候该用 imperative API</li>
+    <li>React 19 的 ref-as-prop 新写法(告别 <code>forwardRef</code>)</li>
+    <li>自定义 hook 的设计纪律</li>
+    <li>组合 hook:在 hook 里调用其他 hook</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>你大概率已经熟悉 <code>useState</code> / <code>useEffect</code> / <code>useRef</code>。本课处理三件"看似基础、实际有坑"的事:</p>
+<ol>
+  <li><strong>外部订阅</strong>:<code>window.matchMedia</code> / <code>localStorage</code> / 第三方 store 怎么接?用 <code>useEffect + setState</code> 会出现 tearing(并发渲染下不同组件读到不一致的值)。</li>
+  <li><strong>Imperative API</strong>:父组件想调用子组件的"方法"(聚焦、滚动、播放/暂停)时,React 的声明式不够用,需要 escape hatch。</li>
+  <li><strong>自定义 hook</strong>:什么时候抽、怎么命名、怎么避免常见反模式。</li>
+</ol>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong><code>useState</code> / <code>useEffect</code> / <code>useRef</code> / 组件组合 / 闭包。如果对任何一项不确定,先刷 <a href="https://react.dev/reference/react/hooks">react.dev/reference/react/hooks</a>。</p>
+</blockquote>
+
+<h2>1. <code>useSyncExternalStore</code>:为什么需要它</h2>
+<p>先看一个常见反模式:</p>
+<pre><code><span class="cmt">// ❌ useEffect + useState 订阅 matchMedia</span>
+<span class="kw">function</span> <span class="fn">useMediaQuery</span>(query: <span class="ty">string</span>): <span class="ty">boolean</span> {
+  <span class="kw">const</span> [matches, setMatches] = <span class="fn">useState</span>(() =&gt;
+    <span class="kw">typeof</span> window !== <span class="str">"undefined"</span> &amp;&amp; window.<span class="fn">matchMedia</span>(query).matches,
+  );
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> mql = window.<span class="fn">matchMedia</span>(query);
+    <span class="kw">const</span> handler = () =&gt; <span class="fn">setMatches</span>(mql.matches);
+    mql.<span class="fn">addEventListener</span>(<span class="str">"change"</span>, handler);
+    <span class="kw">return</span> () =&gt; mql.<span class="fn">removeEventListener</span>(<span class="str">"change"</span>, handler);
+  }, [query]);
+
+  <span class="kw">return</span> matches;
+}
+</code></pre>
+
+<p>看起来对。但 React 18+ 引入了并发渲染(Concurrent Rendering),会出现一个微妙 bug:<strong>tearing</strong>。</p>
+<h3>什么是 tearing</h3>
+<p>假设 <code>useMediaQuery</code> 被两个组件订阅同一个查询。当用户在窗口拖拽 resize 时:</p>
+<ol>
+  <li>React 开始一次 render,在渲染中途被高优先级 work 打断。</li>
+  <li>打断期间 <code>matchMedia</code> 触发了 change,两个组件各自收到更新。</li>
+  <li>React 重新恢复渲染时,两个组件读到的是不同时间的快照 → <strong>屏幕撕裂</strong>。</li>
+</ol>
+<p>用 <code>useSyncExternalStore</code> 能强制 React 把外部 store 读取与渲染同步:</p>
+<pre><code><span class="cmt">// ✅ React 18+ 官方推荐</span>
+<span class="kw">function</span> <span class="fn">useMediaQuery</span>(query: <span class="ty">string</span>): <span class="ty">boolean</span> {
+  <span class="kw">return</span> <span class="fn">useSyncExternalStore</span>(
+    <span class="cmt">// 1) subscribe:订阅,返回一个取消订阅函数</span>
+    (callback) =&gt; {
+      <span class="kw">const</span> mql = window.<span class="fn">matchMedia</span>(query);
+      mql.<span class="fn">addEventListener</span>(<span class="str">"change"</span>, callback);
+      <span class="kw">return</span> () =&gt; mql.<span class="fn">removeEventListener</span>(<span class="str">"change"</span>, callback);
+    },
+    <span class="cmt">// 2) getSnapshot:每次渲染前调用,必须返回稳定引用</span>
+    () =&gt; window.<span class="fn">matchMedia</span>(query).matches,
+    <span class="cmt">// 3) getServerSnapshot(可选):SSR 时返回的值</span>
+    () =&gt; <span class="kw">false</span>,
+  );
+}
+</code></pre>
+
+<h3>三条铁律</h3>
+<ol>
+  <li><code>subscribe</code> 必须返回一个<strong>取消订阅函数</strong>,并且必须是稳定的(不要每次渲染都返回新函数导致死循环)。</li>
+  <li><code>getSnapshot</code> 返回的<strong>值必须 immutable</strong>。如果返回 <code>{ ... }</code> 或 <code>[...]</code> 每次都是新引用,React 会认为值变了 → 死循环。常见解法:用 <code>getSnapshot</code> 内部用 <code>useRef</code> 缓存上次结果,引用相同则返回缓存。</li>
+  <li><code>getServerSnapshot</code> 必填(即使项目不 SSR),否则 hydration 阶段会报警告。</li>
+</ol>
+
+<blockquote class="callout warn">
+<p><strong>Zustand v5 内部</strong>就是用 <code>useSyncExternalStore</code> 实现的。这就是为什么 Zustand 在并发渲染下不会 tearing。<a href="https://react.dev/reference/react/useSyncExternalStore">react.dev/reference/react/useSyncExternalStore</a> 是官方权威文档。</p>
+</blockquote>
+
+<h2>2. 实战:<code>useLocalStorageState</code></h2>
+<p>Shelf 的"主题"和"最近浏览的书"需要持久化。最常用的自定义 hook 模板:</p>
+<pre><code><span class="cmt">// src/shared/hooks/use-local-storage-state.ts</span>
+<span class="kw">import</span> { useCallback, useState, useSyncExternalStore } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">function</span> <span class="fn">subscribe</span>(callback: () =&gt; <span class="kw">void</span>) {
+  window.<span class="fn">addEventListener</span>(<span class="str">"storage"</span>, callback);
+  <span class="kw">return</span> () =&gt; window.<span class="fn">removeEventListener</span>(<span class="str">"storage"</span>, callback);
+}
+
+<span class="kw">export function</span> <span class="fn">useLocalStorageState</span>&lt;
+  T <span class="kw">extends</span> <span class="ty">string</span> | <span class="ty">number</span> | <span class="ty">boolean</span> | <span class="ty">object</span>,
+&gt;(key: <span class="ty">string</span>, initialValue: T): [<span class="ty">T</span>, (next: T | ((prev: T) =&gt; T)) =&gt; <span class="kw">void</span>] {
+  <span class="cmt">// getSnapshot 必须是稳定引用:同一值返回同一对象/原始值</span>
+  <span class="kw">const</span> value = <span class="fn">useSyncExternalStore</span>(
+    subscribe,
+    () =&gt; {
+      <span class="kw">try</span> {
+        <span class="kw">const</span> raw = localStorage.<span class="fn">getItem</span>(key);
+        <span class="kw">return</span> raw === <span class="kw">null</span> ? initialValue : (JSON.<span class="fn">parse</span>(raw) <span class="kw">as</span> T);
+      } <span class="kw">catch</span> {
+        <span class="kw">return</span> initialValue;
+      }
+    },
+    () =&gt; initialValue,
+  );
+
+  <span class="kw">const</span> setValue = <span class="fn">useCallback</span>(
+    (next: T | ((prev: T) =&gt; T)) =&gt; {
+      <span class="kw">const</span> resolved =
+        <span class="kw">typeof</span> next === <span class="str">"function"</span>
+          ? (next <span class="kw">as</span> (prev: T) =&gt; T)(value)
+          : next;
+      <span class="kw">try</span> {
+        localStorage.<span class="fn">setItem</span>(key, JSON.<span class="fn">stringify</span>(resolved));
+        <span class="cmt">// 手动通知同 tab 的其他订阅者:storage 事件只在跨 tab 触发</span>
+        window.<span class="fn">dispatchEvent</span>(<span class="kw">new</span> <span class="fn">StorageEvent</span>(<span class="str">"storage"</span>, { key }));
+      } <span class="kw">catch</span> {
+        <span class="cmt">// quota exceeded 等情况静默忽略</span>
+      }
+    },
+    [key, value],
+  );
+
+  <span class="kw">return</span> [value, setValue];
+}
+</code></pre>
+
+<p>用起来:</p>
+<pre><code><span class="kw">const</span> [theme, setTheme] = <span class="fn">useLocalStorageState</span>&lt;<span class="str">"light"</span> | <span class="str">"dark"</span>&gt;(<span class="str">"shelf.theme"</span>, <span class="str">"light"</span>);
+</code></pre>
+
+<blockquote class="callout warn">
+<p><strong>常见错误:</strong><code>getSnapshot</code> 里 <code>JSON.parse(localStorage.getItem(key))</code> 不做引用缓存,每次返回新对象 → tearing / 死循环。本实现里 <code>initialValue</code> 和 parse 结果如果是原始值,<code>useSyncExternalStore</code> 内部用 <code>Object.is</code> 比较没问题;如果是对象,<strong>必须</strong>在外层加 ref 缓存。本课用原始值先讲清楚,Lesson 06 切到 Zustand 时对象由 store 处理。</p>
+</blockquote>
+
+<h2>3. <code>useImperativeHandle</code>:什么时候该用 imperative</h2>
+<p>React 是声明式的——"UI 应该长这样",不关心"怎么操作 DOM"。但有些场景<strong>只能命令式</strong>:</p>
+<table>
+  <thead><tr><th>场景</th><th>为什么 imperative</th></tr></thead>
+  <tbody>
+    <tr><td>表单输入框聚焦</td><td>声明式"autoFocus"只跑一次,动态聚焦必须命令式</td></tr>
+    <tr><td>滚动到顶部 / 元素</td><td>滚动是命令式 API,没有"声明式滚动"</td></tr>
+    <tr><td>video / audio 播放控制</td><td><code>play()</code> / <code>pause()</code> 必须命令式</td></tr>
+    <tr><td>暴露第三方库的实例方法</td><td>第三方 imperative 库的桥接</td></tr>
+  </tbody>
+</table>
+
+<p>标准做法:用 <code>useImperativeHandle</code> + ref,把命令式方法<strong>显式</strong>暴露给父组件,而不是把整个 DOM ref 暴露出去(那样会让父组件绕过你的封装)。</p>
+
+<h2>4. React 19 的 ref-as-prop 新写法</h2>
+<p>React 19 之前必须用 <code>forwardRef</code> 才能让父组件传 ref 进来:<strong>繁琐且 TS 类型难写</strong>。React 19 起 <code>ref</code> 是普通 prop,<code>forwardRef</code> <strong>已废弃</strong>。</p>
+
+<pre><code><span class="cmt">// src/features/books/components/BookSearch.tsx</span>
+<span class="kw">import</span> { useImperativeHandle, useRef, useState, useImperativeHandle } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> <span class="ty">SearchHandle</span> = {
+  <span class="fn">focus</span>: () =&gt; <span class="kw">void</span>;
+  <span class="fn">clear</span>: () =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">type</span> <span class="ty">Props</span> = {
+  ref?: React.Ref&lt;<span class="ty">SearchHandle</span>&gt;;   <span class="cmt">// ✅ ref 是普通 prop</span>
+  onSearch?: (query: <span class="ty">string</span>) =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">export function</span> <span class="fn">BookSearch</span>({ ref, onSearch }: <span class="ty">Props</span>) {
+  <span class="kw">const</span> inputRef = <span class="fn">useRef</span>&lt;HTMLInputElement&gt;(<span class="kw">null</span>);
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+
+  <span class="fn">useImperativeHandle</span>(ref, () =&gt; ({
+    <span class="fn">focus</span>: () =&gt; inputRef.current?.<span class="fn">focus</span>(),
+    <span class="fn">clear</span>: () =&gt; {
+      <span class="fn">setQuery</span>(<span class="str">""</span>);
+      onSearch?.(<span class="str">""</span>);
+    },
+  }), [onSearch]);
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;input</span>
+      ref={inputRef}
+      value={query}
+      onChange={(e) =&gt; {
+        <span class="fn">setQuery</span>(e.target.value);
+        onSearch?.(e.target.value);
+      }}
+      placeholder=<span class="str">"Search books…"</span>
+      className=<span class="str">"w-full rounded border px-3 py-2"</span>
+    <span class="ty">/&gt;</span>
+  );
+}
+</code></pre>
+
+<p>对比 React 18 写法:</p>
+<pre><code><span class="cmt">// React 18 写法,React 19 不推荐</span>
+<span class="kw">export const</span> BookSearch = <span class="fn">forwardRef</span>&lt;<span class="ty">SearchHandle</span>, <span class="ty">Props</span>&gt;(
+  ({ onSearch }, ref) =&gt; {
+    <span class="cmt">/* ... */</span>
+    <span class="fn">useImperativeHandle</span>(ref, () =&gt; ({ ... }), [onSearch]);
+    <span class="cmt">/* ... */</span>
+  },
+);
+</code></pre>
+
+<p>新写法好处:</p>
+<ul>
+  <li>不需要 <code>forwardRef</code> 包装。</li>
+  <li>TS 类型推导更直接——ref 就是普通 prop,直接标注类型。</li>
+  <li>displayName 不再需要手动设置。</li>
+  <li>代码读起来是"正常组件",心智负担更小。</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>ESLint 注意:</strong><code>eslint-plugin-react-hooks</code> 默认会报 <code>"react-refresh/only-export-components"</code>。在 <code>eslint.config.js</code> 里加 <code>"react-refresh/only-export-components": ["warn", { allowConstantExport: true }]</code>(Vite 模板已默认配好)。</p>
+</blockquote>
+
+<h3>典型反模式:暴露整个 DOM ref</h3>
+<pre><code><span class="cmt">// ❌ 把 DOM ref 直接交出去,父组件可以绕过 BookSearch 干任何事</span>
+<span class="kw">function</span> <span class="fn">BookSearch</span>({ ref }: { ref?: React.Ref&lt;HTMLInputElement&gt; }) {
+  <span class="kw">return</span> <span class="ty">&lt;input</span> ref={ref} <span class="ty">/&gt;</span>;
+}
+
+<span class="cmt">// 父组件就能直接拿到 input,后续你改样式/结构都会被穿透</span>
+&lt;BookSearch ref={(el) =&gt; el?.focus()} /&gt;
+</code></pre>
+<p><strong>规则:</strong><code>useImperativeHandle</code> 暴露一个<strong>最小、有意图</strong>的 API,而不是把整个 DOM 交出去。</p>
+
+<h2>5. 自定义 hook 的设计纪律</h2>
+<p>自定义 hook 是 React 最强大的复用机制。但用得不好会变成"抽 hook 抽上瘾"。</p>
+
+<h3>何时抽</h3>
+<p><strong>满足任意一条就抽:</strong></p>
+<ul>
+  <li>同一段逻辑在两个组件里出现。</li>
+  <li>逻辑里有 <code>useEffect</code> 订阅 / 清理——容易写错,集中起来。</li>
+  <li>一段代码的"业务意图"比"实现细节"更重要(比如 <code>useDebouncedValue</code> 比 <code>useState + useEffect setTimeout clearTimeout</code> 名字更好)。</li>
+</ul>
+<p><strong>不抽:</strong></p>
+<ul>
+  <li>只在一个组件里用,没有别的复用者——抽出来只会增加跳转成本。</li>
+  <li>只是把 JSX 抽出来——那是组件,不是 hook。</li>
+</ul>
+
+<h3>命名约定</h3>
+<ul>
+  <li>必须 <code>use</code> 开头。linter 据此识别"这是 hook,Rules of Hooks 适用"。</li>
+  <li>动词 + 名词:<code>useDebouncedValue</code> / <code>useBookActions</code> / <code>useMediaQuery</code>。</li>
+  <li>避免 <code>useData</code> / <code>useStuff</code> 这种泛称。</li>
+</ul>
+
+<h3>返回值:值 / 命令 / 元组</h3>
+<table>
+  <thead><tr><th>返回形式</th><th>适用</th><th>例子</th></tr></thead>
+  <tbody>
+    <tr><td>单值</td><td>只读派生</td><td><code>useMediaQuery(query)</code></td></tr>
+    <tr><td>元组</td><td>读写状态</td><td><code>useLocalStorageState(key, default) → [value, setValue]</code></td></tr>
+    <tr><td>对象</td><td>多组命令</td><td><code>useBookActions(book) → { markRead, addNote }</code></td></tr>
+  </tbody>
+</table>
+<p>能用元组就别用对象:对象返回会让消费侧必须记得每一个字段名,元组解构更直接。</p>
+
+<h3>Rules of Hooks(为什么重要)</h3>
+<ol>
+  <li><strong>只在顶层调用</strong>——不能放进 <code>if</code> / <code>for</code> / 嵌套函数。React 用调用顺序匹配 hook 与 state。</li>
+  <li><strong>只在 React 函数里调用</strong>——组件 / 自定义 hook。不在普通 JS 函数里。</li>
+  <li><strong>依赖数组必须准确</strong>——<code>useEffect</code> / <code>useMemo</code> / <code>useCallback</code> 的 deps 必须包含所有闭包内用到的响应式值。<code>react-hooks/exhaustive-deps</code> lint 规则帮你。</li>
+</ol>
+
+<blockquote class="callout danger">
+<p><strong>stale closure 是最常见的 hook bug</strong>。原因:effect 闭包捕获的是 effect 创建时的 props/state,不是最新值。<br>
+修法:用 ref 存最新值,或把依赖写对让 effect 重新跑。Lesson 16 性能章会专门打。</p>
+</blockquote>
+
+<h2>6. 组合 hook:hook 调用 hook</h2>
+<p>自定义 hook 可以调用其他 hook。这是构建可复用 hook 库的关键。</p>
+<pre><code><span class="cmt">// src/features/books/hooks/use-book-search.ts</span>
+<span class="kw">import</span> { useMemo, useState } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { <span class="fn">useDebouncedValue</span> } <span class="kw">from</span> <span class="str">"@/shared/hooks/use-debounced-value"</span>;
+
+<span class="kw">export function</span> <span class="fn">useBookSearch</span>(allBooks: <span class="ty">Book</span>[]) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> debouncedQuery = <span class="fn">useDebouncedValue</span>(query, <span class="num">200</span>);
+
+  <span class="kw">const</span> results = <span class="fn">useMemo</span>(() =&gt; {
+    <span class="kw">const</span> q = debouncedQuery.<span class="fn">trim</span>().<span class="fn">toLowerCase</span>();
+    <span class="kw">if</span> (!q) <span class="kw">return</span> allBooks;
+    <span class="kw">return</span> allBooks.<span class="fn">filter</span>(
+      (b) =&gt; b.title.<span class="fn">toLowerCase</span>().<span class="fn">includes</span>(q) || b.author.<span class="fn">toLowerCase</span>().<span class="fn">includes</span>(q),
+    );
+  }, [allBooks, debouncedQuery]);
+
+  <span class="kw">return</span> { query, setQuery, results };
+}
+</code></pre>
+
+<pre><code><span class="cmt">// src/shared/hooks/use-debounced-value.ts</span>
+<span class="kw">import</span> { useEffect, useState } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">export function</span> <span class="fn">useDebouncedValue</span>&lt;T&gt;(value: T, delay: <span class="ty">number</span>): T {
+  <span class="kw">const</span> [debounced, setDebounced] = <span class="fn">useState</span>(value);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> timer = <span class="fn">setTimeout</span>(() =&gt; <span class="fn">setDebounced</span>(value), delay);
+    <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(timer);  <span class="cmt">// 关键:清理</span>
+  }, [value, delay]);
+
+  <span class="kw">return</span> debounced;
+}
+</code></pre>
+
+<p>使用:</p>
+<pre><code><span class="kw">function</span> <span class="fn">BookList</span>({ books }: { books: <span class="ty">Book</span>[] }) {
+  <span class="kw">const</span> { query, setQuery, results } = <span class="fn">useBookSearch</span>(books);
+  <span class="cmt">/* ... */</span>
+}
+</code></pre>
+
+<blockquote class="callout tip">
+<p>Lesson 12 我们会用 React 19 的 <code>useDeferredValue</code> 替换 <code>useDebouncedValue</code> 的语义——并发感更强。但底层原理一样:setTimeout 延迟 + 清理。<strong>理解原理后再切 API</strong>,而不是反过来。</p>
+</blockquote>
+
+<h2>7. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — tearing 触发条件</h3>
+<p>你用 <code>useEffect + useState</code> 订阅 <code>window.matchMedia</code>,在低优先级渲染(用户拖窗口)时偶现"两个相邻组件一个高亮一个不高亮"。最可能原因?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>tearing</strong>。React 18+ 并发渲染下,渲染被高优先级 work 打断,期间外部 store 变化导致不同组件读到不同时间点的快照。<br>
+修:用 <code>useSyncExternalStore</code> 替换。<br>
+Zustand / Redux 等库内部都是用 <code>useSyncExternalStore</code>,所以用它们就不会 tearing。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — getSnapshot 引用稳定性</h3>
+<p>你的 <code>useSyncExternalStore</code> 里:</p>
+<pre><code>getSnapshot: () =&gt; ({ online: navigator.onLine })
+</code></pre>
+<p>出现 "The result of getSnapshot should be cached" 警告。修?</p>
+<details>
+<summary>看答案</summary>
+<p>每次 <code>getSnapshot</code> 返回新对象,React 用 <code>Object.is</code> 比较永远不等,认为值一直变 → 死循环。<br>
+修法 A(原始值):返回 <code>navigator.onLine</code>(boolean),不返回对象。<br>
+修法 B(对象):用 ref 缓存上次返回的对象,值未变则返回同一个引用。<br>
+Zustand 的 selector 返回对象时,配合 <code>useShallow</code>(Lesson 06)。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — useImperativeHandle 必要性</h3>
+<p>实现"点击父组件按钮,聚焦子组件的输入框"。为什么不用 <code>autoFocus</code> 或 CSS?</p>
+<details>
+<summary>看答案</summary>
+<p><code>autoFocus</code> 只在挂载时跑一次;点击按钮是动态聚焦,声明式没办法。<br>
+CSS focus 状态需要 DOM 元素已经聚焦,先有聚焦才有 CSS。<br>
+<strong>只有 imperative API 能解决这个问题</strong>。<br>
+扩展:同样的命令式 API 适用于滚动、video 播放/暂停、第三方库的 imperative 控制。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — React 19 ref</h3>
+<p>下面代码在 React 19 下类型错误,原因?</p>
+<pre><code><span class="kw">function</span> <span class="fn">BookSearch</span>(props: { onSearch?: (q: <span class="ty">string</span>) =&gt; <span class="kw">void</span> }) {
+  <span class="fn">useImperativeHandle</span>(props.ref, () =&gt; ({ focus() {} }));  <span class="cmt">// ❌</span>
+  <span class="cmt">/* ... */</span>
+}
+</code></pre>
+<details>
+<summary>看答案</summary>
+<p><code>ref</code> 不是 <code>Props</code> 的一部分。<br>
+修:把 ref 加进 props:<br>
+<pre><code>function BookSearch({ ref, onSearch }: { ref?: Ref&lt;SearchHandle&gt;; onSearch?: ... }) { ... }</code></pre><br>
+React 19 起 <code>forwardRef</code> 没必要,直接当 prop 收。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — 自定义 hook 决策</h3>
+<p>你的组件里有:</p>
+<pre><code><span class="kw">const</span> [items, setItems] = <span class="fn">useState</span>([]);
+<span class="kw">const</span> add = (item) =&gt; <span class="fn">setItems</span>(prev =&gt; [...prev, item]);
+<span class="kw">const</span> remove = (id) =&gt; <span class="fn">setItems</span>(prev =&gt; prev.<span class="fn">filter</span>(i =&gt; i.id !== id));
+</code></pre>
+<p>其他组件没用到这些。值得抽 hook 吗?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>不值得</strong>。<br>
+(1) 没有复用者;<br>
+(2) 没有 <code>useEffect</code> / 订阅 / 计时器等"容易写错"的副作用;<br>
+(3) 只是"包装 setState"——抽出来不增加语义价值。<br>
+等到第二个组件需要时再抽。"过早抽象"比"重复一点代码"代价更高。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li><code>useMediaQuery</code> 用 <code>useSyncExternalStore</code> 实现,不依赖 <code>useEffect + setState</code></li>
+  <li><code>useLocalStorageState</code> 装在 <code>shared/hooks/</code>,带 SSR snapshot</li>
+  <li>BookSearch 组件用 React 19 的 ref-as-prop + <code>useImperativeHandle</code>,<strong>不</strong>用 <code>forwardRef</code></li>
+  <li><code>useDebouncedValue</code> + <code>useBookSearch</code> 组成可复用 hook</li>
+  <li>能在 30 秒内讲清 tearing、stale closure、Rules of Hooks 三件事</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问打断我</strong>。本节涉及"Zustand 怎么用 useSyncExternalStore 实现订阅"、"React 19 ref-as-prop 与 Server Components 的交互"、"自定义 hook 的测试策略"——任何一点都可以展开。或者继续 Lesson 0004(组件设计模式:Compound Components / Control Props / Headless 模式)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="./0002-react-router-v7.html">← Lesson 0002</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<footer class="footer">
+Lesson 0003 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。下一课 Lesson 0004 进入"组件设计模式":用 Compound Components、Control Props、Headless 模式设计可复用、可扩展的组件库雏形。
+</footer>
+
+</article>
+</body>
+</html>

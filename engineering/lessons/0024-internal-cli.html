@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 24 课：内部 CLI 与脚手架 — 把最佳实践固化为工具</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 24 课 · Phase 3 构建与基础设施（完结）</div>
+  <h1>内部 CLI 与脚手架<br>把最佳实践固化为工具</h1>
+  <div class="subtitle">为什么大厂都在搞"create-xxx-app"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>你有没有这种经历：</p>
+<blockquote>
+<em>新人入职第一周在"搭环境、配 ESLint、装依赖、写 boilerplate"上花 3 天。</em><br>
+<em>每个新项目都是从 0 开始 Copy-Paste 老项目的配置。</em>
+</blockquote>
+<p>这种"重复劳动"正是<em>内部 CLI / 脚手架</em>要解决的问题。</p>
+
+<h2>一、什么是脚手架</h2>
+
+<p>脚手架 = <em>项目模板 + 工具链</em>。一个完整的脚手架包括：</p>
+<ol>
+  <li>项目模板（目录结构、配置文件、示例代码）</li>
+  <li>生成器（<code>create-my-app</code> 这样的命令）</li>
+  <li>代码生成器（<code>my-cli new component</code> 创建新组件）</li>
+  <li>更新器（升级依赖、迁移配置）</li>
+</ol>
+
+<h2>二、为什么需要脚手架</h2>
+
+<p>5 个真实价值：</p>
+<ol>
+  <li><strong>新人 onboarding</strong>：从 3 天 → 10 分钟。</li>
+  <li><strong>强制规范落地</strong>：<em>好的工具 = 自动遵守的规范</em>。让"用对了"比"用错了"更省事。</li>
+  <li><strong>沉淀组织知识</strong>：组件库 API、最佳实践都编码到脚手架里。</li>
+  <li><strong>规模化</strong>：开 5 个新项目，5 个都长一样。</li>
+  <li><strong>降低决策成本</strong>：新人不需要"该用 Redux 还是 Zustand"——脚手架已经决定。</li>
+</ol>
+
+<h2>三、3 个层次</h2>
+
+<p>脚手架的 3 个层次：</p>
+
+<div class="callout">
+<div class="callout-label">层 1 · 模板生成（最低成本）</div>
+<p><code>npm create vite@latest my-app -- --template react-ts</code><br>
+工具：<a href="https://github.com/tj/n">tj/n</a>、<a href="https://github.com/yeoman/yeoman">Yeoman</a>、<a href="https://github.com/saojs/sao">SAO</a>、<a href="https://plopjs.com">Plop</a>。<br>
+适用：单一项目模板。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">层 2 · 代码生成（中等成本）</div>
+<p><code>my-cli gen:component UserCard</code> → 生成 <code>UserCard.tsx + UserCard.test.tsx + index.ts + stories.tsx</code><br>
+工具：Plop、Hygen、内部 CLI。<br>
+适用：<em>经常需要"加一类新东西"</em>（组件、页面、API、store）。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">层 3 · 完整平台（高成本）</div>
+<p>类似 Vercel/Netlify 的平台：建项目、配置环境、部署、监控全包。<br>
+适用：<em>30+ 团队</em>、<em>多语言多框架</em>。<br>
+<em>小公司不要做这个</em>。</p>
+</div>
+
+<h2>四、一个真实脚手架的结构</h2>
+
+<pre><code>my-cli/
+├── src/
+│   ├── commands/
+│   │   ├── new.ts         # create-my-app
+│   │   ├── gen.ts         # 代码生成
+│   │   └── update.ts      # 更新项目
+│   ├── templates/
+│   │   ├── component/     # 组件模板
+│   │   ├── page/          # 页面模板
+│   │   └── api/           # API 客户端模板
+│   └── utils/
+├── package.json
+└── tsconfig.json</code></pre>
+
+<p>调用方式：</p>
+<pre><code>$ npx my-cli new project --name=order-app
+$ npx my-cli gen component UserCard
+$ npx my-cli update</code></pre>
+
+<h2>五、Plop 实操（最常用的代码生成器）</h2>
+
+<p>Plop 是最实用的代码生成工具。配置示例：</p>
+<pre><code>// plopfile.js
+export default function (plop) {
+  plop.setGenerator('component', {
+    description: 'Create a new component',
+    prompts: [
+      { type: 'input', name: 'name', message: 'Component name:' }
+    ],
+    actions: [
+      {
+        type: 'add',
+        path: 'src/components/{{pascalCase name}}/{{pascalCase name}}.tsx',
+        templateFile: 'plop-templates/component/component.tsx.hbs'
+      },
+      {
+        type: 'add',
+        path: 'src/components/{{pascalCase name}}/index.ts',
+        templateFile: 'plop-templates/component/index.ts.hbs'
+      }
+    ]
+  });
+}</code></pre>
+
+<p>然后 <code>npx plop component</code> → 输入 "UserCard" → 自动生成 4 个文件。</p>
+
+<h2>六、3 个反模式</h2>
+
+<div class="callout">
+<div class="callout-label">反模式 1 · 过度通用</div>
+<p>试图"支持所有框架、所有场景"——结果 80% 的生成器没人用。<em>从团队的 80% 场景出发</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 2 · 没人维护的脚手架</div>
+<p>脚手架停在 v1.0，3 年没更新。变成了<em>技术债本身</em>。要给脚手架配 owner。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 3 · 没有逃生通道</div>
+<p>脚手架"封死"了项目结构，新人想加点东西发现不行。<em>脚手架应该引导，不是限制</em>。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：脚手架的核心价值是？</div>
+<label class="quiz-opt">A. 让代码运行更快</label>
+<label class="quiz-opt">B. 沉淀规范、降低 onboarding 成本、规模化</label>
+<label class="quiz-opt">C. 替代程序员</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。脚手架的本质是"把规范编码成工具"，让团队从 0 到 1 项目的成本降到最低。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：Plop 主要解决什么？</div>
+<label class="quiz-opt">A. 创建项目</label>
+<label class="quiz-opt">B. 代码生成（创建组件/页面等）</label>
+<label class="quiz-opt">C. 部署</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Plop 是代码生成器，用模板批量创建组件/页面/API 客户端等可重复的代码结构。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>列出你团队里<em>最常创建的 3 类东西</em>（组件、页面、API、store）。</li>
+  <li>挑 1 个，写一个 Plop 模板。</li>
+  <li>运行 <code>npx plop</code>，测试一下。</li>
+  <li>把"运行脚手架"加到团队 README 里。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">Phase 3 完结 🎉。你已掌握"构建与基础设施"的完整工具集。下一阶段是"质量与稳定性"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Plop 官方文档</strong>（<a href="https://plopjs.com">plopjs.com</a>）—— 5 分钟上手。</p>
+<p>大厂实践：<em>《如何从 0 到 1 搭建前端脚手架》</em> 字节技术博客 —— 真实公司脚手架的工程化设计。</p>
+</div>
+
+<hr>
+<p style="color:var(--soft);font-size:.95rem">🎉 <strong>Phase 3 完结</strong>。8 课已学完：构建原理 / 选型决策 / Monorepo / 微前端 / 渐进式迁移 / CI/CD / 依赖管理 / 内部 CLI。</p>
+
+<div class="next">
+<strong>下个阶段预告</strong>：<br>
+<em>Phase 4 · 质量与稳定性（8 课）</em><br>
+我们进入"怎么让系统不出事"的领域。监控、错误治理、灰度、性能、可观测性——架构师的"工程化保障"能力。
+</div>
+
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

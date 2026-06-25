@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0010 — JWT 生产模式</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0010 · Phase 4 · Auth & Authz</div>
+  <h1>JWT 生产模式：Access + Refresh 轮换、Passport、安全存储</h1>
+  <p class="subtitle">把"单一长 JWT"替换成"短 Access + 长 Refresh + 主动撤销"</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>为什么单一长 JWT 是反模式</li>
+    <li>Access + Refresh 双 token 模型</li>
+    <li>Refresh Token 轮换（rotation）</li>
+    <li>Passport JWT 策略 + @nestjs/jwt</li>
+    <li>Refresh Token 撤销与黑名单</li>
+    <li>前端存储：cookie vs localStorage</li>
+  </ol>
+</div>
+
+<h2>1. 为什么单一长 JWT 是反模式</h2>
+
+<p>很多团队写：登录返回一个 JWT，7 天有效，前端存 localStorage，每次请求带上。</p>
+
+<p>问题清单：</p>
+<ul>
+  <li><strong>无法主动撤销</strong>：用户改密码后，旧 token 还能用 7 天</li>
+  <li><strong>XSS 一击致命</strong>：localStorage 被读 = token 泄露</li>
+  <li><strong>粒度太粗</strong>：想"踢出某个设备"做不到</li>
+  <li><strong>payload 不应过大</strong>：JWT 在每个请求 header 里传输</li>
+</ul>
+
+<h2>2. Access + Refresh 双 token 模型</h2>
+
+<table>
+  <thead><tr><th></th><th>Access Token</th><th>Refresh Token</th></tr></thead>
+  <tbody>
+    <tr><td>生命周期</td><td>15-60 分钟</td><td>7-30 天</td></tr>
+    <tr><td>用途</td><td>每次请求身份认证</td><td>换新的 Access Token</td></tr>
+    <tr><td>存储</td><td>内存（前端不持久化）</td><td>httpOnly cookie 或服务端 session</td></tr>
+    <tr><td>泄露影响</td><td>短期，可撤销</td><td>严重，必须能轮换 + 撤销</td></tr>
+  </tbody>
+</table>
+
+<pre><code>// 登录成功
+{
+  "accessToken": "eyJhbGc...",   // 15 min
+  "refreshToken": "rt_abc123..." // 30 天
+}</code></pre>
+
+<p>实现（NestJS）：</p>
+
+<pre><code>async signTokens(user: User) {
+  const payload = { sub: user.id, email: user.email };
+
+  const accessToken = await this.jwt.signAsync(payload, {
+    secret: this.config.get('jwt.accessSecret'),
+    expiresIn: '15m',
+  });
+
+  const refreshToken = await this.jwt.signAsync({ sub: user.id }, {
+    secret: this.config.get('jwt.refreshSecret'),
+    expiresIn: '30d',
+  });
+
+  // refreshToken 存数据库（hash 后），便于撤销
+  await this.refreshTokenRepo.save({
+    userId: user.id,
+    tokenHash: await bcrypt.hash(refreshToken, 10),
+    expiresAt: addDays(new Date(), 30),
+  });
+
+  return { accessToken, refreshToken };
+}</code></pre>
+
+<h2>3. Refresh Token 轮换（rotation）</h2>
+
+<p>每次用 refresh token 换 access token 时，<strong>同时发一个新的 refresh token，把旧的标记为已用</strong>。如果攻击者偷到旧 refresh token 并用了一次，真用户再用会触发"已用过的 token 被再次使用" → 视为失窃 → 撤销该用户所有 refresh token。</p>
+
+<pre><code>async refresh(oldToken: string) {
+  const payload = await this.jwt.verifyAsync(oldToken, {
+    secret: this.config.get('jwt.refreshSecret'),
+  });
+
+  const stored = await this.refreshTokenRepo.findOne({ where: { jti: payload.jti } });
+  if (!stored || stored.usedAt) {
+    // 失窃！撤销该用户所有 refresh token
+    await this.refreshTokenRepo.update({ userId: payload.sub }, { revokedAt: new Date() });
+    throw new UnauthorizedException('Token reuse detected');
+  }
+
+  stored.usedAt = new Date();
+  await stored.save();
+
+  return this.signTokens(await this.users.findById(payload.sub));
+}</code></pre>
+
+<p class="sidenote">关键字段 <code>jti</code>（JWT ID）必须在签发时设置：<code>jwt.sign(payload, { jwtid: randomUUID() })</code>。它让每个 refresh token 唯一可追溯。</p>
+
+<h2>4. Passport JWT 策略</h2>
+
+<pre><code>// jwt.strategy.ts
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(config: TypedConfigService) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: config.get('jwt.accessSecret'),
+    });
+  }
+
+  async validate(payload: JwtPayload) {
+    return { id: payload.sub, email: payload.email };
+  }
+}
+
+// auth.module.ts
+@Module({
+  imports: [PassportModule, JwtModule.register({})],
+  providers: [JwtStrategy],
+})
+export class AuthModule {}
+
+// 控制器
+@UseGuards(AuthGuard('jwt'))
+@Get('me')
+me(@CurrentUser() user: UserPayload) { return user; }</code></pre>
+
+<p><code>@CurrentUser()</code> 自定义装饰器：</p>
+
+<pre><code>export const CurrentUser = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext) =&gt; ctx.switchToHttp().getRequest().user,
+);</code></pre>
+
+<h2>5. 撤销与黑名单</h2>
+
+<p>Access token 短生命周期就够，但有些场景要"立刻踢出"：</p>
+<ul>
+  <li>改密码 / 邮箱</li>
+  <li>检测到异常登录</li>
+  <li>用户主动"登出全部设备"</li>
+</ul>
+
+<p>两种实现：</p>
+
+<ol>
+  <li><strong>服务端 session 校验</strong>：每个请求查 Redis 黑名单，性能代价</li>
+  <li><strong>版本号机制</strong>：User 表加 <code>tokenVersion</code> 字段，签发时塞进 payload，校验时比对 —— 改密码就 <code>tokenVersion++</code>，旧 token 失效</li>
+</ol>
+
+<p class="sidenote">版本号机制性价比最高。每请求一个 Redis 查太贵，每次一个 <code>WHERE id=? AND token_version=?</code> 几乎免费（命中主键）。</p>
+
+<h2>6. 前端存储</h2>
+
+<table>
+  <thead><tr><th>方式</th><th>XSS</th><th>CSRF</th><th>推荐</th></tr></thead>
+  <tbody>
+    <tr><td>localStorage</td><td>脆弱</td><td>免疫</td><td>❌</td></tr>
+    <tr><td>普通 cookie</td><td>脆弱</td><td>脆弱</td><td>❌</td></tr>
+    <tr><td>httpOnly + Secure + SameSite=Strict</td><td>免疫</td><td>免疫</td><td>✅</td></tr>
+  </tbody>
+</table>
+
+<p>生产标准：</p>
+<ul>
+  <li>Refresh token 放 <code>httpOnly + Secure + SameSite=Lax</code> cookie</li>
+  <li>Access token 放<strong>内存</strong>（前端变量），刷新页面就用 cookie 里的 refresh 换新的</li>
+  <li>若前后端同源 / 走 BFF（Backend-For-Frontend），cookie 方案最稳</li>
+</ul>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 短生命周期 + 长生命周期，是哪两个 token 的经典组合？给两个英文词。</p>
+  <p><strong>Q2</strong>. "检测到 refresh token 被复用就撤销所有 token" 的机制叫什么？给一个英文词。</p>
+  <p><strong>Q3</strong>. cookie 的哪个属性让它对 JS 不可见？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Access / Refresh</li>
+      <li>Rotation</li>
+      <li>httpOnly</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：在你现有项目里加 Access (15m) + Refresh (30d) 双 token 签发，写一个 <code>/auth/refresh</code> 接口，验证能用 refresh 换 access。</p>
+  <p><strong>动手 2</strong>：实现 rotation —— 用过的 refresh token 不能复用，再次使用触发"全用户 token 撤销"告警。</p>
+  <p><strong>动手 3</strong>：在 User 表加 <code>tokenVersion</code>，签发时塞进 payload，校验时验证版本。改密码时 <code>tokenVersion++</code>，验证旧 token 立刻 401。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/recipes/passport">官方 · Passport (JWT)</a></li>
+  <li><a href="https://datatracker.ietf.org/doc/html/rfc7519">RFC 7519 · JWT</a></li>
+  <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html">OWASP · JWT Cheat Sheet</a></li>
+  <li><a href="https://owasp.org/www-community/attacks/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet">OWASP · CSRF Prevention</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0011-authorization.html"><strong>0011</strong> · 授权</a>，把"已认证用户"之后的"能做什么"讲透 —— RBAC、@CASL、ABAC、自定义 Reflector。</p>
+<p class="nav">
+  <a href="0009-prisma.html">← 0009 · Prisma</a>
+  <a href="0011-authorization.html">0011 · Authorization →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0012 — OAuth2 与第三方登录</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0012 · Phase 4 · Auth & Authz</div>
+  <h1>OAuth2 与第三方登录：Authorization Code Flow、PKCE、State</h1>
+  <p class="subtitle">把"Google 一键登录"做对，而不是漏 state 被 CSRF</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>OAuth2 角色与四种 Flow</li>
+    <li>Authorization Code + PKCE（推荐）</li>
+    <li>State 参数与 CSRF 防护</li>
+    <li>在 NestJS 中实现 Google / GitHub 登录</li>
+    <li>Account linking：同一用户多个 provider</li>
+    <li>常见陷阱</li>
+  </ol>
+</div>
+
+<h2>1. OAuth2 角色与 Flow</h2>
+
+<p>四个角色：</p>
+<ul>
+  <li><strong>Resource Owner</strong>：用户</li>
+  <li><strong>Client</strong>：你的应用</li>
+  <li><strong>Authorization Server</strong>：Google、GitHub 等</li>
+  <li><strong>Resource Server</strong>：API（如 Google UserInfo）</li>
+</ul>
+
+<p>四种 Flow（grant type）：</p>
+
+<table>
+  <thead><tr><th>Flow</th><th>适用</th><th>推荐度</th></tr></thead>
+  <tbody>
+    <tr><td>Authorization Code + PKCE</td><td>前端 + 后端（即一切）</td><td>✅ 现在唯一推荐</td></tr>
+    <tr><td>Authorization Code</td><td>传统服务端渲染</td><td>历史项目</td></tr>
+    <tr><td>Client Credentials</td><td>服务对服务（无用户）</td><td>✅ M2M 场景</td></tr>
+    <tr><td>Implicit / Password</td><td>已弃用</td><td>❌ 不要再用</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Authorization Code + PKCE 流程</h2>
+
+<p>步骤：</p>
+
+<ol>
+  <li>前端生成 <code>code_verifier</code>（随机串）和 <code>code_challenge = SHA256(code_verifier)</code></li>
+  <li>前端重定向到 <code>https://accounts.google.com/o/oauth2/v2/auth?...</code>，带 <code>client_id</code>、<code>redirect_uri</code>、<code>scope</code>、<code>state</code>、<code>code_challenge</code>、<code>code_challenge_method=S256</code></li>
+  <li>用户在 Google 登录，同意授权</li>
+  <li>Google 回调到 <code>redirect_uri?code=xxx&amp;state=yyy</code></li>
+  <li>前端把 <code>code</code> 发给后端</li>
+  <li>后端用 <code>code</code> + <code>code_verifier</code> 调 Google 换 <code>access_token</code></li>
+  <li>后端用 <code>access_token</code> 调 Google UserInfo 拿用户信息</li>
+  <li>后端签发<strong>自己</strong>的 access + refresh token 给前端</li>
+</ol>
+
+<p>PKCE 防什么：即使 <code>code</code> 被中间人截获，没有 <code>code_verifier</code> 也换不出 token。</p>
+
+<h2>3. State 与 CSRF 防护</h2>
+
+<p>State 是<strong>必需</strong>的：</p>
+
+<pre><code>// 1. 重定向前生成 state，存到 cookie 或 session
+const state = randomBytes(32).toString('hex');
+res.cookie('oauth_state', state, { httpOnly: true, secure: true, maxAge: 600000 });
+
+// 2. 重定向到 Google，URL 里带 state
+const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+url.searchParams.set('state', state);
+
+// 3. Google 回调时校验 state
+const callback = req.query.state;
+const expected = req.cookies.oauth_state;
+if (callback !== expected) throw new BadRequestException('state mismatch');
+res.clearCookie('oauth_state');</code></pre>
+
+<p>防什么：CSRF 攻击 —— 攻击者诱使用户点 <code>/oauth/google/callback?code=ATTACKER_CODE</code>，没有 state 校验的话，用户会被绑定到攻击者的 Google 账号上。</p>
+
+<h2>4. NestJS 实现</h2>
+
+<pre><code>// oauth.controller.ts
+@Controller('auth/oauth')
+export class OAuthController {
+  constructor(private readonly oauth: OAuthService) {}
+
+  // 1. 前端 GET /auth/oauth/google 拿跳转 URL
+  @Get(':provider/url')
+  getAuthUrl(@Param('provider') provider: string, @Res() res: Response) {
+    const state = randomBytes(32).toString('hex');
+    res.cookie('oauth_state', state, { httpOnly: true, secure: true, maxAge: 600000 });
+    res.json({ url: this.oauth.buildAuthUrl(provider, state) });
+  }
+
+  // 2. 回调
+  @Get(':provider/callback')
+  async callback(
+    @Param('provider') provider: string,
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    if (state !== req.cookies.oauth_state) throw new BadRequestException('state mismatch');
+    res.clearCookie('oauth_state');
+
+    const profile = await this.oauth.exchangeAndFetchProfile(provider, code);
+    const { accessToken, refreshToken } = await this.oauth.signInOrLink(profile);
+
+    this.setAuthCookies(res, accessToken, refreshToken);
+    res.redirect(this.config.get('oauth.successRedirect'));
+  }
+}</code></pre>
+
+<p>Profile 通常包含 <code>provider</code>、<code>providerUserId</code>、<code>email</code>、<code>name</code>、<code>avatar</code>。</p>
+
+<h2>5. Account Linking</h2>
+
+<p>用户用 Google 登录后发现邮箱已注册 —— 这是 sign in 还是 sign up？处理方式：</p>
+
+<ol>
+  <li><strong>按 email 自动合并</strong>：方便但有"邮箱被抢注"风险（攻击者注册 Google 账号用你邮箱 → 登录你的账号）</li>
+  <li><strong>独立账号 + 提供 link 接口</strong>：更安全，UX 略差</li>
+  <li><strong>中间方案</strong>：自动合并，但首次 OAuth 登录时强制验证邮箱（Google 返回 <code>email_verified=true</code>）</li>
+</ol>
+
+<p>生产推荐第 3 种。一个简单的实现：</p>
+
+<pre><code>async signInOrLink(profile: OAuthProfile) {
+  const existing = await this.users.findByProvider(profile.provider, profile.providerUserId);
+  if (existing) return this.signTokens(existing);
+
+  const sameEmail = await this.users.findByEmail(profile.email);
+  if (sameEmail &amp;&amp; profile.emailVerified) {
+    await this.users.linkProvider(sameEmail.id, profile);
+    return this.signTokens(sameEmail);
+  }
+
+  const newUser = await this.users.create({ email: profile.email, ... });
+  return this.signTokens(newUser);
+}</code></pre>
+
+<h2>6. 常见陷阱</h2>
+
+<ul>
+  <li><strong>没校验 state</strong> → CSRF</li>
+  <li><strong>没校验 <code>email_verified</code></strong> → 邮箱冒名</li>
+  <li><strong>把 provider access token 存数据库</strong> → 风险大且容易过期</li>
+  <li><strong>未配置 redirect_uri 白名单</strong> → open redirect 漏洞</li>
+  <li><strong>scope 申请过宽</strong> → 隐私争议、用户拒登</li>
+</ul>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 现代 OAuth2 推荐使用的 grant type 是哪个？给一个英文短语（含加号）。</p>
+  <p><strong>Q2</strong>. 防止 OAuth2 CSRF 攻击的关键参数名是？给一个英文词。</p>
+  <p><strong>Q3</strong>. 决定是否按邮箱自动合并 OAuth 账号时，profile 里哪个字段最关键？给一个英文短语。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>Authorization Code + PKCE</li>
+      <li>state</li>
+      <li>email_verified</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：申请一个 Google OAuth client，接入 NestJS，实现"Google 登录"端到端跑通。state 必须校验。</p>
+  <p><strong>动手 2</strong>：实现 Account Linking —— 一个用户可以同时绑定 Google 和 GitHub，并在登录时区分 provider。</p>
+  <p><strong>动手 3</strong>：把 OAuth 流程里所有"未验证 email 直接合并"的地方加上 <code>email_verified</code> 校验，并写测试覆盖。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://oauth.net/2/grant-types/authorization-code/">OAuth 2.0 · Authorization Code</a></li>
+  <li><a href="https://datatracker.ietf.org/doc/html/rfc7636">RFC 7636 · PKCE</a></li>
+  <li><a href="https://developers.google.com/identity/protocols/oauth2">Google · OAuth 2.0 docs</a></li>
+  <li><a href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps">GitHub · OAuth</a></li>
+</ul>
+
+<footer>
+<p>Phase 4 结束。下一课 <a href="0013-caching-redis.html"><strong>0013</strong> · 缓存（Redis）</a> —— 进入 Phase 5 企业级组件。</p>
+<p class="nav">
+  <a href="0011-authorization.html">← 0011 · Authorization</a>
+  <a href="0013-caching-redis.html">0013 · Caching →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

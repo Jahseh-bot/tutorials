@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 11 课：状态管理的本质 — 状态应该放哪里的决策树</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 11 课 · Phase 2 模块化与边界设计</div>
+  <h1>状态管理的本质<br>状态应该放哪里的决策树</h1>
+  <div class="subtitle">80% 的"要不要用 Redux"问题本质是这个问题</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>团队里最常吵的技术问题之一："我们用不用 Redux / Zustand / MobX？"</p>
+<p>这个问题的本质是：<em>"这个状态应该放哪里？"</em>。本课给你一棵决策树，从此不再为此争吵。</p>
+
+<h2>一、状态的 4 个位置</h2>
+
+<div class="callout">
+<div class="callout-label">位置 1 · 局部状态（Local）</div>
+<p>只在单个组件内用，<code>useState</code> / <code>useReducer</code>。例：表单输入、弹窗开关、tab 选中。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">位置 2 · 提升状态（Lifted）</div>
+<p>多个兄弟/父子组件共享，提升到最近共同祖先。例：父组件 useState 传给两个子组件。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">位置 3 · 全局状态（Global）</div>
+<p>跨多层、跨路由、跨功能共享。例：用户登录信息、全局主题、购物车。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">位置 4 · 服务端状态（Server）</div>
+<p>来自后端的数据，<em>本质上不是前端状态</em>。例：用户列表、订单列表。SWR / React Query / TanStack Query 是专门工具。</p>
+</div>
+
+<h2>二、决策树</h2>
+
+<p>从问题出发，按顺序问：</p>
+
+<p><strong>Q1</strong>：这个状态只在<em>一个组件内</em>用吗？<br>
+→ 是：<strong>useState</strong>。别想别的。</p>
+
+<p><strong>Q2</strong>：这个状态被<em>兄弟/父子</em>组件需要吗？<br>
+→ 是：<strong>提升到共同祖先</strong>，props 传下去。</p>
+
+<p><strong>Q3</strong>：这个状态在<em>3 层以上</em>被需要吗？<br>
+→ 是：跳到 Q4。<br>
+→ 否但"我会改这个状态时影响很多人"：<strong>Context</strong>。</p>
+
+<p><strong>Q4</strong>：状态变化<em>需要被精确订阅</em>（避免全局 re-render）吗？<br>
+→ 是：<strong>Zustand / Jotai</strong>。<br>
+→ 否：<strong>Redux Toolkit</strong>（带 dev tools、middleware 完整）。</p>
+
+<p><strong>Q5</strong>：这个状态是<em>服务端数据</em>吗？<br>
+→ 是：<strong>SWR / TanStack Query</strong>。<em>永远不要把它存到 Redux 里</em>。</p>
+
+<h2>三、关键认知：服务端状态不是"全局状态"</h2>
+
+<p>这是最常见的错误。把后端数据存到 Redux/Zustand，会导致：</p>
+<ul>
+  <li>缓存混乱——后端数据已经在浏览器缓存里了，前端又存一份</li>
+  <li>同步问题——前端状态和后端真实状态不一致</li>
+  <li>重发明轮子——自己实现 SWR 已经有的"自动重新获取、缓存、错误重试"</li>
+</ul>
+<p>一个判断问题：<em>"这个数据如果后端删了/改了，前端需要多久才能看到？"</em>。如果答案是"应该立刻"——它就是服务端状态，用 SWR/Query；如果答案是"无所谓，我可以自己控制"——它才是真正的全局状态。</p>
+
+<h2>四、2026 年的趋势</h2>
+
+<p>状态管理方案演化方向：</p>
+<ul>
+  <li><strong>Redux</strong>：从"必备"变成"特定场景用"，RTK 让它没那么痛苦</li>
+  <li><strong>Zustand / Jotai</strong>：轻量级原子化状态，正成为新默认</li>
+  <li><strong>TanStack Query / SWR</strong>：服务端状态的<em>事实标准</em></li>
+  <li><strong>React Server Components</strong>：把更多状态推到服务端，前端更"瘦"</li>
+</ul>
+<p>架构师的工作：<em>不要站队，而是教团队用决策树</em>。技术选型不靠信仰靠场景。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：后端获取的用户列表应该放在哪？</div>
+<label class="quiz-opt">A. Redux / Zustand</label>
+<label class="quiz-opt">B. SWR / TanStack Query</label>
+<label class="quiz-opt">C. useState</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。后端数据 = 服务端状态 = SWR/Query。存到 Redux/Zustand 会导致缓存混乱和同步问题。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：什么时候该用 Zustand 而不是 Context？</div>
+<label class="quiz-opt">A. 任何时候</label>
+<label class="quiz-opt">B. 状态变化需要被精确订阅（避免全局 re-render）时</label>
+<label class="quiz-opt">C. 没用过 Redux 时</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。Context 任何状态变化都触发所有消费者 re-render；Zustand/Jotai 可以精确订阅某个 slice。性能敏感时用 Zustand。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>打开你项目，列出 3 个当前用 useState/Redux/Zustand 管理的状态。</li>
+  <li>对每个状态走一遍决策树。</li>
+  <li>如果有 1 个"该在 B 但实际在 A"——记下"应该迁移到 X 的理由"。</li>
+  <li>不用立即改，先<em>看见</em>问题。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"副作用的封装"——状态管好了，副作用也得管住。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《You Might Not Need Redux》</strong> Dan Abramov 原文（<a href="https://medium.com/@dan_abramov/you-might-not-need-redux-be46360cf367">medium 链接</a>）—— 5 分钟读懂 Redux 的边界。</p>
+<p>现代方案：<a href="https://tkdodo.eu/blog/why-i-dont-like-reduce">TkDodo 博客</a> 9 篇系列"React Query 实践"——服务端状态管理的最佳实战。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 12 课 · 副作用的封装 — 把网络/存储/订阅做成可测试的边界</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

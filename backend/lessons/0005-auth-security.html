@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0005 · 认证与安全</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  .compare {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0;
+  }
+  .compare > div {
+    background: var(--bg-soft); padding: 14px 16px;
+    border-radius: 3px; font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .compare .label {
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600; margin-bottom: 6px;
+  }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+  @media (max-width: 600px) { .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0005 · L5 上</span>
+<h1>认证与安全</h1>
+<p class="subtitle">让对的人做对的事，让错的人进不来。</p>
+
+<h2><span class="num">§1</span>两个不同的"权"</h2>
+<p class="lead">认证 (Authentication, AuthN) 和授权 (Authorization, AuthZ) 是两件事。</p>
+<ul>
+  <li><strong>认证</strong>：你是谁？——通过 token / 密码 / 指纹确认身份</li>
+  <li><strong>授权</strong>：你能做什么？——通过角色 / 权限策略判断操作合法性</li>
+</ul>
+<p>代码上也是分开的：Authentication Guard 先跑，Authorization Guard 后跑，顺序不能反。401 比 403 优先返回——你都没登录，谈什么权限。</p>
+
+<h2><span class="num">§2</span>Session vs JWT：选哪一个</h2>
+<div class="compare">
+  <div>
+    <div class="label">Session 模式</div>
+    <p>服务端存 session 表，cookie 存 sessionId。</p>
+    <ul>
+      <li>✅ 可立即吊销（删 session）</li>
+      <li>✅ cookie 自动携带</li>
+      <li>❌ 服务端有状态，多实例要共享 session</li>
+      <li>❌ 跨域需要特殊处理</li>
+    </ul>
+  </div>
+  <div>
+    <div class="label">JWT 模式</div>
+    <p>服务端不存状态，token 自包含用户信息。</p>
+    <ul>
+      <li>✅ 无状态，天然支持分布式</li>
+      <li>✅ 跨域、移动端友好</li>
+      <li>❌ 吊销困难（需引入黑名单）</li>
+      <li>❌ token 体积大，请求头每次都带</li>
+    </ul>
+  </div>
+</div>
+<p><strong>企业实践：JWT 双 token 模式。</strong>访问令牌 (Access Token) 短命（15 分钟），刷新令牌 (Refresh Token) 长命（7 天）。访问令牌过期用刷新令牌换新的，泄露影响有限。</p>
+
+<h2><span class="num">§3</span>JWT 的实现要点</h2>
+<pre><span class="c">// auth.service.ts</span>
+<span class="k">@Injectable</span>()
+<span class="k">export class</span> AuthService {
+  <span class="k">constructor</span>(<span class="k">private readonly</span> jwt: JwtService) {}
+
+  <span class="k">async</span> login(user: User) {
+    <span class="k">const</span> payload = { sub: user.id, role: user.role }
+    <span class="k">return</span> {
+      accessToken: <span class="k">await this</span>.jwt.signAsync(payload, { expiresIn: <span class="c">'15m'</span> }),
+      refreshToken: <span class="k">await this</span>.jwt.signAsync(
+        { sub: user.id, type: <span class="c">'refresh'</span> },
+        { expiresIn: <span class="c">'7d'</span>, secret: process.env.REFRESH_SECRET }
+      )
+    }
+  }
+}</pre>
+<p>几个易错点：</p>
+<ul>
+  <li><strong>密钥管理</strong>：JWT secret 必须从环境变量读，绝不能硬编码。生产环境密钥泄露 = 全部用户身份可伪造。</li>
+  <li><strong>算法选择</strong>：用 HS256 或 RS256，不要用 <code>none</code>。</li>
+  <li><strong>敏感信息不进 payload</strong>：JWT 是 base64 不是加密，任何人都能解码。密码、手机号绝对不能放。</li>
+</ul>
+
+<h2><span class="num">§4</span>RBAC：基于角色的访问控制</h2>
+<p>两种主流模型：</p>
+<ul>
+  <li><strong>RBAC (Role-Based)</strong>：用户 → 角色 → 权限。简单，90% 场景够用。</li>
+  <li><strong>ABAC (Attribute-Based)</strong>：基于属性（部门、级别、时间）动态判断。复杂场景用。</li>
+</ul>
+<p>NestJS 实现 RBAC：Guard + 装饰器：</p>
+<pre><span class="c">// roles.decorator.ts</span>
+<span class="k">export const</span> Roles = (...roles: Role[]) =&gt; SetMetadata(<span class="c">'roles'</span>, roles)
+
+<span class="c">// roles.guard.ts</span>
+<span class="k">@Injectable</span>()
+<span class="k">export class</span> RolesGuard <span class="k">implements</span> CanActivate {
+  <span class="k">canActivate</span>(ctx: ExecutionContext): boolean {
+    <span class="k">const</span> required = <span class="k">this</span>.reflector.get&lt;Role[]&gt;(<span class="c">'roles'</span>, ctx.getHandler())
+    <span class="k">if</span> (!required) <span class="k">return true</span>
+    <span class="k">const</span> user = ctx.switchToHttp().getRequest().user
+    <span class="k">return</span> required.includes(user.role)
+  }
+}
+
+<span class="c">// 使用</span>
+<span class="k">@Delete</span>(<span class="c">':id'</span>)
+<span class="k">@Roles</span>(<span class="c">'ADMIN'</span>)
+<span class="k">@UseGuards</span>(JwtAuthGuard, RolesGuard)
+<span class="k">delete</span>(<span class="k">@Param</span>(<span class="c">'id'</span>) id: string) { ... }</pre>
+<p>权限粒度从粗到细：路由级 → 模块级 → 字段级。绝大多数业务用路由级就够，过度设计是浪费。</p>
+
+<h2><span class="num">§5</span>OWASP Top 10 在 Node.js 后端的体现</h2>
+<p>OWASP 是 Web 安全的事实标准。前端工程师转后端必须建立安全肌肉记忆：</p>
+<table style="font-size:0.88rem">
+  <thead><tr><th>威胁</th><th>Node.js 防御</th></tr></thead>
+  <tbody>
+    <tr><td>SQL 注入</td><td>用 ORM（Prisma 自动参数化）；raw query 一定要参数化</td></tr>
+    <tr><td>XSS</td><td>前端输出时转义；后端响应设置 <code>Content-Type: application/json</code> 避免被当 HTML</td></tr>
+    <tr><td>CSRF</td><td>用 SameSite cookie + token；或要求所有写操作带自定义 header</td></tr>
+    <tr><td>安全头</td><td>用 <code>helmet</code> 中间件一键开启</td></tr>
+    <tr><td>暴力破解</td><td>登录接口必须限流（Lesson 0007 讲）</td></tr>
+    <tr><td>依赖漏洞</td><td><code>npm audit</code> + Dependabot/Renovate 自动升级</td></tr>
+    <tr><td>密钥泄露</td><td>所有密钥走环境变量；<code>.env</code> 入 <code>.gitignore</code></td></tr>
+  </tbody>
+</table>
+
+<h2><span class="num">§6</span>helmet：5 秒加上 11 个安全头</h2>
+<pre><span class="k">import</span> helmet <span class="k">from</span> <span class="c">'helmet'</span>
+app.use(helmet())</pre>
+<p>这一行帮你加上：X-Content-Type-Options、X-Frame-Options、Strict-Transport-Security 等 11 个安全响应头。新项目上线第一件事就加这个。</p>
+
+<h2><span class="num">§7</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能实现 JWT 登录 + Refresh Token 续签，理解双 token 模型的安全含义；能用 NestJS Guard + 装饰器实现 RBAC；能用 helmet + 限流挡住最常见的攻击面。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>在 shop-api 集成 <code>@nestjs/jwt</code> + <code>@nestjs/passport</code></li>
+  <li>实现 <code>POST /auth/login</code>：返回 access + refresh 双 token</li>
+  <li>实现 <code>JwtAuthGuard</code> 保护需要登录的接口</li>
+  <li>实现 <code>RolesGuard</code>：普通用户和 admin 看到不同的接口</li>
+  <li>加上 helmet，用 <code>curl -I</code> 看响应头变化</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html">OWASP Node.js Security Cheat Sheet</a> 为权威安全清单。JWT 详细参考 <a href="https://datatracker.ietf.org/doc/html/rfc7519">RFC 7519</a>。</p>
+</div>
+
+<div class="nav">
+  <a href="0004-api-design.html">← 0004 API 设计</a>
+  <a href="0006-observability.html" class="next">0006 可观测性 →</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0005 · L5 上 · Auth & Security</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

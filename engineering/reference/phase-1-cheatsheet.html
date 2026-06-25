@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 1 速查表 — 架构师地基</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7;--good:#5a7a4a;--bad:#a04040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:16px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.6;color:var(--ink);background:var(--paper);max-width:780px;margin:0 auto;padding:2.5rem 1.5rem 4rem;-webkit-font-smoothing:antialiased}
+  header{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:2rem}
+  .eyebrow{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:1.8rem;font-weight:600;margin:.4rem 0 .3rem}
+  .subtitle{color:var(--soft);font-style:italic;font-size:.95rem}
+  h2{font-size:1.25rem;margin:2rem 0 .8rem;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+  h3{font-size:1.05rem;margin:1.2rem 0 .4rem;font-weight:600}
+  p{margin:.6rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1rem 1.2rem}
+  .card-label{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem;letter-spacing:.05em}
+  .ok{color:var(--good);font-weight:600}
+  .no{color:var(--bad);font-weight:600}
+  .q{background:#fef9e7;border-left:3px solid var(--accent);padding:.6rem .9rem;margin:.5rem 0;font-size:.9rem}
+  .q-q{font-weight:600}
+  .q-a{color:var(--soft);font-style:italic}
+  ul{margin:.5rem 0 .5rem 1.3rem}
+  li{margin:.3rem 0}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.85em;background:#f3ede1;padding:.05em .3em;border-radius:2px}
+  .footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:3rem;border-top:1px solid var(--rule);padding-top:1.5rem}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Reference · Phase 1 速查表</div>
+  <h1>架构师地基 · 8 节课核心</h1>
+  <div class="subtitle">一页纸打印，贴在显示器旁</div>
+</header>
+
+<h2>🎯 一句话主线</h2>
+<div class="q">
+<p class="q-q">架构师的核心工作不是写代码，是<em>控制复杂度的增长速率</em>。</p>
+<p>所有具体技术决策（构建、组件库、状态管理、性能）都服务于这条主线。</p>
+</div>
+
+<h2>📐 核心概念对照</h2>
+
+<table>
+<thead><tr><th style="width:25%">概念</th><th>定义</th><th>判断问题</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>本质复杂度</strong></td>
+<td>业务问题本身固有的难度</td>
+<td>这个复杂度换技术也没法消除？</td>
+</tr>
+<tr>
+<td><strong>偶然复杂度</strong></td>
+<td>实现方式引入的额外难度</td>
+<td>换个工具/抽象层能省掉吗？</td>
+</tr>
+<tr>
+<td><strong>深模块</strong></td>
+<td>接口简单 / 功能强大</td>
+<td>重写这个模块，调用方要改多少？</td>
+</tr>
+<tr>
+<td><strong>浅模块</strong></td>
+<td>接口与实现复杂度相当</td>
+<td>调用方是不是要懂很多参数组合？</td>
+</tr>
+<tr>
+<td><strong>耦合度</strong></td>
+<td>模块间必须共享的信息量</td>
+<td>为了用 A 不得不懂 B 多少？</td>
+</tr>
+<tr>
+<td><strong>内聚度</strong></td>
+<td>模块内元素关联强度</td>
+<td>模块里所有代码为了同一目的存在？</td>
+</tr>
+<tr>
+<td><strong>战略式编程</strong></td>
+<td>为系统演进投资 10-20% 时间</td>
+<td>这次改动有没有让未来更难？</td>
+</tr>
+<tr>
+<td><strong>战术式编程</strong></td>
+<td>只解决眼前任务</td>
+<td>6 个月后看这段代码会骂自己吗？</td>
+</tr>
+</tbody>
+</table>
+
+<h2>🧰 8 个可执行工具</h2>
+
+<div class="grid">
+<div class="card">
+<div class="card-label">工具 1 · 复杂度分类法</div>
+<p>遇到任何"难"的问题，先问：本质的还是偶然的？<br>→ 偶然的可以消除，本质的只能管理。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 2 · Better-together-or-apart 5 问</div>
+<p>① 同时改吗？② 共享信息吗？③ 同调用方？④ 拆开能减负？⑤ 现在拆的代价？<br>→ 问"放一起 or 拆开哪个更简单"，不是"像不像"。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 3 · 投资回报判断</div>
+<p>问"这个复杂度是只有调用方知道答案的，还是我能替他们做的"？<br>→ 前者不下沉（保持灵活），后者下沉（藏默认值、藏组合、藏边缘情况）。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 4 · 调用方数量决策</div>
+<p>下沉的价值 = <code>5min × 调用方数</code>。<br>1 个不值得，10 个开始划算，100 个必须做。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 5 · ADR 4 段式</div>
+<p><code>状态 + 上下文 + 决策 + 后果</code>。<br>关键：诚实写"负面后果"，不写就不是 ADR。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 6 · 异味清单</div>
+<p>10 大前端异味：God Component / Prop Drilling / Magic String / 回调地狱 / 复制粘贴 / Effect 误用 / 巨型 Effect / className 拼接 / 巨型 Store / 链式兜底。<br>→ "今天改需求要 3 倍时间理清结构"= 必须改。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 7 · 三层阅读法</div>
+<p>① 函数层：做什么？② 模块层：<em>向谁承诺</em>什么？③ 系统层：<em>为什么</em>存在？<br>→ 问"承诺"而非"做什么"，是架构师标志。</p>
+</div>
+
+<div class="card">
+<div class="card-label">工具 8 · 构建工具 4 指标</div>
+<p>项目规模 / 团队规模 / 存量依赖 / 当前构建时长。<br>→ 看指标决策，不看热度。Rspack 适合存量 Webpack，Vite 适合新项目。</p>
+</div>
+</div>
+
+<h2>🚦 决策红线</h2>
+
+<table>
+<thead><tr><th style="width:50%">做这件事 ✅</th><th>不这样做 ❌</th></tr></thead>
+<tbody>
+<tr><td>诚实写 ADR 的负面后果</td><td class="no">只写好处不写坏处</td></tr>
+<tr><td>为真实需求投资时间</td><td class="no">为想象的"以后可能用"投资</td></tr>
+<tr><td>问"承诺什么"再读代码</td><td class="no">逐行精读陌生代码</td></tr>
+<tr><td>4 指标匹配后换工具</td><td class="no">看社区热度换工具</td></tr>
+<tr><td>按"目的"分类 utils</td><td class="no">按"主题"分类 utils（按 date / format / 字符串分）</td></tr>
+<tr><td>下沉前看调用方数量</td><td class="no">看到相似代码就抽</td></tr>
+<tr><td>用组合模式代替多层 Prop Drilling</td><td class="no">用 3+ 层 props 一路传</td></tr>
+</tbody>
+</table>
+
+<h2>🧠 关键反直觉</h2>
+
+<ul>
+<li>架构师 <em>读</em> 代码的时间 &gt; <em>写</em> 代码的时间
+<li>重构 <em>不解决根本问题</em>，只是搬家——除非你治理复杂度本身
+<li>"以后再优化" <em>99% 不会发生</em>
+<li>深模块 = <em>对外简单、对内复杂</em>，不是"封装好"
+<li>下沉复杂度 = 让调用方变简单，<em>不是"加个工具"</em>
+<li>选构建工具 = <em>看 4 指标</em>，不是看热度
+</ul>
+
+<h2>📚 自检问题（每月回看）</h2>
+
+<div class="q">
+<p class="q-q">Q1 · 你的项目里 80% 的"复杂度"是本质的还是偶然的？</p>
+<p class="q-a">如果偶然占比 &gt; 50%，你有重构空间。</p>
+</div>
+
+<div class="q">
+<p class="q-q">Q2 · 你上个月有没有写 ADR？</p>
+<p class="q-a">没有 = 团队正在"重复争论"或"忘记决策"。</p>
+</div>
+
+<div class="q">
+<p class="q-q">Q3 · 你新写的代码，调用方需要懂多少？</p>
+<p class="q-a">如果调用方需要懂 &gt; 3 个参数组合，考虑下沉。</p>
+</div>
+
+<div class="q">
+<p class="q-q">Q4 · 你今天的 4 指标下，构建工具还匹配吗？</p>
+<p class="q-a">不匹配 = 排进技术债；有匹配且成本 &lt; 收益 = 准备迁移。</p>
+</div>
+
+<div class="footer">
+<p>Phase 1 共 8 课 / 当前进度 100%<br>
+完整内容：<code>../lessons/0001-0008</code> · 主线资源：《A Philosophy of Software Design》<br>
+下一阶段：Phase 2 · 模块化与边界设计 · 8 课</p>
+</div>
+
+</body>
+</html>

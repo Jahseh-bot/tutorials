@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 3 课 · oxlint 进阶:type-aware 与 JS 插件</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0002-oxlint-essentials.html">第 2 课</a> · 第 3 课 · <a href="0004-oxfmt.html">第 4 课</a></nav>
+<p class="meta">第 3 课 · 10 分钟</p>
+
+<h1>oxlint 进阶</h1>
+<p class="lede">当你需要"基于类型判断的 lint 规则"或"项目里某条 ESLint 规则 oxlint 没有内置",这一课给你两条路:启用 type-aware,或者写一个 JS 插件。</p>
+
+<h2>1. Type-aware linting</h2>
+<p>默认的 oxlint 只看 AST 形态。<strong>Type-aware 模式</strong>让 oxlint 知道"这个变量是什么类型",从而能检查:</p>
+<ul>
+<li><code>no-floating-promises</code> — 异步函数忘了 await</li>
+<li><code>no-misused-promises</code> — 在不该接受 Promise 的地方传了 Promise</li>
+<li><code>no-unsafe-*</code> — unsafe call / member access / assignment 等</li>
+<li><code>no-unnecessary-type-assertion</code> — 多余的 <code>as Foo</code></li>
+</ul>
+
+<h3>开启方法</h3>
+<pre><code>{
+  "rules": {
+    "no-floating-promises": "error"
+  },
+  "typeAware": true,
+  "tsconfig": {
+    "include": ["src", "test"],
+    "project": ["./tsconfig.json"]
+  }
+}</code></pre>
+
+<p>oxlint 会调用 oxc 自己实现的 TypeScript 类型检查(不再依赖 tsc 的语言服务),只为 lint 提供类型信息。代价:第一次跑会慢一些(增量缓存后能接受)。</p>
+
+<blockquote>
+<p>type-aware 模式 <strong>不替代 tsc</strong>。生产代码的类型检查仍然用 <code>tsc --noEmit</code>。oxlint 的类型推断是为 lint 服务的,不全。</p>
+</blockquote>
+
+<h2>2. JS 插件系统</h2>
+<p>oxlint 提供一个 <strong>JavaScript 插件 API</strong>,允许你写自定义规则——不用碰 Rust。语法和 ESLint 的 rule 写法相似:</p>
+
+<pre><code>// .oxlint/plugins/no-direct-fetch.js
+export default {
+  meta: {
+    type: "problem",
+    docs: { description: "Disallow direct fetch() — use the apiClient." }
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" &amp;&amp; node.callee.name === "fetch") {
+          context.report({
+            node,
+            message: "Use apiClient.fetch() instead of global fetch()."
+          });
+        }
+      }
+    };
+  }
+};</code></pre>
+
+<p>然后在配置里注册:</p>
+<pre><code>{
+  "plugins": ["./.oxlint/plugins/no-direct-fetch.js"],
+  "rules": { "no-direct-fetch": "error" }
+}</code></pre>
+
+<h3>JS 插件能做和不能做</h3>
+<table>
+<thead><tr><th>能力</th><th>JS 插件</th><th>Rust 插件(内部)</th></tr></thead>
+<tbody>
+<tr><td>访问 AST 节点</td><td>✅</td><td>✅</td></tr>
+<tr><td>访问 scope/symbol</td><td>❌(2026 初仍缺失)</td><td>✅</td></tr>
+<tr><td>类型感知</td><td>❌</td><td>✅</td></tr>
+<tr><td>性能</td><td>~ 5–10× ESLint 慢(对单条规则)</td><td>原生</td></tr>
+<tr><td>发布形态</td><td>项目内 .js 文件</td><td>PR 到 oxc 仓库</td></tr>
+</tbody>
+</table>
+
+<p><strong>实操建议</strong>:项目里 90% 的自定义规则,JS 插件够用。剩下 10% 需要 scope 信息的(比如"检查未使用的私有方法"),等 scope API 开放,或上 Rust 规则。</p>
+
+<h2>3. 从 ESLint 迁移</h2>
+<p>这是项目里最常被问的问题。分三步走:</p>
+
+<h3>步骤 A:把 ESLint 替换成 oxlint,先并行</h3>
+<pre><code>npm uninstall eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin
+npm install -D oxlint
+
+# package.json
+"scripts": {
+  "lint": "oxlint",
+  "lint:legacy": "eslint . --ext .js,.ts,.tsx"   // 暂时留着
+}</code></pre>
+
+<p>先观察 oxlint 报出的"oxlint 有,ESLint 也有"的规则集合,确认行为对得上。</p>
+
+<h3>步骤 B:用 oxlint 兼容模式消化存量配置</h3>
+<p>oxlint 提供 <code>--eslint</code> 子命令,可以读取部分 ESLint 配置:</p>
+<pre><code>oxlint --eslint   # 试着读 .eslintrc.* 和现有 rules</code></pre>
+
+<p>不是 100% 兼容,主要是解析 <code>extends</code> 链和插件映射。这一步是过渡期,不是长期方案。</p>
+
+<h3>步骤 C:写新配置,删 ESLint</h3>
+<p>目标:把 <code>.eslintrc.*</code> 翻译成 <code>.oxlintrc.json</code>。映射表:</p>
+<table>
+<thead><tr><th>ESLint 概念</th><th>oxlint 对应</th></tr></thead>
+<tbody>
+<tr><td><code>extends: "eslint:recommended"</code></td><td>默认 categories</td></tr>
+<tr><td><code>extends: "plugin:react/recommended"</code></td><td><code>"plugins": ["react"]</code></td></tr>
+<tr><td><code>extends: "airbnb"</code></td><td>手动映射到 style / restriction categories</td></tr>
+<tr><td><code>parserOptions.project</code>(type-aware)</td><td><code>"typeAware": true</code> + <code>tsconfig</code></td></tr>
+<tr><td><code>overrides: [{ files, rules }]</code></td><td>嵌套 <code>.oxlintrc.json</code></td></tr>
+</tbody>
+</table>
+
+<p>迁移完成后,通常 lint 耗时下降 5–50×。这就是换 oxlint 的核心收益。</p>
+
+<h2>4. oxlint 的"故意没做"</h2>
+<p>为了保持快,有些 ESLint 特性 oxlint <strong>不实现</strong>:</p>
+<ul>
+<li>Plugin 动态加载(npm install)——所有 plugin 内置</li>
+<li>自定义 processor(把 .vue / .md 拆成多段 lint)</li>
+<li>复杂的 <code>extends</code> 链解析——需要的话手写</li>
+<li>JSX/TS 之外的"超集语言"实验性规则</li>
+</ul>
+
+<p>如果你的项目强依赖这些,oxlint 还在追赶,不要硬迁。</p>
+
+<div class="task">
+<p><strong>在你项目里做这件事:</strong></p>
+<pre><code># 1) 跑一次 type-aware,看会有什么新错误
+# 先在 .oxlintrc.json 加:
+#   "typeAware": true, "rules": { "no-floating-promises": "error" }
+oxlint
+# 关注:它报的问题里有没有 false positive?如果有,把那条规则关掉
+
+# 2) 写一条项目专属规则
+mkdir -p .oxlint/plugins
+# 把上面 no-direct-fetch.js 复制过去,改造成你项目里真实的"禁用 API"
+# 在 .oxlintrc.json 注册,跑一次 oxlint 验证它触发
+
+# 3) 算账:对比 ESLint 和 oxlint 的耗时
+time npx eslint . --quiet   # 记下 seconds
+time npx oxlint --quiet      # 对比</code></pre>
+<p>把第 3 步的两个数字贴回来,后续课程会基于你的真实数据展开"在哪里不要迁"。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li><code>typeAware: true</code> 让 oxlint 看到类型,但<strong>不替代 tsc</strong>。</li>
+<li>JS 插件能解决 90% 的自定义需求;<strong>不要因为"项目里有 5 条自定义规则"就放弃 oxlint</strong>。</li>
+<li>ESLint 迁移分三步:并行 → 兼容模式 → 新配置。完成时 lint 通常快 5–50×。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage/oxlint/features/type-aware-linting.html">oxlint Type-aware 文档</a> + <a href="https://oxc.rs/docs/guide/usage/oxlint/features/js-plugins.html">JS Plugins 文档</a>。</p>
+
+<h2>下一课</h2>
+<p>第 4 课:oxfmt——Prettier 兼容到 90%,但有几条边角是故意不做。</p>
+
+<footer>
+<a href="0002-oxlint-essentials.html">← 第 2 课</a> · <a href="0004-oxfmt.html">第 4 课 →</a>
+</footer>
+
+</body>
+</html>

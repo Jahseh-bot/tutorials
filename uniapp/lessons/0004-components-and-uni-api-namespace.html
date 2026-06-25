@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L4 · 组件与 uni.* API 命名空间</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0004 · 知识 · 预计 14 分钟</p>
+
+<h1>组件与 uni.* API 命名空间</h1>
+<p class="lede">uniapp 跨端抽象的两条腿:内置组件(模板层)和 <code>uni.*</code> API(逻辑层)。这一节把它们画成一张表,以后查得到。</p>
+
+<h2>1. 内置组件:你不能写 <code>div</code></h2>
+
+<p>浏览器专有标签(<code>div</code>/<code>span</code>/<code>a href</code>/<code>ul</code>)不能直接用——编译器只识别 <strong>uniapp 内置组件</strong>,再翻译到目标端。完整列表见<a href="https://uniapp.dcloud.net.cn/component/">官方组件总览</a>,下面是最常用的 15 个:</p>
+
+<table>
+  <tr><th>分类</th><th>组件</th><th>你大概想用它干什么</th></tr>
+  <tr><td>视图容器</td><td><code>view</code> <code>scroll-view</code> <code>swiper</code> <code>swipe-action</code> <code>movable-area</code></td><td>容器、滚动、轮播、滑动单元格、拖拽</td></tr>
+  <tr><td>基础内容</td><td><code>text</code> <code>rich-text</code> <code>progress</code> <code>icon</code></td><td>文字(注意 text 里只能套 text)、富文本、进度条、图标</td></tr>
+  <tr><td>表单</td><td><code>button</code> <code>input</code> <code>textarea</code> <code>checkbox</code> <code>radio</code> <code>switch</code> <code>slider</code> <code>picker</code> <code>form</code></td><td>用户输入</td></tr>
+  <tr><td>媒体</td><td><code>image</code> <code>video</code> <code>audio</code> <code>live-player</code> <code>camera</code></td><td>音视频</td></tr>
+  <tr><td>导航</td><td><code>navigator</code></td><td>声明式跳转(类似 <code>&lt;a&gt;</code>)</td></tr>
+  <tr><td>地图/画布</td><td><code>map</code> <code>canvas</code></td><td>地图(走各端原生 map)、canvas 2d</td></tr>
+  <tr><td>开放能力</td><td><code>web-view</code> <code>ad</code> <code>open-data</code></td><td>内嵌 H5、激励广告、开放数据</td></tr>
+</table>
+
+<blockquote><span class="warn">⚠</span> <code>text</code> 是个大坑:在 vue 里 <code>&lt;view&gt;第&lt;span&gt;1&lt;/span&gt;段&lt;/view&gt;</code> 没问题,在 uniapp 里<span class="warn">不行</span>——<code>view</code> 里只能放 <code>text</code>。要做富文本,用 <code>rich-text</code>。</blockquote>
+
+<h2>2. uni.* API 九大家族</h2>
+
+<table>
+  <tr><th>家族</th><th>关键 API</th><th>典型用途</th></tr>
+  <tr><td><strong>基础</strong></td><td><code>getSystemInfoSync</code> <code>getAppBaseInfo</code> <code>getWindowInfo</code> <code>getDeviceInfo</code></td><td>设备信息、屏幕尺寸(适配)</td></tr>
+  <tr><td><strong>网络</strong></td><td><code>request</code> <code>uploadFile</code> <code>downloadFile</code> <code>connectSocket</code></td><td>HTTP、上传下载、WebSocket</td></tr>
+  <tr><td><strong>数据缓存</strong></td><td><code>setStorage</code> <code>getStorage</code> <code>removeStorage</code> <code>clearStorage</code></td><td>跨端 KV(同步/异步两套)</td></tr>
+  <tr><td><strong>位置</strong></td><td><code>getLocation</code> <code>chooseLocation</code> <code>openLocation</code></td><td>定位、选点、地图导航</td></tr>
+  <tr><td><strong>媒体</strong></td><td><code>chooseImage</code> <code>chooseVideo</code> <code>chooseMedia</code> <code>saveImageToPhotosAlbum</code></td><td>相册/相机</td></tr>
+  <tr><td><strong>界面</strong></td><td><code>showToast</code> <code>showModal</code> <code>showActionSheet</code> <code>showLoading</code> <code>hideLoading</code> <code>setNavigationBarTitle</code></td><td>交互提示、标题</td></tr>
+  <tr><td><strong>路由</strong></td><td><code>navigateTo</code> <code>redirectTo</code> <code>reLaunch</code> <code>switchTab</code> <code>navigateBack</code></td><td>页面跳转(L3)</td></tr>
+  <tr><td><strong>设备</strong></td><td><code>vibrate</code> <code>setClipboardData</code> <code>scanCode</code> <code>makePhoneCall</code> <code>setScreenBrightness</code></td><td>系统能力</td></tr>
+  <tr><td><strong>开放</strong></td><td><code>login</code> <code>getUserProfile</code> <code>requestPayment</code> <code>share</code></td><td>登录、支付、分享</td></tr>
+</table>
+
+<p>完整索引:<a href="https://uniapp.dcloud.net.cn/api/">uni.* API 索引</a>。每个 API 的"平台支持"列是金标准——不是所有 API 在所有端都能用。</p>
+
+<h2>3. 同步 vs 异步</h2>
+
+<p>大多数 <code>uni.*</code> 都有 <code>Sync</code> 后缀版本:<code>uni.setStorage</code>(异步,callback/Promise) vs <code>uni.setStorageSync</code>(同步,直接返回)。</p>
+
+<blockquote><span class="warn">⚠</span> 同步 API 在 App 端是阻塞的,大量调用会卡 UI,谨慎用。H5 端 <code>getStorageSync</code> 实际是 <code>localStorage.getItem</code>。</blockquote>
+
+<h2>4. easycom:组件的"自动注册"</h2>
+
+<p>写一个组件不用 import 也不用注册——只要它放在 <code>src/components/</code> 下、且文件名/目录结构符合规范,模板里直接用:</p>
+
+<pre><code>// 文件:src/components/my-card/my-card.vue
+// 模板里:
+&lt;my-card title="hi"&gt;&lt;/my-card&gt;
+// ↑ 自动可用,无需 import</code></pre>
+
+<p>这是因为 <code>pages.json</code> 里 <code>easycom</code> 段(或 uni-ui 自动加的)声明了匹配规则。规则不对就失效——典型坑是把组件放在 <code>src/components/Card.vue</code>(大写开头、不带目录),匹配不上。命名约定是 <strong>连字符分隔的小写</strong>。</p>
+
+<h2>5. 你写 HTML 时,uniapp 看到的</h2>
+
+<p>编译器会做以下转换(挑重点):</p>
+<ul>
+  <li><code>&lt;div&gt; → &lt;view&gt;</code>(在模板里,如果你用了 <code>div</code> 编译器会警告并尝试兼容,但显示可能异常)</li>
+  <li><code>@click</code>、<code>v-if</code>、<code>v-for</code>、<code>v-model</code> 都支持,但 <code>v-html</code> 在小程序端不直接等价(要走 <code>rich-text</code> 或 <code>wxs</code>)</li>
+  <li>CSS 选择器里不要用 <code>*</code> 通配,小程序的 wxss 不支持</li>
+</ul>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>uniapp 里 <code>&lt;div&gt;</code> 能用吗?为什么?</li>
+  <li><code>text</code> 组件里能套 <code>view</code> 吗?</li>
+  <li>做"加载中"提示,你会选 <code>showToast</code> 还是 <code>showLoading</code>?为什么?</li>
+  <li>把组件放在 <code>src/components/Card.vue</code>,模板里 <code>&lt;card&gt;</code> 能用吗?</li>
+  <li><code>uni.getStorageSync</code> 是阻塞的吗?在哪个端最明显?</li>
+</ol>
+<p class="answer">1. 编译器会警告且不保证效果;应该用 <code>view</code>;2. 不能,text 里只能套 text,要富文本用 rich-text;3. 看场景:toast 自动消失(短提示),loading 需要手动 hide(请求等待);4. 不能,easycom 约定连字符小写 <code>card.vue</code> 或 <code>my-card/my-card.vue</code>;5. 同步,在 App 端是阻塞的(同步 API 直接走原生层),H5 端是 localStorage 同步(浏览器也是阻塞但快)。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>记 API 是反人性的,我不指望你背下来。把场景说给我("我要做上传头像并裁剪""我要在 App 里调原生分享")——我帮你拼出正确的 <code>uni.*</code> 调用。</div>
+
+<p class="nav"><a href="0003-pages-routing-lifecycle.html">← L3 路由与生命周期</a> · 下一节:<a href="0005-conditional-compilation.html">L5 条件编译</a></p>
+
+</body></html>

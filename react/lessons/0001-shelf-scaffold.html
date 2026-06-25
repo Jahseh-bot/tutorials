@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0001 · Shelf 脚手架(Vite + React + TS 严格)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0001 · 20–35 分钟 · 项目驱动</div>
+  <h1>Shelf 脚手架:Vite + React + TS 严格</h1>
+  <p class="sub">轻量 SPA 的最佳起点 —— 5 分钟脚手架,20 分钟类型与目录就位。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么是 Vite + React 19 + SPA</li>
+    <li>一行命令脚手架,关键开关解读</li>
+    <li>目录结构:feature-based(Shelf 版)</li>
+    <li>TypeScript strict 五件套</li>
+    <li>ESLint + Prettier:不装任何花哨 plugin</li>
+    <li>第一个页面:Hello Shelf</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>后面所有 lesson 都会落到 <strong>Shelf</strong>(一个个人书单追踪器)上。脚手架没选好,后续每加一个新东西都要"绕一下"。这一课只做一件事:让项目能跑起来,且<strong>为后续 19 节课留好接口</strong>。</p>
+
+<p>关键决策:</p>
+<ul>
+  <li>构建:Vite 5+(SPA,不引入 Next.js / SSR)</li>
+  <li>框架:React 19</li>
+  <li>类型:TypeScript strict 模式</li>
+  <li>目录:feature-based,基于"业务边界"而非"类型"</li>
+  <li>本课<strong>不</strong>做的事:不装 Tailwind、不装 shadcn/ui、不装 Zustand、不装 Router —— 那些各自有独立 lesson</li>
+</ul>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong>Hooks 基础、JSX、组件组合、Props drilling、useState / useEffect。如果对其中任何一项不确定,先刷一遍 <a href="https://react.dev/learn">react.dev/learn</a>。</p>
+</blockquote>
+
+<h2>1. 为什么是 Vite(不是 CRA,不是 Next.js)</h2>
+<p>React 项目的脚手架史上有三个主流:CRA、Next.js、Vite。CRA 已经<strong>被官方废弃</strong>,所以我们跳过它。剩下的:</p>
+
+<table>
+  <thead><tr><th>选项</th><th>定位</th><th>适合场景</th></tr></thead>
+  <tbody>
+    <tr><td>Next.js</td><td>React 全栈框架</td><td>需要 SSR / RSC / Server Actions / 文件路由</td></tr>
+    <tr><td>Vite + React</td><td>纯 SPA 构建工具</td><td>纯客户端应用,需要最快启动、最简洁配置</td></tr>
+  </tbody>
+</table>
+
+<p>本课程范围是 <strong>"React + Zustand + Tailwind + shadcn/ui"</strong>,没有任何服务端需求。Vite 是更直接的选择:</p>
+<ul>
+  <li><strong>启动 200ms</strong>:基于 ESM + 原生 ES modules,dev server 几乎瞬开。</li>
+  <li><strong>零配置假设</strong>:不像 Next.js 那样把目录约定、文件路由绑死。</li>
+  <li><strong>Rollup 生产构建</strong>:产物干净,treeshaking 强力。</li>
+  <li><strong>生态对齐</strong>:Tailwind / shadcn / Zustand 都是纯客户端库,跟 Vite 完全没摩擦。</li>
+</ul>
+
+<blockquote class="callout">
+<p>如果你未来某天需要 SSR,把项目从 Vite 迁到 Next.js App Router 是<strong>包结构兼容</strong>的——<code>src/app/</code> 改一下文件名、加上 <code>"use client"</code> 就完事。所以"先 Vite,后按需迁移"是个安全路径。</p>
+</blockquote>
+
+<h2>2. 一行命令脚手架</h2>
+<p>进入工作区根目录:</p>
+<pre><code>cd /Users/curveslink/workspace/tutorials/react
+pnpm create vite@latest shelf -- --template react-ts
+cd shelf
+pnpm install
+</code></pre>
+
+<p>几个值得展开的点:</p>
+<ul>
+  <li><code>--template react-ts</code>:同时拿到 React 19 与 TypeScript 模板。</li>
+  <li><code>pnpm install</code>:用 pnpm(更快、node_modules 平铺、disk-efficient)。没装就 <code>brew install pnpm</code>。</li>
+  <li>如果创建后 <code>package.json</code> 里 <code>react</code> 版本不是 19.x,跑 <code>pnpm add react@latest react-dom@latest</code>。</li>
+</ul>
+
+<p>然后跑起来:</p>
+<pre><code>pnpm dev
+<span class="cmt"># 浏览器打开 http://localhost:5173(Vite 默认端口,不是 Next 的 3000)</span>
+</code></pre>
+
+<h3>认识默认结构</h2>
+<pre><code>shelf/
+├── src/
+│   ├── App.tsx           <span class="cmt"># Vite 模板默认的演示组件</span>
+│   ├── main.tsx          <span class="cmt"># 入口</span>
+│   ├── index.css         <span class="cmt"># 默认 CSS,后面会被 Tailwind 替换</span>
+│   └── vite-env.d.ts
+├── public/
+├── index.html            <span class="cmt"># Vite 入口 HTML(不是 Next 的 app/layout.tsx)</span>
+├── tsconfig.json
+├── tsconfig.node.json
+├── vite.config.ts
+└── package.json
+</code></pre>
+
+<p>Vite 默认结构非常薄——只有 <code>main.tsx</code> + <code>App.tsx</code>,其余都靠我们加。这正是我们想要的起点。</p>
+
+<h2>3. 目录结构:feature-based(Shelf 版)</h2>
+<p>把默认结构改造成 feature-based 形式,为后续 lesson 留位置。Lesson 02 会装路由,Lesson 06/07 会装 Zustand,Lesson 08 会装 Tailwind,Lesson 10/11 会装 shadcn/ui——目录先空着,但命名约定先定下。</p>
+<pre><code>shelf/
+├── src/
+│   ├── app/                  <span class="cmt"># 路由根 + 全局 Provider(后续 lesson 填)</span>
+│   │   ├── router.tsx        <span class="cmt"># Lesson 02:createBrowserRouter 配置</span>
+│   │   └── providers.tsx     <span class="cmt"># Lesson 07:Zustand 等全局 Provider</span>
+│   ├── features/             <span class="cmt"># 按业务域切分</span>
+│   │   ├── books/            <span class="cmt"># 书单核心 CRUD</span>
+│   │   │   ├── components/
+│   │   │   ├── hooks/
+│   │   │   ├── store.ts      <span class="cmt"># Lesson 06/07:Zustand</span>
+│   │   │   ├── types.ts
+│   │   │   └── utils.ts
+│   │   ├── library/          <span class="cmt"># 书架总览页</span>
+│   │   ├── reading/          <span class="cmt"># "在读"页面</span>
+│   │   ├── stats/            <span class="cmt"># 阅读统计</span>
+│   │   └── settings/         <span class="cmt"># 设置</span>
+│   ├── shared/               <span class="cmt"># 跨 feature 复用</span>
+│   │   ├── components/       <span class="cmt"># 通用展示组件</span>
+│   │   ├── hooks/            <span class="cmt"># 通用 hooks</span>
+│   │   ├── lib/              <span class="cmt"># cn() / formatDate() 等</span>
+│   │   └── ui/               <span class="cmt"># Lesson 10/11:shadcn 组件落点</span>
+│   ├── styles/
+│   │   └── globals.css       <span class="cmt"># Lesson 08:Tailwind 入口</span>
+│   ├── App.tsx
+│   ├── main.tsx
+│   └── vite-env.d.ts
+├── public/
+├── index.html
+├── tsconfig.json
+├── tsconfig.node.json
+├── vite.config.ts
+└── package.json
+</code></pre>
+
+<h3>三条归属经验法则</h3>
+<ol>
+  <li>这个文件只在一个 feature 用 → 进 <code>features/&lt;name&gt;/</code>。</li>
+  <li>至少被两个 feature 用 → 进 <code>shared/</code>。</li>
+  <li>犹豫?先放 <code>features/</code>,出现第二次复用时再升级到 <code>shared/</code>。<strong>提升容易,下沉难</strong>。</li>
+</ol>
+
+<blockquote class="callout tip">
+<p>Dan Abramov 反复讲过:"代码组织应该匹配团队沟通结构"。feature-based 让删/迁移一个业务域时只需删一个文件夹,跨目录心智负担小。<a href="https://react.dev/learn/thinking-in-react">Thinking in React</a> 第一步就是"按数据/功能切分"。</p>
+</blockquote>
+
+<h2>4. TypeScript strict 五件套</h2>
+<p>打开 <code>tsconfig.json</code>(Vite 模板已经开了 <code>strict</code>),改成下面这样:</p>
+<pre><code>{
+  "compilerOptions": {
+    <span class="str">"target"</span>: <span class="str">"ES2022"</span>,
+    <span class="str">"useDefineForClassFields"</span>: <span class="kw">true</span>,
+    <span class="str">"lib"</span>: [<span class="str">"ES2023"</span>, <span class="str">"DOM"</span>, <span class="str">"DOM.Iterable"</span>],
+    <span class="str">"module"</span>: <span class="str">"ESNext"</span>,
+    <span class="str">"skipLibCheck"</span>: <span class="kw">true</span>,
+
+    <span class="cmt">/* Bundler mode */</span>
+    <span class="str">"moduleResolution"</span>: <span class="str">"bundler"</span>,
+    <span class="str">"allowImportingTsExtensions"</span>: <span class="kw">true</span>,
+    <span class="str">"resolveJsonModule"</span>: <span class="kw">true</span>,
+    <span class="str">"isolatedModules"</span>: <span class="kw">true</span>,
+    <span class="str">"noEmit"</span>: <span class="kw">true</span>,
+    <span class="str">"jsx"</span>: <span class="str">"react-jsx"</span>,
+
+    <span class="cmt">/* Linting */</span>
+    <span class="hl">"strict"</span>: <span class="kw">true</span>,
+    <span class="hl">"noUncheckedIndexedAccess"</span>: <span class="kw">true</span>,
+    <span class="hl">"noImplicitOverride"</span>: <span class="kw">true</span>,
+    <span class="hl">"exactOptionalPropertyTypes"</span>: <span class="kw">true</span>,
+    <span class="hl">"noFallthroughCasesInSwitch"</span>: <span class="kw">true</span>,
+    <span class="str">"forceConsistentCasingInFileNames"</span>: <span class="kw">true</span>,
+    <span class="str">"noUnusedLocals"</span>: <span class="kw">true</span>,
+    <span class="str">"noUnusedParameters"</span>: <span class="kw">true</span>,
+
+    <span class="cmt">/* Paths */</span>
+    <span class="str">"baseUrl"</span>: <span class="str">"."</span>,
+    <span class="str">"paths"</span>: {
+      <span class="str">"@/*"</span>: [<span class="str">"./src/*"</span>]
+    }
+  },
+  "include"</span>: [<span class="str">"src"</span>],
+  "references"</span>: [{ <span class="str">"path"</span>: <span class="str">"./tsconfig.node.json"</span> }]
+}
+</code></pre>
+
+<p>逐项说明,挑重点:</p>
+<ul>
+  <li><code>strict: true</code>:<code>strictNullChecks</code> + <code>noImplicitAny</code> 等七件套,React 项目里最常救命的就是 <code>strictNullChecks</code>。</li>
+  <li><code>noUncheckedIndexedAccess</code>:<code>array[i]</code> 变成 <code>T | undefined</code>。学习曲线一周,之后写代码更安心——尤其 Lesson 17 写虚拟列表时会用到。</li>
+  <li><code>exactOptionalPropertyTypes</code>:区分"缺字段"和"字段为 undefined"。Lesson 06/07 Zustand store 里会感受到好处。</li>
+  <li><code>noImplicitOverride</code>:子类方法必须显式 <code>override</code>。写组件不常用,但写类组件 / 继承第三方基类时救命。</li>
+  <li><code>noUnusedLocals</code> / <code>noUnusedParameters</code>:严格清理死代码。Lesson 03 自定义 hook 时会被它挡掉一些常见错误。</li>
+</ul>
+
+<blockquote class="callout danger">
+<p><strong>不要盲目关 <code>noUncheckedIndexedAccess</code></strong>。即使是从老项目迁移,也<strong>逐文件</strong>关闭,而不是全局关。我们这个项目是新建的,直接全开。</p>
+</blockquote>
+
+<p>在 <code>vite.config.ts</code> 里加 path alias(Vite 默认不会自动读 <code>tsconfig.json</code> 的 paths):</p>
+<pre><code><span class="kw">import</span> { defineConfig } <span class="kw">from</span> <span class="str">"vite"</span>;
+<span class="kw">import</span> react <span class="kw">from</span> <span class="str">"@vitejs/plugin-react"</span>;
+<span class="kw">import</span> path <span class="kw">from</span> <span class="str">"node:path"</span>;
+
+<span class="kw">export default</span> <span class="fn">defineConfig</span>({
+  plugins: [<span class="fn">react</span>()],
+  resolve: {
+    alias: {
+      <span class="str">"@"</span>: path.<span class="fn">resolve</span>(__dirname, <span class="str">"src"</span>),
+    },
+  },
+});
+</code></pre>
+
+<p>同时 <code>pnpm add -D @types/node</code> 提供 <code>node:path</code> 类型。</p>
+
+<h2>5. ESLint + Prettier:不装任何花哨 plugin</h2>
+<p>Vite 模板默认装了 <code>eslint</code> + <code>@typescript-eslint</code> + <code>eslint-plugin-react-hooks</code> + <code>eslint-plugin-react-refresh</code>。够了,不要再加。</p>
+
+<p>Prettier 单独装:</p>
+<pre><code>pnpm add -D prettier eslint-config-prettier
+</code></pre>
+
+<p>在根目录加两个文件:</p>
+<pre><code><span class="cmt">// .prettierrc</span>
+{
+  "semi": <span class="kw">true</span>,
+  "singleQuote": <span class="kw">false</span>,
+  "trailingComma": <span class="str">"all"</span>,
+  "printWidth": <span class="num">100</span>,
+  "tabWidth": <span class="num">2</span>,
+  "arrowParens": <span class="str">"always"</span>
+}
+</code></pre>
+
+<pre><code><span class="cmt">// eslint.config.js(Flat config,Vite 模板已是 flat)</span>
+<span class="kw">import</span> js <span class="kw">from</span> <span class="str">"@eslint/js"</span>;
+<span class="kw">import</span> tseslint <span class="kw">from</span> <span class="str">"typescript-eslint"</span>;
+<span class="kw">import</span> reactHooks <span class="kw">from</span> <span class="str">"eslint-plugin-react-hooks"</span>;
+<span class="kw">import</span> reactRefresh <span class="kw">from</span> <span class="str">"eslint-plugin-react-refresh"</span>;
+<span class="kw">import</span> prettier <span class="kw">from</span> <span class="str">"eslint-config-prettier"</span>;
+
+<span class="kw">export default</span> <span class="fn">tseslint</span>.<span class="fn">config</span>(
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    plugins: { <span class="str">"react-hooks"</span>: reactHooks, <span class="str">"react-refresh"</span>: reactRefresh },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      <span class="str">"react-refresh/only-export-components"</span>: [<span class="str">"warn"</span>, { allowConstantExport: <span class="kw">true</span> }],
+    },
+  },
+  prettier, <span class="cmt">// 必须放最后</span>
+);
+</code></pre>
+
+<blockquote class="callout tip">
+<p><strong>三个 ESLint 规则就够</strong>:TypeScript 检查 + react-hooks 检查 + react-refresh 检查。其他 plugin(airbnb / standard)在大型项目里反而碍事,被删的 PR 比被加的多。</p>
+</blockquote>
+
+<h2>6. 第一个页面:Hello Shelf</h2>
+<p>改 <code>src/App.tsx</code> 和 <code>src/main.tsx</code> 让首屏显示一个有意义的占位:</p>
+<pre><code><span class="cmt">// src/main.tsx</span>
+<span class="kw">import</span> { StrictMode } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { createRoot } <span class="kw">from</span> <span class="str">"react-dom/client"</span>;
+<span class="kw">import</span> { App } <span class="kw">from</span> <span class="str">"./App"</span>;
+<span class="kw">import</span> <span class="str">"./styles/globals.css"</span>;  <span class="cmt">// 后续 lesson 替换为 Tailwind</span>
+
+<span class="fn">createRoot</span>(document.<span class="fn">getElementById</span>(<span class="str">"root"</span>)!).<span class="fn">render</span>(
+  <span class="ty">&lt;StrictMode&gt;</span>
+    <span class="ty">&lt;App</span> <span class="ty">/&gt;</span>
+  <span class="ty">&lt;/StrictMode&gt;</span>,
+);
+</code></pre>
+
+<pre><code><span class="cmt">// src/App.tsx</span>
+<span class="kw">import</span> { ShelfHero } <span class="kw">from</span> <span class="str">"@/features/landing/components/ShelfHero"</span>;
+
+<span class="kw">export function</span> <span class="fn">App</span>() {
+  <span class="kw">return</span> (
+    <span class="ty">&lt;main</span> className=<span class="str">"mx-auto max-w-3xl px-6 py-16"</span><span class="ty">&gt;</span>
+      <span class="ty">&lt;ShelfHero</span> <span class="ty">/&gt;</span>
+    <span class="ty">&lt;/main&gt;</span>
+  );
+}
+</code></pre>
+
+<pre><code><span class="cmt">// src/features/landing/components/ShelfHero.tsx</span>
+<span class="kw">export function</span> <span class="fn">ShelfHero</span>() {
+  <span class="kw">return</span> (
+    <span class="ty">&lt;section&gt;</span>
+      <span class="ty">&lt;h1</span> className=<span class="str">"text-4xl font-bold tracking-tight"</span><span class="ty">&gt;</span>
+        Welcome to Shelf
+      <span class="ty">&lt;/h1&gt;</span>
+      <span class="ty">&lt;p</span> className=<span class="str">"mt-4 text-zinc-600"</span><span class="ty">&gt;</span>
+        一个用来学习 React 进阶的四件套练习项目。
+        <span class="ty">&lt;br</span> <span class="ty">/&gt;</span>
+        本节我们只搭骨架,业务从下一课开始。
+      <span class="ty">&lt;/p&gt;</span>
+    <span class="ty">&lt;/section&gt;</span>
+  );
+}
+</code></pre>
+
+<p>注意三件事:</p>
+<ol>
+  <li><code>main.tsx</code> 用 <code>document.getElementById("root")!</code> 非空断言——我们<strong>确信</strong> Vite 的 <code>index.html</code> 有 <code>&lt;div id="root"&gt;</code>。</li>
+  <li>路径用 <code>@/</code> alias——之前在 <code>vite.config.ts</code> 配的。</li>
+  <li>组件放在 <code>features/landing/</code>,严格遵守 feature-based 目录。<code>landing</code> 这个 feature 之后会演化成首页。</li>
+</ol>
+
+<p>把 <code>src/styles/globals.css</code> 先写个最小可用版(后续 lesson 替换):</p>
+<pre><code><span class="cmt">/* src/styles/globals.css */</span>
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+<span class="cmt">/* Lesson 08 之前,我们只用一个最小 reset */</span>
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: #fafaf7;
+  color: #1a1a1a;
+}
+</code></pre>
+
+<blockquote class="callout warn">
+<p>上面 Tailwind 的 <code>@tailwind</code> 指令现在还<strong>会报错</strong>(没装 Tailwind),Lesson 08 我们再启用。临时方案:把这段 CSS 改成上面"最小 reset"版,先让项目跑起来。</p>
+</blockquote>
+
+<h2>7. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — 工具链选择</h3>
+<p>学员小李说:"Vite 太简单了,我用 Next.js 写 SPA 没问题,反正功能更强。"你怎么回?</p>
+<details>
+<summary>看答案</summary>
+<p>两句话:<br>
+(1) Next.js 的"功能更强"都是为 SSR / RSC / Server Actions 准备的,你用不到时这些反而是约束(目录约定、文件路由、默认 Server Component);<br>
+(2) Vite 启动快、配置少、产物干净——对纯 SPA 是更直接的选择。<br>
+真正该选 Next.js 的场景:你需要 SEO、首屏速度、或者<strong>真的需要服务端逻辑</strong>。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — 目录归属</h3>
+<p>你写了一个 <code>useDebouncedValue</code>,目前只有 <code>features/books/</code> 里的搜索框在用。它应该放在哪?</p>
+<details>
+<summary>看答案</summary>
+<p>放 <code>features/books/hooks/useDebouncedValue.ts</code>。<br>
+第二次出现复用时再升级到 <code>shared/hooks/</code>。<br>
+规则:<strong>提升容易,下沉难</strong>。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — TypeScript 严格度</h3>
+<p>开启 <code>noUncheckedIndexedAccess</code> 后,以下代码有什么变化?</p>
+<pre><code><span class="kw">const</span> first = (xs: <span class="ty">number</span>[]) =&gt; xs[<span class="num">0</span>];
+<span class="kw">const</span> x = <span class="fn">first</span>([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]);  <span class="cmt">// x 的类型是?</span>
+</code></pre>
+<details>
+<summary>看答案</summary>
+<p><code>x</code> 的类型从 <code>number</code> 变成 <code>number | undefined</code>。<br>
+即使"显然不为空",TS 也要你处理边界。<br>
+用法:<code>const x = first(...); if (x === undefined) return; // ...</code></p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — Vite vs Next.js 路径</h3>
+<p>Vite 模板入口是 <code>index.html</code>,不是 <code>src/app/layout.tsx</code>。在浏览器输入 <code>localhost:5173/books/123</code> 时,Vite 是怎么处理的?</p>
+<details>
+<summary>看答案</summary>
+<p>Vite 是 SPA:<code>index.html</code> 永远返回同一个 HTML,然后由 React Router(后续 lesson)接管客户端路由。<br>
+直接打开 <code>localhost:5173/books/123</code> 会 404,因为 dev server 找不到这个静态文件。<strong>Lesson 02 会用 React Router 解决这个问题</strong>(开发环境 proxy + 生产环境 Nginx/Fallback)。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — 真实陷阱</h3>
+<p>新装的 <code>date-fns</code> 只在 <code>features/books/utils.ts</code> 里用,但首屏 <code>App.tsx</code> bundle 体积增加了 30KB。最可能原因?</p>
+<details>
+<summary>看答案</summary>
+<p><code>App.tsx</code> 引入了 <code>ShelfHero</code>,后者通过模块依赖链 <strong>间接</strong> 引到了 <code>date-fns</code>。<br>
+修复思路:tree-shaking 通常能干掉 ESM 库的未用导出,但<strong>具名引用</strong>(<code>import { format } from "date-fns"</code>)在某些打包配置下会保留整个模块。<br>
+Lesson 17 性能章会展开。<br>
+临时方案:把日期格式化放在 <code>shared/lib/format.ts</code> 里集中调用,避免 feature 边界外泄。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li><code>shelf/</code> 跑得起来,<code>localhost:5173</code> 显示 "Welcome to Shelf"</li>
+  <li><code>tsconfig.json</code> 全 strict + <code>noUncheckedIndexedAccess</code> + <code>exactOptionalPropertyTypes</code></li>
+  <li><code>vite.config.ts</code> 配了 <code>@/</code> alias,<code>pnpm dev</code> 不报 path 错</li>
+  <li>目录已按 feature-based 重排(空文件夹先留着,后续 lesson 填)</li>
+  <li>ESLint + Prettier 装好,<code>pnpm lint</code> 不报错</li>
+  <li>能在 30 秒内讲清"为什么 Vite 不 Next.js"</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问随时打断我</strong>。本课涉及"为什么是 SPA 不是 SSR"、"feature-based 在小项目是否过度"、"Vite proxy 配置"等,任何一点都可以展开。或者继续 Lesson 0002(React Router v7 多页面路由)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="../MISSION.md">查看 Mission</a>
+  <a href="./0002-react-router-v7.html">Lesson 0002 →</a>
+</div>
+
+<footer class="footer">
+Lesson 0001 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。
+</footer>
+
+</article>
+</body>
+</html>

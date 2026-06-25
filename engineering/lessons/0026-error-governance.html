@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 26 课：错误治理全景 — SourceMap / ErrorBoundary / Breadcrumb</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 26 课 · Phase 4 质量与稳定性</div>
+  <h1>错误治理全景<br>SourceMap / ErrorBoundary / Breadcrumb</h1>
+  <div class="subtitle">从"崩溃现场"到"完整复盘"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>"线上崩了"是结果，<em>怎么定位、怎么修复、怎么避免再犯</em>是过程。本课讲<em>错误治理的完整链路</em>。</p>
+
+<h2>一、错误治理的 4 步</h2>
+
+<ol>
+  <li><strong>采集</strong>：知道错误发生</li>
+  <li><strong>定位</strong>：知道错误在哪行、哪个用户、什么场景</li>
+  <li><strong>处理</strong>：降级、修复、回滚</li>
+  <li><strong>复盘</strong>：避免再犯</li>
+</ol>
+
+<h2>二、采集：4 种错误类型</h2>
+
+<div class="callout">
+<div class="callout-label">JS 运行时错误</div>
+<p><code>window.onerror</code> / <code>addEventListener('error')</code><br>
+捕获未处理的同步错误。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">Promise 错误</div>
+<p><code>addEventListener('unhandledrejection')</code><br>
+捕获未处理的 Promise rejection。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">资源加载错误</div>
+<p>图片、脚本、样式加载失败。<br>
+→ 404 的图片也是错误，需要被监控。</p>
+</div>
+
+<div class="callout">
+<div class="card-label">API 错误</div>
+<p>fetch / axios 拦截器捕获 4xx/5xx。</p>
+</div>
+
+<h2>三、定位：SourceMap 关键</h2>
+
+<p>没有 SourceMap，错误堆栈长这样：</p>
+<pre><code>TypeError: Cannot read property 'name' of undefined
+    at t (main.a3b2c1.js:1:4523)
+    at t (main.a3b2c1.js:1:1234)</code></pre>
+<p><em>完全看不懂</em>。上传 SourceMap 后：</p>
+<pre><code>TypeError: Cannot read property 'name' of undefined
+    at UserProfile (src/components/UserProfile.tsx:42:18)
+    at render (src/components/UserList.tsx:23:5)</code></pre>
+<p><em>立刻知道哪个文件哪一行</em>。</p>
+<p>SourceMap 配置要点：</p>
+<ul>
+  <li>CDN <em>不能</em>发布 <code>.map</code> 文件</li>
+  <li>构建后<em>上传到监控平台</em>（Sentry/Datadog/自建）</li>
+  <li>每个版本<em>单独存</em>（不要覆盖，方便回溯）</li>
+</ul>
+
+<h2>四、错误现场的"面包屑"（Breadcrumb）</h2>
+
+<p>知道"哪行出错"不够，<em>还需要知道"出错前用户做了什么"</em>。这就要 Breadcrumb：</p>
+<ul>
+  <li>用户进入页面 A</li>
+  <li>点击了"编辑"按钮</li>
+  <li>触发了 form.submit</li>
+  <li>API 调用 /api/users/123</li>
+  <li>API 返回 500</li>
+  <li>组件 render 时崩溃</li>
+</ul>
+<p>这一串<em>行为流</em>是定位 bug 的关键。Sentry 自动收集浏览器行为（点击、网络、导航），自建系统要自己记录。</p>
+
+<h2>五、错误分级与报警</h2>
+
+<p>不要所有错误都报警。分 3 级：</p>
+<ul>
+  <li><strong>P0</strong>：影响 &gt; 1% 用户的错误。立即报警，15 分钟响应。</li>
+  <li><strong>P1</strong>：影响 0.1%-1% 用户。30 分钟响应，邮件/钉钉。</li>
+  <li><strong>P2</strong>：影响 &lt; 0.1%。日报汇总，<em>不报警</em>。</li>
+</ul>
+<p>实践：<em>错误数 × 影响用户数 = 优先级</em>。</p>
+
+<h2>六、复盘：让错误"创造价值"</h2>
+
+<p>每次 P0/P1 事故应触发<em>5 Whys + 整改措施</em>：</p>
+<ol>
+  <li>为什么发生？</li>
+  <li>为什么没被测试拦截？</li>
+  <li>为什么没被监控发现？</li>
+  <li>为什么上线了？</li>
+  <li>为什么 1 个 PR 能引入这个 bug？</li>
+</ol>
+<p>整改措施要<em>编码到流程</em>里（lint 规则、CI 检查、Code Review 清单），而不是"下次注意"。</p>
+
+<h2>七、3 个反模式</h2>
+
+<div class="callout">
+<div class="callout-label">反模式 1 · 静默吞错</div>
+<p>try-catch 完什么都不做。看似"优雅"，实际把错误藏起来，未来排查时 0 线索。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 2 · 报警疲劳</div>
+<p>所有错误都报警。团队 1 天收到 500 条告警，最后没人看——<em>真出了事也发现不了</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 3 · SourceMap 跟代码一起发</div>
+<p>等于把生产代码"反编译"给了所有用户。攻击者能直接读源码。SourceMap <em>必须</em>私有。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：SourceMap 为什么不能和代码一起发到 CDN？</div>
+<label class="quiz-opt">A. 性能问题</label>
+<label class="quiz-opt">B. 暴露源码给攻击者</label>
+<label class="quiz-opt">C. SEO 问题</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。SourceMap = 反编译工具。发到 CDN 等于把生产代码完全暴露给攻击者，攻击者能直接读源码找漏洞。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：报警疲劳是怎么形成的？</div>
+<label class="quiz-opt">A. 系统 bug</label>
+<label class="quiz-opt">B. 所有错误都报警，没人看 → 真正事故发现不了</label>
+<label class="quiz-opt">C. 团队规模大</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。报警过多 = 没人看 = 真正事故被淹没。错误必须分级，只有 P0/P1 才实时报警。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>检查你的监控平台，<em>SourceMap 上传配置</em>正确吗？</li>
+  <li>故意制造一个错误，触发一下：看错误信息是否能定位到具体文件/行。</li>
+  <li>检查你的<em>报警规则</em>：是否有"非所有错误都报"的策略？</li>
+  <li>如果 0 报警规则——写下"我应该 P0 / P1 / P2 报警的规则"。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"灰度与发布策略"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Sentry 官方文档 "Source Maps"</strong>（<a href="https://docs.sentry.io/platforms/javascript/sourcemaps/">docs.sentry.io</a>）—— 最权威的 SourceMap 上传指南。</p>
+<p>实战：<em>《前端错误监控系统实战》</em> 美团技术博客 —— 自建系统的全貌。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 27 课 · 灰度与发布策略 — 特性开关/灰度/金丝雀</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

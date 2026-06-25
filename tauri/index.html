@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>跨端开发完整学习包</title>
+  <style>
+  :root {
+    color-scheme: light;
+    --ink: #172026;
+    --muted: #5a6670;
+    --line: #d9e0e6;
+    --paper: #fffdf8;
+    --band: #eef6f2;
+    --accent: #0f766e;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: 0; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lede { margin: 0 0 28px; max-width: 760px; color: var(--muted); font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); margin: 16px 0 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  th { background: var(--band); font-size: 13px; text-transform: uppercase; color: #2a4b47; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  .rule { margin-top: 28px; padding: 18px 20px; border-left: 4px solid var(--accent); background: var(--band); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) { main { padding: 32px 16px 56px; } h1 { font-size: 28px; } }
+  @media print { body { background: white; } main { padding: 24px; } nav { display: none; } a { color: black; text-decoration: none; } }
+
+    .hero { border-bottom: 1px solid var(--line); padding-bottom: 26px; margin-bottom: 26px; }
+    .route { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0; }
+    .stage { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .stage strong { display: block; margin-bottom: 6px; color: var(--accent); }
+    @media (max-width: 760px) { .route { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <h1>跨端开发完整学习包</h1>
+      <p class="lede">为已有 React、Vue、TypeScript、Vite 基础的前端开发者设计。路线按你的要求固定为：React Native -> Flutter -> Tauri -> Electron。</p>
+      <div class="route">
+        <div class="stage"><strong>React Native</strong>把 React 思维迁移到原生移动端。</div>
+        <div class="stage"><strong>Flutter</strong>理解 Dart widget 和自绘 UI。</div>
+        <div class="stage"><strong>Tauri</strong>把 Web UI 放进轻量桌面壳。</div>
+        <div class="stage"><strong>Electron</strong>掌握 Chromium + Node 的桌面模型。</div>
+      </div>
+    </section>
+
+    <h2>课程</h2>
+    <table>
+      <thead><tr><th>#</th><th>课</th><th>阶段</th><th>时长</th></tr></thead>
+      <tbody>
+    <tr>
+      <td>01</td>
+      <td><a href="lessons/0001-react-native-core-components.html">React Native 的第一层迁移：从 DOM 到 Native Components</a></td>
+      <td>React Native</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>02</td>
+      <td><a href="lessons/0002-react-native-expo-project.html">用 Expo 进入 RN：先搭项目，不先碰原生工程</a></td>
+      <td>React Native</td>
+      <td>7 分钟</td>
+    </tr>
+    <tr>
+      <td>03</td>
+      <td><a href="lessons/0003-react-native-layout-style-input.html">RN 布局和样式：像 CSS，但默认值会让你踩坑</a></td>
+      <td>React Native</td>
+      <td>9 分钟</td>
+    </tr>
+    <tr>
+      <td>04</td>
+      <td><a href="lessons/0004-react-native-platform-boundaries.html">RN 平台边界：什么时候写一份，什么时候分平台</a></td>
+      <td>React Native</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>05</td>
+      <td><a href="lessons/0005-flutter-widget-model.html">Flutter 第一模型：Widget 不是 DOM，也不是 RN 原生视图</a></td>
+      <td>Flutter</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>06</td>
+      <td><a href="lessons/0006-flutter-layout-state-navigation.html">Flutter 屏幕三件套：Layout、State、Navigation</a></td>
+      <td>Flutter</td>
+      <td>9 分钟</td>
+    </tr>
+    <tr>
+      <td>07</td>
+      <td><a href="lessons/0007-flutter-architecture-platform.html">Flutter 架构边界：什么时候留在 Dart，什么时候进平台通道</a></td>
+      <td>Flutter</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>08</td>
+      <td><a href="lessons/0008-tauri-webview-rust-model.html">Tauri 第一模型：Web 前端加 Rust 后端，不是小号 Electron</a></td>
+      <td>Tauri</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>09</td>
+      <td><a href="lessons/0009-tauri-commands-permissions-plugins.html">Tauri 能力边界：Commands、Permissions、Plugins</a></td>
+      <td>Tauri</td>
+      <td>9 分钟</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td><a href="lessons/0010-tauri-project-distribution.html">Tauri 工程和发布：Vite 项目怎样变桌面 App</a></td>
+      <td>Tauri</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td><a href="lessons/0011-electron-process-model.html">Electron 第一模型：Main 管应用，Renderer 画页面</a></td>
+      <td>Electron</td>
+      <td>8 分钟</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td><a href="lessons/0012-electron-ipc-security-packaging.html">Electron 安全边界：IPC、Preload、Context Isolation</a></td>
+      <td>Electron</td>
+      <td>9 分钟</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td><a href="lessons/0013-runtime-decision-capstone.html">收束判断：四个跨端方案怎么选</a></td>
+      <td>Synthesis</td>
+      <td>10 分钟</td>
+    </tr></tbody>
+    </table>
+
+    <h2>速查</h2>
+    <table>
+      <thead><tr><th>文档</th><th>用途</th></tr></thead>
+      <tbody>
+        <tr><td><a href="reference/0001-cross-platform-runtime-map.html">跨端运行时地图</a></td><td>先记住四个方案的运行模型。</td></tr>
+        <tr><td><a href="reference/0002-mobile-ui-cheatsheet.html">移动端 UI 速查</a></td><td>比较 RN 和 Flutter。</td></tr>
+        <tr><td><a href="reference/0003-desktop-runtime-boundaries.html">桌面运行时边界</a></td><td>比较 Tauri 和 Electron。</td></tr>
+        <tr><td><a href="reference/0004-runtime-decision-matrix.html">跨端选择矩阵</a></td><td>做技术选型时使用。</td></tr>
+        <tr><td><a href="reference/0005-command-map.html">命令速查</a></td><td>启动学习项目时使用。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="rule"><strong>学习方式：</strong>每节只抓一个判断点，先做检索练习，再读官方主资料。学完后用第 13 节 capstone 做同一个笔记 App 的四种技术切片。</div>
+  </main>
+</body>
+</html>

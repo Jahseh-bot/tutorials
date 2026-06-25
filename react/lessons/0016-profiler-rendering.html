@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0016 · Profiler + 渲染调优 (React DevTools)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0016 · 性能调优</div>
+  <h1>Profiler + 渲染调优:不要猜,Profile</h1>
+  <div class="sub">用 React DevTools Profiler 找到 Shelf 真正的瓶颈,然后才动 memo / useMemo / 虚拟列表</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>Lesson 0015 留下的"该 memo 哪"</li>
+    <li>React DevTools Profiler 入门</li>
+    <li>录制一次 Shelf 操作</li>
+    <li>火焰图(Flamegraph)怎么读</li>
+    <li>排名图(Ranked)怎么读</li>
+    <li>"Why did this render" 信息</li>
+    <li>真实瓶颈 vs 假瓶颈</li>
+    <li><code>&lt;Profiler&gt;</code> API:生产埋点</li>
+    <li>Shelf 常见瓶颈清单</li>
+    <li>优化决策树</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0015 给了 memo 三件套,但没告诉你"该用在哪"。这一课用 <strong>React DevTools Profiler</strong> 把 Shelf 录一遍,看到底哪里慢、为什么慢。Profile first,optimize second。</p>
+</blockquote>
+
+<h2>1. Lesson 0015 留下的"该 memo 哪"</h2>
+
+<p>上节课给了规则:"长列表值得 memo / 单次 render &gt; 1ms 值得 memo"。但 Shelf 现在到底慢不慢?哪里慢?</p>
+
+<blockquote class="callout danger">
+  <p><strong>第一原则</strong>:没有 Profile 数据,就没有"该优化哪"。任何"我觉得这里慢"都是猜测,猜测大概率是错的。React 应用里 <strong>90% 的"感知卡顿"</strong> 都不在 React 渲染里 —— 在网络、在图片、在 reflow、在大列表滚动。</p>
+</blockquote>
+
+<h2>2. React DevTools Profiler 入门</h2>
+
+<h3>2.1 安装 DevTools</h3>
+
+<ul>
+  <li>Chrome / Edge / Firefox 装 <a href="https://react.dev/learn/react-developer-tools">React Developer Tools</a> 扩展</li>
+  <li>打开 Shelf,DevTools 顶部多两个 tab:<strong>Components</strong>(组件树)和 <strong>Profiler</strong>(性能录制)</li>
+</ul>
+
+<h3>2.2 Profiler tab 布局</h3>
+
+<pre><code>┌────────────────────────────────────────────┐
+│  [● Record]   ⏱️ 时序条(每次 commit 一根柱)  │
+├────────────────────────────────────────────┤
+│                                            │
+│  左:Flamegraph(火焰图)                      │
+│      哪一层组件、render 多久、用了什么颜色  │
+│                                            │
+│  右:Ranked(排名)                            │
+│      按 render 时间排序的组件列表           │
+│                                            │
+│  底部:Selected component detail             │
+│      props 变化、为什么 render              │
+│                                            │
+└────────────────────────────────────────────┘</code></pre>
+
+<h3>2.3 颜色含义</h3>
+
+<table>
+  <tr><th>颜色</th><th>含义</th></tr>
+  <tr><td style="color:#9cdcfe">蓝灰</td><td>这次 commit 没 render(被 memo 跳过 ✓)</td></tr>
+  <tr><td style="color:#4ec9b0">绿</td><td>render 快(&lt; 1ms)</td></tr>
+  <tr><td style="color:#ffd66e">黄</td><td>render 偏慢(1-5ms)</td></tr>
+  <tr><td style="color:#d4502b">橙红</td><td>render 很慢(&gt; 5ms,值得看)</td></tr>
+</table>
+
+<h2>3. 录制一次 Shelf 操作</h2>
+
+<h3>3.1 标准流程</h3>
+
+<ol>
+  <li>DevTools → Profiler tab → 点 <strong>Record</strong>(开始录制)</li>
+  <li>在 Shelf 里执行你要分析的操作(加书 / 搜索 / 切换 tab)</li>
+  <li>点 <strong>Stop</strong>(停止录制)</li>
+  <li>DevTools 显示刚才所有 commit 的火焰图</li>
+</ol>
+
+<h3>3.2 Shelf 必测场景</h3>
+
+<table>
+  <tr><th>场景</th><th>关注</th></tr>
+  <tr><td>首次打开 /library</td><td>冷启动 mount 时间</td></tr>
+  <tr><td>加一本书</td><td>Dialog 关闭 + 列表更新的链式渲染</td></tr>
+  <tr><td>删除一本书</td><td>列表过滤后所有 BookCard 的 render(看 memo 是否生效)</td></tr>
+  <tr><td>输入搜索框快速打字</td><td>每次输入的 commit(useDeferredValue 是否生效)</td></tr>
+  <tr><td>Reading 页切 Tab</td><td>Tab 切换的 transition + 列表内容渲染</td></tr>
+  <tr><td>Theme toggle</td><td>整个 App re-render(应该很快,如果慢就是 ThemeProvider 位置不对)</td></tr>
+</table>
+
+<h3>3.3 操作技巧</h3>
+
+<ul>
+  <li><strong>录"一段完整流程"</strong>,不要录单独一次点击</li>
+  <li><strong>录完第一件事</strong>:看 commit 总数(顶栏有几个柱子)。柱子多 = commit 频繁</li>
+  <li><strong>WASD 操作</strong>:DevTools Profiler 支持 W(上一个 commit)/ A / S / D(下一个 commit)快捷键导航</li>
+</ul>
+
+<h2>4. 火焰图(Flamegraph)怎么读</h2>
+
+<p>火焰图是一棵"组件树",<strong>每个组件的宽度 = render 时间</strong>。</p>
+
+<pre><code>App             ████████████████  18ms
+├── Layout      ████             4ms
+│   ├── Header  █                 1ms
+│   └── Outlet  █████             5ms
+│       └── LibraryPage
+│           ████████████████   16ms   ← 看这里
+│           ├── BookGrid     ██      2ms
+│           │   └── BookCard ████████████ 12ms  ← 看这里
+│           │       └── ...
+│           └── Search       █       1ms</code></pre>
+
+<h3>4.1 关键信号</h3>
+
+<table>
+  <tr><th>看到</th><th>意味着</th><th>下一步</th></tr>
+  <tr><td>某组件是橙红色(宽柱)</td><td>该组件 render 慢</td><td>点开看为什么</td></tr>
+  <tr><td>大量组件同时是黄色</td><td>每次 commit 都触发整片渲染</td><td>检查 memo</td></tr>
+  <tr><td>某组件渲染一次 50ms+</td><td>render 函数本身有重计算</td><td>看函数体找优化点</td></tr>
+  <tr><td>柱子颜色蓝灰多</td><td>memo 在生效</td><td>✓ 健康</td></tr>
+</table>
+
+<h3>4.2 一个反直觉的事实</h3>
+
+<blockquote class="callout">
+  <p><strong>父子宽度不等</strong>:父组件的 render 时间 <strong>不包括</strong> 子组件的 render 时间 —— 它们是分别计时的。"父 18ms + 子 16ms" 不等于 "总 34ms",而是 render 时间由 React 内部累加。"累计耗时"看右侧的 Ranked 列表。</p>
+</blockquote>
+
+<h2>5. 排名图(Ranked)怎么读</h2>
+
+<p>右侧 Ranked 按 render 时间从大到小排所有渲染过的组件。</p>
+
+<table>
+  <tr><th>列</th><th>含义</th></tr>
+  <tr><td>Component</td><td>组件名</td></tr>
+  <tr><td>Render time</td><td>该次 commit 中该组件 render 花了多久</td></tr>
+  <tr><td>Render count</td><td>录制期间该组件一共 render 了几次</td></tr>
+</table>
+
+<p>真正看瓶颈的两个维度:</p>
+
+<ul>
+  <li><strong>单次 render 时间</strong>:单组件 render 函数本身慢</li>
+  <li><strong>render 次数</strong>:频繁 re-render(每次都"快",但架不住次数多)</li>
+</ul>
+
+<blockquote class="callout tip">
+  <p><strong>"render 次数 × 单次时间"才是真实成本</strong>。一个组件 render 10ms × 100 次 = 1 秒,跟 render 50ms × 2 次感受完全不同。前者是"频繁 re-render",后者是"render 函数体本身有重活"。优化方向也不同。</p>
+</blockquote>
+
+<h2>6. "Why did this render" 信息</h2>
+
+<p>选中一个 commit,DevTools 在底部显示该次 commit 中所有组件的 render 原因。色标:</p>
+
+<ul>
+  <li><strong>黑色</strong>:组件没 render(被 memo 跳过)</li>
+  <li><strong>灰色</strong>:组件 render 了(原因在右下角 detail)</li>
+</ul>
+
+<p>每个组件的 detail 区会显示这次 render 的原因:</p>
+
+<table>
+  <tr><th>原因</th><th>含义</th><th>优化方向</th></tr>
+  <tr><td>"Props changed"</td><td>父传了新 props</td><td>memo + 稳定 callback</td></tr>
+  <tr><td>"State changed"</td><td>组件内部 state 变了</td><td>看 state 设置是否合理</td></tr>
+  <tr><td>"Hooks changed"</td><td>hooks 顺序或值变了</td><td>检查 deps</td></tr>
+  <tr><td>"Parent re-rendered"</td><td>父 re-render → 自己也 re-render</td><td>下移状态 / memo 父 / 用 children prop</td></tr>
+</table>
+
+<h3>6.1 Shelf 典型案例</h3>
+
+<p>案例 1:加书后,BookCard 显示 "Parent re-rendered"</p>
+<pre><code>App
+└── LibraryPage (re-rendered: state change - books)
+    └── BookGrid (re-rendered: parent re-rendered)
+        └── BookCard (re-rendered: parent re-rendered)  ← 这就是没 memo 的表现</code></pre>
+
+<p>解决:<code>BookCard</code> 包 <code>React.memo</code>,未变的 book 引用相等 → 跳过。</p>
+
+<p>案例 2:搜索时 BookSearch 显示 "State changed",BookCard 不在火焰图</p>
+<pre><code>BookSearch (re-rendered: state change - query)
+└── BookGrid (re-rendered: props changed - filteredBooks)
+    └── BookCard (no render)  ← memo 生效</code></pre>
+
+<p>✓ 健康。query 变化触发 BookSearch,BookGrid 收到新数组引用,但 BookCard 的 book prop 引用没变,跳过。</p>
+
+<h2>7. 真实瓶颈 vs 假瓶颈</h2>
+
+<h3>7.1 真实瓶颈</h3>
+
+<p>在 Shelf 上 Profile 后,大概率会看到的真实问题:</p>
+
+<table>
+  <tr><th>瓶颈</th><th>Profile 表现</th><th>修复</th></tr>
+  <tr><td>大列表(500+ 本书)无 memo</td><td>每次 commit 所有 BookCard 都渲染</td><td><code>React.memo(BookCard)</code></td></tr>
+  <tr><td>每次 render 创建大对象传给子组件</td><td>子组件频繁 "Props changed"</td><td>提到模块顶层 或 useMemo</td></tr>
+  <tr><td>filter / sort 每次 render 都跑</td><td>父组件 render 时间长</td><td>useMemo 缓存</td></tr>
+  <tr><td>单次 render 时间 5-20ms</td><td>大 JSX(几百行)</td><td>拆分组件 / 提取子组件</td></tr>
+</table>
+
+<h3>7.2 假瓶颈(你以为慢,其实不慢)</h3>
+
+<table>
+  <tr><th>你看到的</th><th>实际情况</th></tr>
+  <tr><td>"父组件 render 时间包含子组件"</td><td>不包含,各算各的。看累加看 Ranked</td></tr>
+  <tr><td>"render 8ms 慢"</td><td>8ms 单次 render 几乎是天花板,人类感知不到</td></tr>
+  <tr><td>"100 个组件都 re-render"</td><td>如果都 0.1ms,总 10ms,用户无感</td></tr>
+  <tr><td>"虚拟 DOM diff 很重"</td><td>React reconcile 是 O(n),但 n 通常 &lt; 1000 就够快</td></tr>
+</table>
+
+<blockquote class="callout">
+  <p><strong>判断标准</strong>:用户能感知的卡顿 = 16ms 以上(60fps 的 1 帧)。如果单次 commit &lt; 16ms,无感;累积(连续多 commit)&gt; 100ms,才能感知。Profile 时看 commit 总时长比单组件时长更有意义。</p>
+</blockquote>
+
+<h2>8. <code>&lt;Profiler&gt;</code> API:生产埋点</h2>
+
+<p>DevTools Profiler 只能在开发时手动用。如果你想 <strong>生产环境收集数据</strong>(上报到监控),用 React 提供的 Profiler 组件:</p>
+
+<pre><code><span class="kw">import</span> { Profiler, type ProfilerOnRenderCallback } <span class="kw">from</span> <span class="str">'react'</span>;
+
+<span class="kw">const</span> <span class="fn">onRender</span>: ProfilerOnRenderCallback = (id, phase, actualDuration, baseDuration) =&gt; {
+  <span class="cmt">// id: Profiler 的 id 属性</span>
+  <span class="cmt">// phase: 'mount' | 'update' | 'nested-update'</span>
+  <span class="cmt">// actualDuration: 本次 render 实际耗时</span>
+  <span class="cmt">// baseDuration: 无 memo 优化时的"理论最大"耗时</span>
+
+  <span class="kw">if</span> (actualDuration &gt; <span class="num">16</span>) {
+    console.<span class="fn">warn</span>(<span class="str">`[</span><span class="hl">${id}</span><span class="str">] render took </span><span class="hl">${actualDuration.toFixed(2)}</span><span class="str">ms`</span>);
+    <span class="cmt">// 上报到 Sentry / 自建监控</span>
+  }
+};
+
+<span class="kw">function</span> <span class="fn">App</span>() {
+  <span class="kw">return</span> (
+    <span class="hl">&lt;Profiler id="App" onRender={onRender}&gt;</span>
+      &lt;RouterProvider router={router} /&gt;
+    &lt;/Profiler&gt;
+  );
+}</code></pre>
+
+<h3>8.1 关键字段的含义</h3>
+
+<table>
+  <tr><th>字段</th><th>含义</th><th>用法</th></tr>
+  <tr><td><code>actualDuration</code></td><td>本次实际 render 耗时(已应用 memo)</td><td>判断是否真有性能问题</td></tr>
+  <tr><td><code>baseDuration</code></td><td>假设 <strong>没 memo</strong> 时的耗时</td><td>判断 memo 帮你省了多少</td></tr>
+</table>
+
+<p><code>baseDuration - actualDuration</code> = memo 节省的时间。差大 = memo 在做事;差 0 = memo 没意义。</p>
+
+<h3>8.2 嵌套 Profiler</h3>
+
+<pre><code>&lt;Profiler id=<span class="str">"App"</span> onRender={onRender}&gt;
+  &lt;RouterProvider router={router} /&gt;
+&lt;/Profiler&gt;
+
+<span class="cmt">// 在 LibraryPage 内部</span>
+&lt;Profiler id=<span class="str">"LibraryPage"</span> onRender={onRender}&gt;
+  &lt;BookSearch /&gt;
+  &lt;BookGrid /&gt;
+&lt;/Profiler&gt;</code></pre>
+
+<p>嵌套 Profiler 各自记录,可以精确看到哪棵子树慢。生产环境最多 2-3 层,再多本身有开销。</p>
+
+<blockquote class="callout warn">
+  <p><strong>Profiler 本身有开销</strong>(每次 render 多一次函数调用)。生产环境 <strong>采样上报</strong>(1% 用户)而不是全量。</p>
+</blockquote>
+
+<h3>8.3 完整生产示例</h3>
+
+<pre><code><span class="cmt">// src/lib/profile.ts</span>
+<span class="kw">import</span> { type ProfilerOnRenderCallback } <span class="kw">from</span> <span class="str">'react'</span>;
+
+<span class="cmt">// 采样:1% 用户</span>
+<span class="kw">const</span> SAMPLE_RATE = <span class="num">0.01</span>;
+<span class="kw">const</span> shouldSample = Math.<span class="fn">random</span>() &lt; SAMPLE_RATE;
+
+<span class="kw">export const</span> onRender: ProfilerOnRenderCallback = (id, phase, actual, base) =&gt; {
+  <span class="kw">if</span> (!shouldSample) <span class="kw">return</span>;
+
+  <span class="cmt">// 16ms = 1 帧(60fps),超过就上报</span>
+  <span class="kw">if</span> (actual &gt; <span class="num">16</span>) {
+    <span class="fn">reportToMonitoring</span>({
+      component: id,
+      phase,
+      actualMs: actual,
+      baseMs: base,
+      savedByMemo: base - actual,
+    });
+  }
+};</code></pre>
+
+<h2>9. Shelf 常见瓶颈清单</h2>
+
+<p>按 Profile 结果,Shelf 可能会遇到的瓶颈 + 解法:</p>
+
+<table>
+  <tr><th>症状</th><th>Profile 显示</th><th>解法</th></tr>
+  <tr><td>加书后整页抖动</td><td>LibraryPage 渲染 200ms+</td><td>BookCard memo + filter useMemo</td></tr>
+  <tr><td>搜索输入卡</td><td>BookSearch 每次输入 render 50ms+</td><td>Lesson 0012:useDeferredValue + useMemo</td></tr>
+  <tr><td>切 tab 整页白屏</td><td>ReadingPage 整树 re-render 200ms+</td><td>useTransition(已讲)</td></tr>
+  <tr><td>主题切换闪烁</td><td>整个 App re-render 1s+</td><td>检查 ThemeProvider 位置(应该很外层,Provider 本身不重)</td></tr>
+  <tr><td>10000 本书滚动卡</td><td>单次 render 时间短但 commit 频繁</td><td>Lesson 0017:虚拟列表</td></tr>
+  <tr><td>Dialog 打开卡</td><td>Dialog 首次 mount 慢</td><td>用 lazy + Suspense 拆 Dialog 重组件</td></tr>
+</table>
+
+<h2>10. 优化决策树</h2>
+
+<p>Profile 出瓶颈后,按顺序决策:</p>
+
+<pre><code>1. 是组件 render 次数太多?
+   ├─ 是 → 父 re-render 太频繁?
+   │       ├─ 下移状态
+   │       ├─ 用 children prop
+   │       └─ memo + 稳定 callback
+   └─ 否 → 单次 render 太慢?
+
+2. 是 render 函数本身有重活?
+   ├─ 是 → 提取到 useMemo
+   ├─ 是 → 拆成更小的子组件(memo 自然生效)
+   └─ 否 → 是大列表?
+           ├─ 是 → 虚拟列表(Lesson 0017)
+           └─ 否 → 大概率不是 React 问题,看 CSS / 图片 / 网络
+3. 实在不行 → 加 key + Suspense 拆子树异步加载</pre>
+
+<p>每一步都有工具:<strong>下移状态 / useMemo / memo / 虚拟列表 / Suspense</strong>。按顺序用,别跳级。</p>
+
+<h3>10.1 Shelf 当前应该 memo 的地方</h3>
+
+<p>基于代码结构(Profile 数据以你本机为准):</p>
+
+<ul>
+  <li><code>BookCard</code>:100+ 本书时必修</li>
+  <li><code>Avatar</code>、<code>Badge</code>:不必要(shadcn 自己没包 memo,意味着它们经得起重渲染)</li>
+  <li><code>Dialog</code> 内的表单组件:不必要(Dialog 整体 mount 时才渲染,频率低)</li>
+</ul>
+
+<h3>10.2 Shelf 当前应该 useMemo 的地方</h3>
+
+<ul>
+  <li>BookSearch 的 <code>filtered</code> 数组:Lesson 0012 已经做</li>
+  <li>BookGrid 的 <code>sortedBooks</code>:500+ 本时才考虑</li>
+  <li>Stats 页的统计计算:50ms+ 才考虑</li>
+</ul>
+
+<h2>11. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. 不 Profile 直接上 memo</strong></p>
+  <pre><code><span class="cmt">// ❌ "我觉得 BookCard 该 memo"</span>
+<span class="kw">const</span> MemoBookCard = React.<span class="fn">memo</span>(BookCard);
+
+<span class="cmt">// ✓ Profile 后发现不是 BookCard 慢,是 LibraryPage 里有个 50ms 的 sort</span>
+<span class="cmt">//   memo BookCard 完全没用,应该 useMemo sort</span></code></pre>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. 看渲染时间 = 看实际卡顿</strong></p>
+  <p>render 时间 8ms 看起来"快",但如果 commit 之后立刻触发 reflow / repaint,可能 paint 又花 100ms。React Profiler 不显示 paint。完整性能问题要看 Chrome DevTools 的 Performance tab(录一段帧率)。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>3. 在生产 Profiler 里 console.log</strong></p>
+  <p>生产 Profiler 的 <code>onRender</code> 是每次 render 都跑的。里面 console.log 等于每次 render 打印。必须采样 + 上报到独立通道。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 把 16ms 当"必须"的硬指标</strong></p>
+  <p>16ms = 60fps。普通交互(切 tab、点按钮)不需要 60fps,30fps(33ms)够用。打字搜索 / 拖拽滚动才需要 60fps。<strong>不要为了"快 0.5ms"过度优化</strong>。</p>
+</blockquote>
+
+<h2>12. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · Profile 一个 render 5ms 的组件,发现它每秒 render 30 次,总成本多少?用户能感知吗?</summary>
+  <p>5ms × 30 = 150ms/秒。用户能感知卡顿(单次 commit 也要 5ms,刚过 60fps 边界 3.5 倍;累积 150ms 是严重的"主线程被占")。优化方向不是"让它 render 更快"(只省 4ms),而是"少 render"(5ms × 5 次 = 25ms 就好了)→ memo + 稳定 callback。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · DevTools 显示 BookCard "Parent re-rendered",这是 memo 失败还是没加 memo?</summary>
+  <p>"Parent re-rendered" 是 <strong>没加 memo</strong>(或 memo 因 props 变失效)。React 的判断逻辑:<br>
+  - 加了 memo + props 没变 → "no render"(蓝灰色)<br>
+  - 加了 memo + props 变了 → "Props changed"<br>
+  - 没加 memo → "Parent re-rendered"(默认行为,父变子必变)<br>
+  看到 "Parent re-rendered" 时,先确认是否需要 memo(组件大不大),再决定加。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · <code>actualDuration</code> 和 <code>baseDuration</code> 差 0,意味着什么?该怎么办?</summary>
+  <p>actualDuration = 应用 memo 后的实际 render 时间。<br>
+  baseDuration = 假设没 memo 的"理论"render 时间。<br>
+  差 0 = memo 没省任何时间。<strong>两种可能</strong>:<br>
+  1. 组件 props 每次都变 → memo 永远失效 → 拿掉 memo<br>
+  2. 组件很轻量,memo 的浅比较开销和 render 差不多 → 拿掉 memo<br>
+  如果你 Profile 后看到差 0,不要犹豫,直接拿掉。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · 单组件 render 8ms,需要优化吗?</summary>
+  <p>看场景:<br>
+  - <strong>单次 8ms + 不频繁</strong>(如点按钮后):不需要,8ms 用户感知不到<br>
+  - <strong>单次 8ms × 每秒 60 次</strong>(如滚动):需要,累计 480ms,严重卡顿<br>
+  - <strong>单次 8ms × 100 组件</strong>(如整页重渲染):需要,800ms 用户明显感知<br>
+  <strong>不要看单次,看"用户在做什么动作下的体验"</strong>。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · React Profiler 显示 commit 频繁(每秒 10+ 次),但单次都很短。原因是什么?</summary>
+  <p>通常原因:<br>
+  1. <strong>没批处理的多次 setState</strong>:React 18 已经自动 batch,但 transition 之外的某些路径(例如 <code>setTimeout</code> 内多个 setState)会分成多次 commit<br>
+  2. <strong>input 频繁触发</strong>:搜索框每次按键都 setState,即使有 useDeferredValue,keydown 事件本身可能多次触发<br>
+  3. <strong>多个 store 切片同时变</strong>:Zustand 多个 slice 同时被改 → 多次通知<br>
+  解决方案:用 <code>useTransition</code> 把更新包起来(整批 commit),或在 setState 入口做 throttle。</p>
+</details>
+
+<h2>13. 完成清单</h2>
+
+<ul class="checklist">
+  <li>装 React Developer Tools 扩展</li>
+  <li>录一次 Shelf 操作(加书 / 搜索 / 切 tab),看 commit 总数</li>
+  <li>看火焰图,标记"最长 3 个组件"和"最高频 3 个组件"</li>
+  <li>看一次 commit 的 "Why did this render" 信息,记下原因</li>
+  <li>给 <code>BookCard</code> 加 <code>React.memo</code>,再 Profile 对比 commit 数量</li>
+  <li>写一个 <code>&lt;Profiler id="LibraryPage" onRender={onRender}&gt;</code> 包住 LibraryPage,记录渲染时长</li>
+  <li>在控制台观察 addBook / deleteBook 时 LibraryPage 的 actualDuration</li>
+  <li>如果 data 多到 1000+,用 Chrome DevTools Performance tab 录一段滚动,看 FPS</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0017 进入 <strong>代码分割</strong>(<code>React.lazy</code> + <code>Suspense</code>)和 <strong>虚拟列表</strong>(<code>react-virtuoso</code> 或 <code>@tanstack/react-virtual</code>)。当 Shelf 有 5000 本书时,这两种技术是必备 —— 前者让首次加载 JS 更小,后者让滚动不卡顿。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0015-memo-usememo-usecallback.html">Lesson 0015 · memo / useMemo / useCallback</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0017-code-splitting-virtual.html">Lesson 0017 · 代码分割 + 虚拟列表 →</a>
+  </p>
+  <p>引用:<a href="https://react.dev/reference/react/Profiler">Profiler API</a> · <a href="https://react.dev/learn/react-developer-tools">React Developer Tools</a> · <a href="https://developer.chrome.com/docs/devtools/performance">Chrome DevTools Performance</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0017-code-splitting-virtual.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0017(代码分割 + 虚拟列表,Shelf 5000 本书场景的两种解法)</li>
+    <li><strong>"我想看 Profiler API 生产化"</strong> —— 把 Profiler 数据接到 Sentry / 自建监控的完整代码</li>
+    <li><strong>"我想看 Chrome Performance"</strong> —— 跳过 Profiler,直接看 Chrome DevTools Performance tab 的帧率录制</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

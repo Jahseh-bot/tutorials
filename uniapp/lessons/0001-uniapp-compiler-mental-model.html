@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L1 · uniapp 是什么 & 编译器心智模型</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink-soft: #555;
+    --rule: #d8d8d8;
+    --bg: #fdfdfb;
+    --accent: #b04a2e;
+    --accent-soft: #f4e1d8;
+    --code-bg: #f6f2ec;
+    --quote-bg: #f7f5f0;
+    --font: "Source Serif Pro", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
+    --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body {
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.65;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 56px 32px 96px;
+  }
+  h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 56px 0 16px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 18px; margin: 32px 0 8px; color: var(--accent); }
+  p { margin: 0 0 16px; }
+  .lede { font-size: 19px; color: var(--ink-soft); margin-bottom: 32px; font-style: italic; }
+  .meta { font-size: 13px; color: var(--ink-soft); font-family: var(--mono); margin-bottom: 40px; }
+  code { font-family: var(--mono); font-size: 14.5px; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: 13.5px; background: var(--code-bg); padding: 14px 16px; border-radius: 4px; overflow-x: auto; line-height: 1.55; margin: 12px 0 20px; border-left: 3px solid var(--accent); }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  blockquote { background: var(--quote-bg); border-left: 3px solid var(--accent); margin: 16px 0; padding: 12px 18px; color: var(--ink-soft); }
+  blockquote strong { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--accent); }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { border-bottom-color: var(--accent); }
+  .diagram { font-family: var(--mono); font-size: 13px; background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 22px 18px; white-space: pre; overflow-x: auto; line-height: 1.5; margin: 18px 0 24px; }
+  .quiz { background: var(--accent-soft); border-radius: 4px; padding: 18px 22px; margin: 32px 0 12px; }
+  .quiz h3 { margin-top: 0; color: var(--ink); }
+  .quiz ol { margin: 8px 0 0; }
+  .quiz li { margin-bottom: 10px; }
+  .answer { font-family: var(--mono); font-size: 13.5px; color: var(--ink-soft); margin-top: 8px; }
+  .ask { background: #fff7e6; border: 1px solid #e8c97a; border-radius: 4px; padding: 14px 18px; margin: 40px 0 0; font-size: 15px; }
+  .ask strong { color: var(--accent); }
+  .nav { font-size: 14px; color: var(--ink-soft); margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 2px 8px; background: var(--code-bg); border-radius: 10px; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0001 · 知识 · 预计 12 分钟</p>
+
+<h1>uniapp 是什么 & 编译器心智模型</h1>
+<p class="lede">uniapp 不是框架,是一个 <strong>编译器</strong> + 一套 <strong>跨端运行时抽象</strong>。理解这一点,后面所有的"坑"都有了出处。</p>
+
+<h2>1. 一句话定义</h2>
+
+<blockquote>
+<strong>uniapp</strong> 是一个基于 Vue 语法的<strong>跨端代码生成器</strong>。开发者写一份 <code>.vue</code> 单文件组件,uniapp 编译器会把它分别编译成微信小程序的 <code>wxml/js/wxss</code>、H5 的 <code>html/js/css</code>、以及 App 端的 <code>js/bundle</code>(webview 模式)或 <code>nvue</code>(原生模式)。
+</blockquote>
+
+<p>它不是新的语言,不是新的运行时——它是把 <strong>Vue 3 生态</strong> 翻译到多端的工具链。所有"uniapp 是什么"的问题,都从这一句出发。</p>
+
+<h2>2. 编译器的视角:一段代码怎么变成六端</h2>
+
+<p>看这段最简单的代码:</p>
+
+<pre><code>&lt;template&gt;
+  &lt;view class="box" @click="onTap"&gt;{{ msg }}&lt;/view&gt;
+&lt;/template&gt;
+
+&lt;script setup&gt;
+import { ref } from 'vue'
+const msg = ref('hello uniapp')
+function onTap() {
+  uni.showToast({ title: 'tapped' })
+}
+&lt;/script&gt;
+
+&lt;style&gt;
+.box { padding: 20rpx; background: #f5f5f5; }
+&lt;/style&gt;</code></pre>
+
+<p>uniapp 编译器对它的处理路径:</p>
+
+<div class="diagram">
+┌──────────────────────┐
+│  .vue SFC (开发者写) │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ uniapp 编译器 (核心) │
+│  · 解析 SFC          │
+│  · 模板 AST 转换     │
+│  · 条件编译预处理    │
+│  · 摇树/按端裁剪      │
+└──┬─────┬─────┬─────┬──┘
+   │     │     │     │
+   ▼     ▼     ▼     ▼
+ MP-WX  H5   APP-VUE  APP-NVUE  ……
+   │     │     │     │
+   ▼     ▼     ▼     ▼
+ 微信    浏览器  webview   原生
+ 小程序  /H5    bundle    渲染</div>
+
+<p><strong>关键点</strong>:</p>
+<ul>
+  <li>同一份源码,在编译期被<strong>静态分析 + 转换</strong>成目标平台的代码。</li>
+  <li>不是"运行时多态",不是"在 JS 里判断 platform 再调不同实现"——虽然部分能力确实是<strong>运行时</strong>抽象(<code>uni.*</code> API),但模板和样式是<strong>编译时</strong>就切完了。</li>
+  <li>这意味着:写错平台专属语法,编译器会直接报错;而不是运行到那行才崩。</li>
+</ul>
+
+<h2>3. 双层抽象:组件层 + API 层</h2>
+
+<p>uniapp 的跨端能力建立在<strong>两层抽象</strong>上,理解这两层就理解了一半的跨端行为。</p>
+
+<h3>3.1 组件层</h3>
+
+<p>你不能写 <code>&lt;div&gt;</code>、<code>&lt;span&gt;</code>、<code>&lt;a href&gt;</code>——这些是<strong>浏览器专属</strong>的。uniapp 提供的是<strong>跨端统一</strong>的内置组件,编译器再把它们翻译到目标端:</p>
+
+<table>
+  <tr><th>你写的</th><th>微信小程序编译成</th><th>H5 编译成</th><th>App 编译成</th></tr>
+  <tr><td><code>&lt;view&gt;</code></td><td><code>&lt;view&gt;</code></td><td><code>&lt;div&gt;</code></td><td><code>&lt;div&gt;</code>(vue 模式)</td></tr>
+  <tr><td><code>&lt;text&gt;</code></td><td><code>&lt;text&gt;</code></td><td><code>&lt;span&gt;</code></td><td><code>&lt;span&gt;</code></td></tr>
+  <tr><td><code>&lt;image&gt;</code></td><td><code>&lt;image&gt;</code></td><td><code>&lt;img&gt;</code></td><td><code>&lt;img&gt;</code></td></tr>
+  <tr><td><code>&lt;scroll-view&gt;</code></td><td><code>&lt;scroll-view&gt;</code></td><td><code>&lt;div&gt;</code> + 滚动容器</td><td><code>&lt;div&gt;</code> + 滚动容器</td></tr>
+</table>
+
+<p>这套映射是<strong>编译器内置的</strong>——你不需要、也不能改。所以"为什么我的 <code>div</code> 不显示?"是高频新坑。</p>
+
+<h3>3.2 API 层</h3>
+
+<p>浏览器有 <code>fetch</code>、<code>localStorage</code>、<code>navigator.geolocation</code>……小程序有 <code>wx.request</code>、<code>wx.setStorage</code>、<code>wx.getLocation</code>……App 有 <code>plus.runtime</code>、<code>plus.geolocation</code>……</p>
+
+<p>uniapp 不让你写这些。它提供 <strong><code>uni.*</code> 命名空间</strong>作为统一入口,编译器在每个端<strong>链接到对应实现</strong>:</p>
+
+<table>
+  <tr><th>你写的</th><th>MP-WX 编译成</th><th>H5 编译成</th><th>App 编译成</th></tr>
+  <tr><td><code>uni.request</code></td><td><code>wx.request</code></td><td><code>fetch</code> 包装</td><td><code>plus.net</code> 或 <code>XMLHttpRequest</code></td></tr>
+  <tr><td><code>uni.setStorage</code></td><td><code>wx.setStorage</code></td><td><code>localStorage</code></td><td>本地 SQLite/文件</td></tr>
+  <tr><td><code>uni.getLocation</code></td><td><code>wx.getLocation</code></td><td>浏览器 Geolocation API</td><td><code>plus.geolocation</code></td></tr>
+</table>
+
+<blockquote>
+<strong>记忆口诀</strong>:组件跨端靠<strong>编译映射</strong>,API 跨端靠<strong>命名空间 + 各端 polyfill</strong>。两个机制不一样,出问题要查的位置也不一样。
+</blockquote>
+
+<h2>4. 和其他方案的本质差异</h2>
+
+<table>
+  <tr><th>方案</th><th>跨端实现</th><th>代价</th></tr>
+  <tr><td><strong>uniapp</strong></td><td>编译时把 Vue 翻译到各端原生代码</td><td>受各端原生能力上限约束</td></tr>
+  <tr><td>React Native</td><td>JS 运行时,JS Bridge 调原生组件</td><td>性能/启动开销大,生态跟 React 走</td></tr>
+  <tr><td>Flutter</td><td>自绘 Skia,完全脱离原生 UI</td><td>包体积大,生态跟 Dart 走</td></tr>
+  <tr><td>Taro</td><td>编译时(类似 uniapp,但基于 React)</td><td>同 uniapp,生态/工具链不同</td></tr>
+  <tr><td>原生多套</td><td>每个端单独写</td><td>人力 × N</td></tr>
+</table>
+
+<p>uniapp 的<strong>核心赌注</strong>:用 Vue + 编译期转换,覆盖 80% 的跨端场景(电商、内容、工具类、政务),在剩余 20% 的高性能/重原生场景走 App 端的 nvue 或原生插件。</p>
+
+<h2>5. uniapp 不能做什么 / 边界</h2>
+
+<p>先认清边界,能省下很多"为什么我搞不定"的痛苦:</p>
+
+<ul>
+  <li><strong>小程序端不能跑任意 npm 包</strong>——因为编译产物是 wxml+纯 js,没有 <code>node_modules</code> 概念(详见 L6、L11)。</li>
+  <li><strong>H5 端能跑几乎所有 npm 包</strong>——产物就是普通 Web,所以常用库基本直接可用。</li>
+  <li><strong>App 端 vue 模式</strong>实质是 webview,性能接近 H5;要做重交互/长列表/动画,要走 <strong>nvue 原生渲染</strong>(L8)。</li>
+  <li><strong>HarmonyOS Next / iOS 18+ 新特性</strong>通常滞后 3-6 个月才能在 uniapp 用上,因为要等编译器适配。</li>
+  <li><strong>不能完全替代原生开发</strong>——任何"我要自定义相机滤镜、底层图像处理"的诉求,最终还是要写原生插件。</li>
+</ul>
+
+<h2>6. 速记卡片(本节 takeaway)</h2>
+
+<ul>
+  <li>uniapp = <strong>编译器</strong>(组件模板层) + <strong>uni.* 运行时抽象</strong>(API 层)</li>
+  <li>组件跨端靠<strong>编译映射</strong>(<code>view</code> → <code>div</code> / <code>&lt;view&gt;</code>);API 跨端靠<strong>命名空间 polyfill</strong>(<code>uni.request</code> → <code>wx.request</code> / <code>fetch</code>)</li>
+  <li>写错平台专属语法 → <strong>编译期就报错</strong>,不是运行时报错</li>
+  <li>uniapp 的边界 = 各原生端能力的<strong>最小公倍数</strong> + 编译时无法翻译的部分</li>
+</ul>
+
+<div class="quiz">
+<h3>自测(请不要看答案,先写下来)</h3>
+<ol>
+  <li>uniapp 是框架,还是编译器?(各用 6 个字以内回答)</li>
+  <li><code>&lt;view&gt;</code> 标签在小程序、H5、App 端分别编译成什么?</li>
+  <li><code>uni.request</code> 在 H5 端实际调用的是?</li>
+  <li>为什么小程序端不能直接用任意 npm 包?</li>
+</ol>
+<p class="answer">参考答案:<br>
+1. 编译器 / 编译器 + 抽象层<br>
+2. 小程序→<code>&lt;view&gt;</code>,H5→<code>&lt;div&gt;</code>,App(vue 模式)→<code>&lt;div&gt;</code><br>
+3. <code>fetch</code> 的包装层<br>
+4. 小程序编译产物里没有 <code>node_modules</code>,只有 wxml/js/wxss;npm 包需要走构建链(L11 展开)</p>
+</div>
+
+<div class="ask">
+<strong>🗣 跟你的 AI 老师对话</strong><br>
+有任何不清楚的,直接问:uniapp 的编译器对应到具体项目里是什么文件?为什么 vue 模板里的 <code>v-if</code> 在小程序里也能跑?这些"为什么"会帮你建立更深的模型。
+</div>
+
+<p class="nav">
+<a href="../MISSION.html">← 回到 Mission</a> · 下一节:<a href="0002-scaffold-and-dev-workflow.html">L2 工程脚手架与开发工作流</a> <span class="pill">未发布</span>
+</p>
+
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>参考 · oxc AST 节点速查</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.85rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.4rem 0.5rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:bold;font-style:normal;background:#f4ecd8;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+  .node{font-weight:bold;color:var(--accent);}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="../lessons/0006-ast-deep-dive.html">第 6 课</a> · 参考</nav>
+<p class="meta">参考文档 · 速查</p>
+
+<h1>oxc AST 节点速查</h1>
+<p>oxc 的 AST 节点对应 ECMAScript 规范。本表列出最常遇到的 30+ 节点。<strong>完整定义</strong>见 <a href="https://docs.rs/oxc_ast/latest/oxc_ast/ast/index.html">docs.rs/oxc_ast</a>。</p>
+
+<h2>顶部</h2>
+<table>
+<thead><tr><th>节点</th><th>对应源码</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td class="node">Program</td><td>整个文件</td><td><code>body: Vec&lt;Statement&gt;</code>, <code>source_type</code></td></tr>
+<tr><td class="node">Directive</td><td><code>"use strict"</code></td><td><code>expression: StringLiteral</code></td></tr>
+</tbody>
+</table>
+
+<h2>声明(Statements)</h2>
+<table>
+<thead><tr><th>节点</th><th>对应源码</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td class="node">VariableDeclaration</td><td><code>const x = 1</code></td><td><code>kind: VariableDeclarationKind</code>, <code>declarations: Vec&lt;VariableDeclarator&gt;</code></td></tr>
+<tr><td class="node">FunctionDeclaration</td><td><code>function f() {}</code></td><td><code>id: Option&lt;BindingIdentifier&gt;</code>, <code>params</code>, <code>body</code></td></tr>
+<tr><td class="node">ClassDeclaration</td><td><code>class C {}</code></td><td><code>id: Option&lt;BindingIdentifier&gt;</code>, <code>body: ClassBody</code></td></tr>
+<tr><td class="node">ImportDeclaration</td><td><code>import x from "y"</code></td><td><code>specifiers</code>, <code>source: StringLiteral</code></td></tr>
+<tr><td class="node">ExportNamedDeclaration</td><td><code>export { a, b }</code></td><td><code>declaration</code>, <code>specifiers</code></td></tr>
+<tr><td class="node">ExportDefaultDeclaration</td><td><code>export default ...</code></td><td><code>declaration</code></td></tr>
+<tr><td class="node">BlockStatement</td><td><code>{ ... }</code></td><td><code>body: Vec&lt;Statement&gt;</code></td></tr>
+<tr><td class="node">ReturnStatement</td><td><code>return x</code></td><td><code>argument: Option&lt;Expression&gt;</code></td></tr>
+<tr><td class="node">IfStatement</td><td><code>if (x) {}</code></td><td><code>test</code>, <code>consequent</code>, <code>alternate</code></td></tr>
+<tr><td class="node">ForStatement</td><td><code>for (;;) {}</code></td><td><code>init</code>, <code>test</code>, <code>update</code>, <code>body</code></td></tr>
+<tr><td class="node">TryStatement</td><td><code>try {} catch {}</code></td><td><code>block</code>, <code>handler</code>, <code>finalizer</code></td></tr>
+<tr><td class="node">ExpressionStatement</td><td><code>x;</code></td><td><code>expression</code></td></tr>
+</tbody>
+</table>
+
+<h2>标识符(三分!)</h2>
+<table>
+<thead><tr><th>节点</th><th>何时出现</th></tr></thead>
+<tbody>
+<tr><td class="node">BindingIdentifier</td><td>声明处:<code>const x</code> / <code>function f</code> / 参数名</td></tr>
+<tr><td class="node">IdentifierReference</td><td>使用处:<code>x + 1</code> / <code>f()</code></td></tr>
+<tr><td class="node">IdentifierName</td><td>不参与作用域:<code>obj.foo</code> / 标签 <code>foo:</code></td></tr>
+</tbody>
+</table>
+
+<h2>表达式(Expressions)</h2>
+<table>
+<thead><tr><th>节点</th><th>对应源码</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td class="node">BinaryExpression</td><td><code>a + b</code></td><td><code>left</code>, <code>operator</code>, <code>right</code></td></tr>
+<tr><td class="node">LogicalExpression</td><td><code>a &amp;&amp; b</code></td><td><code>left</code>, <code>operator</code>, <code>right</code></td></tr>
+<tr><td class="node">UnaryExpression</td><td><code>!x</code> / <code>-x</code></td><td><code>operator</code>, <code>argument</code></td></tr>
+<tr><td class="node">UpdateExpression</td><td><code>x++</code> / <code>--x</code></td><td><code>operator</code>, <code>argument</code>, <code>prefix: bool</code></td></tr>
+<tr><td class="node">ConditionalExpression</td><td><code>a ? b : c</code></td><td><code>test</code>, <code>consequent</code>, <code>alternate</code></td></tr>
+<tr><td class="node">CallExpression</td><td><code>f(a, b)</code></td><td><code>callee</code>, <code>arguments</code>, <code>optional</code></td></tr>
+<tr><td class="node">MemberExpression</td><td><code>obj.prop</code></td><td><code>object</code>, <code>property</code>, <code>computed</code>, <code>optional</code></td></tr>
+<tr><td class="node">AssignmentExpression</td><td><code>x = 1</code></td><td><code>left</code>, <code>operator</code>, <code>right</code></td></tr>
+<tr><td class="node">ArrowFunctionExpression</td><td><code>(x) =&gt; x + 1</code></td><td><code>params</code>, <code>body</code>, <code>expression: bool</code></td></tr>
+<tr><td class="node">FunctionExpression</td><td><code>function () {}</code></td><td><code>id</code>, <code>params</code>, <code>body</code></td></tr>
+<tr><td class="node">NewExpression</td><td><code>new Foo()</code></td><td><code>callee</code>, <code>arguments</code></td></tr>
+<tr><td class="node">AwaitExpression</td><td><code>await x</code></td><td><code>argument</code></td></tr>
+<tr><td class="node">YieldExpression</td><td><code>yield x</code></td><td><code>argument</code>, <code>delegate: bool</code></td></tr>
+<tr><td class="node">TemplateLiteral</td><td><code>`hi ${name}`</code></td><td><code>quasis</code>, <code>expressions</code></td></tr>
+<tr><td class="node">TaggedTemplateExpression</td><td><code>tag`...`</code></td><td><code>tag</code>, <code>quasi</code></td></tr>
+<tr><td class="node">ArrayExpression</td><td><code>[1, 2, 3]</code></td><td><code>elements: Vec&lt;Option&lt;Expression&gt;&gt;</code>(稀疏数组用 Option)</td></tr>
+<tr><td class="node">ObjectExpression</td><td><code>{ a: 1 }</code></td><td><code>properties: Vec&lt;ObjectProperty&gt;</code></td></tr>
+<tr><td class="node">SpreadElement</td><td><code>...args</code></td><td><code>argument</code></td></tr>
+<tr><td class="node">ChainExpression</td><td><code>a?.b?.c</code></td><td><code>expression: MemberOrCall</code></td></tr>
+</tbody>
+</table>
+
+<h2>字面量(Literals)</h2>
+<table>
+<thead><tr><th>节点</th><th>对应</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td class="node">NumericLiteral</td><td><code>42</code> / <code>0xff</code></td><td><code>value: f64</code>, <code>raw: &amp;str</code></td></tr>
+<tr><td class="node">StringLiteral</td><td><code>"abc"</code></td><td><code>value: Atom</code></td></tr>
+<tr><td class="node">BooleanLiteral</td><td><code>true</code> / <code>false</code></td><td><code>value: bool</code></td></tr>
+<tr><td class="node">NullLiteral</td><td><code>null</code></td><td>(无字段)</td></tr>
+<tr><td class="node">RegExpLiteral</td><td><code>/abc/gi</code></td><td><code>pattern: Atom</code>, <code>flags: RegExpFlags</code></td></tr>
+<tr><td class="node">BigIntLiteral</td><td><code>123n</code></td><td><code>value: Atom</code>(字符串形式)</td></tr>
+</tbody>
+</table>
+
+<h2>模式(Patterns,解构)</h2>
+<table>
+<thead><tr><th>节点</th><th>对应</th></tr></thead>
+<tbody>
+<tr><td class="node">ObjectPattern</td><td><code>{ a, b }</code></td></tr>
+<tr><td class="node">ArrayPattern</td><td><code>[a, b]</code></td></tr>
+<tr><td class="node">RestElement</td><td><code>...rest</code></td></tr>
+<tr><td class="node">AssignmentPattern</td><td><code>{ a = 1 }</code>(带默认值的解构)</td></tr>
+</tbody>
+</table>
+
+<h2>类型系统(TS 专属)</h2>
+<table>
+<thead><tr><th>节点</th><th>对应</th></tr></thead>
+<tbody>
+<tr><td class="node">TSTypeAnnotation</td><td><code>: Foo</code></td></tr>
+<tr><td class="node">TSAsExpression</td><td><code>x as Foo</code></td></tr>
+<tr><td class="node">TSInterfaceDeclaration</td><td><code>interface Foo {}</code></td></tr>
+<tr><td class="node">TSTypeAliasDeclaration</td><td><code>type X = ...</code></td></tr>
+<tr><td class="node">TSEnumDeclaration</td><td><code>enum E {}</code></td></tr>
+<tr><td class="node">TSImportType</code></td><td><code>import("foo")</code></td></tr>
+</tbody>
+</table>
+
+<h2>JSX</h2>
+<table>
+<thead><tr><th>节点</th><th>对应</th></tr></thead>
+<tbody>
+<tr><td class="node">JSXElement</td><td><code>&lt;Foo /&gt;</code></td></tr>
+<tr><td class="node">JSXOpeningElement</td><td><code>&lt;Foo bar={x}&gt;</code></td></tr>
+<tr><td class="node">JSXAttribute</td><td><code>bar={x}</code></td></tr>
+<tr><td class="node">JSXExpression</td><td><code>{x}</code>(JSX 里的花括号)</td></tr>
+<tr><td class="node">JSXFragment</td><td><code>&lt;&gt;...&lt;/&gt;</code></td></tr>
+</tbody>
+</table>
+
+<h2>Span:每个节点都自带</h2>
+<p>所有节点都有 <code>span: Span</code>(开始/结束 byte 偏移)。看代码:</p>
+
+<pre><code>let span = node.span;
+println!("{}:{}-{}:{}",
+    span.start.line, span.start.column,
+    span.end.line,   span.end.column);</code></pre>
+
+<p>oxc 的 <code>Span</code> 记的是 byte 不是 char,UTF-8 安全。</p>
+
+<h2>用 Visitor 遍历</h2>
+<p>访问 AST 节点 <strong>不要</strong>手动 match。实现 <code>VisitMut</code>:</p>
+
+<pre><code>use oxc_ast::ast::*;
+use oxc_ast_visit::VisitMut;
+
+struct MyRule;
+impl&lt;'a&gt; VisitMut&lt;'a&gt; for MyRule {
+    // 关心的节点上写方法
+    fn visit_binary_expression(&amp;mut self, expr: &amp;mut BinaryExpression&lt;'a&gt;) {
+        if expr.operator == BinaryOperator::Equality {
+            // 找到 == 了,改 ===
+            expr.operator = BinaryOperator::StrictEquality;
+        }
+    }
+}</code></pre>
+
+<p>编译器会为每个节点自动生成 <code>visit_xxx</code> 默认实现(递归遍历子节点)。你只覆盖关心的。</p>
+
+<h2>看完整定义的最快方法</h2>
+<ol>
+<li>打开 <a href="https://playground.oxc.rs/">playground.oxc.rs</a></li>
+<li>贴一段代码,看 AST 视图</li>
+<li>点节点,看字段</li>
+<li>对照 <a href="https://docs.rs/oxc_ast/latest/oxc_ast/ast/index.html">docs.rs/oxc_ast</a> 的 Rust 定义</li>
+</ol>
+
+<hr>
+
+<footer>
+本表是常用节点速查,不是完整列表。完整定义在 <a href="https://github.com/oxc-project/oxc/tree/main/crates/oxc_ast/src/generated">oxc_ast/generated</a>。<br>
+<a href="../lessons/0006-ast-deep-dive.html">← 回到课程</a>
+</footer>
+
+</body>
+</html>

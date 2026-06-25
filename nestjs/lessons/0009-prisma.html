@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0009 — Prisma 与 TypeORM 对比</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0009 · Phase 3 · Data Layer</div>
+  <h1>Prisma 与 TypeORM 对比：Schema-first vs Decorator-first</h1>
+  <p class="subtitle">帮你在新项目上做"选型判断"，而不是看网上谁的声量大</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>Prisma 的工作流：schema → migrate → client</li>
+    <li>关键差异表：schema 来源、类型、迁移、事务、运行时分量</li>
+    <li>Prisma 在 NestJS 中的接入</li>
+    <li>何时选 TypeORM，何时选 Prisma</li>
+    <li>Prisma 高级特性：$transaction interactive / 原始 SQL</li>
+  </ol>
+</div>
+
+<h2>1. Prisma 工作流</h2>
+
+<p>Prisma 是 <strong>schema-first</strong>：先写 <code>schema.prisma</code>，Prisma 工具链生成 TS Client，再在你的代码里用。整套流程：</p>
+
+<pre><code>// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Order {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  @@index([userId])
+}</code></pre>
+
+<p>命令：</p>
+
+<pre><code>npx prisma migrate dev --name init    # 本地：生成 + 应用 + 重生 client
+npx prisma migrate deploy              # 生产：只应用
+npx prisma generate                    # 重生 client
+npx prisma studio                      # GUI</code></pre>
+
+<h2>2. 关键差异</h2>
+
+<table>
+  <thead><tr><th>维度</th><th>TypeORM</th><th>Prisma</th></tr></thead>
+  <tbody>
+    <tr><td>Schema 来源</td><td>TS 装饰器（<code>@Entity</code>）</td><td><code>schema.prisma</code> 文件</td></tr>
+    <tr><td>TS 类型</td><td>手写/推断</td><td>自动生成，强类型</td></tr>
+    <tr><td>迁移</td><td>CLI 生成 migration 文件</td><td><code>migrate dev</code> 直接生成 + 应用</td></tr>
+    <tr><td>运行时大小</td><td>~3MB（reflect-metadata + ORM）</td><td>~10MB（query engine 外部进程）</td></tr>
+    <tr><td>查询 API</td><td>Repository / QueryBuilder</td><td>链式 <code>prisma.user.findMany({...})</code></td></tr>
+    <tr><td>Unit of Work</td><td>需手动 <code>transaction</code></td><td>有 interactive / batched transaction</td></tr>
+    <tr><td>SQL 透明度</td><td>高（QueryBuilder）</td><td>中（可 <code>$queryRaw</code>）</td></tr>
+    <tr><td>学习曲线</td><td>中等（要懂 DI / Repository）</td><td>低（API 直观）</td></tr>
+    <tr><td>生态成熟度</td><td>高，NestJS 文档主推</td><td>高，TypeScript 社区广泛使用</td></tr>
+  </tbody>
+</table>
+
+<h2>3. 在 NestJS 中接入</h2>
+
+<p>官方推荐 <a href="https://nestjs-prisma.branas.io/">nestjs-prisma</a>（Brana） 或自己包装：</p>
+
+<pre><code>// prisma.module.ts
+@Module({
+  providers: [
+    {
+      provide: PrismaService,
+      useFactory: () =&gt; new PrismaService({
+        log: ['warn', 'error'],
+      }),
+    },
+  ],
+  exports: [PrismaService],
+})
+export class PrismaModule {}
+
+// prisma.service.ts
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  async onModuleInit() { await this.$connect(); }
+  async onModuleDestroy() { await this.$disconnect(); }
+}</code></pre>
+
+<p>使用：</p>
+
+<pre><code>constructor(private readonly prisma: PrismaService) {}
+
+async findActiveUsers() {
+  return this.prisma.user.findMany({ where: { deletedAt: null } });
+}</code></pre>
+
+<h2>4. 何时选哪个</h2>
+
+<h3>选 TypeORM 的场景</h3>
+<ul>
+  <li>已有项目、迁移成本高</li>
+  <li>复杂领域模型（聚合根、值对象、DDD 战术模式）</li>
+  <li>需要 SQL 完全可控（QueryBuilder）</li>
+  <li>需要 <code>Active Record</code> 风格的快速开发</li>
+</ul>
+
+<h3>选 Prisma 的场景</h3>
+<ul>
+  <li>新项目、绿地</li>
+  <li>团队 TypeScript 重度使用，强类型是核心价值</li>
+  <li>迁移工具链想"开箱即用"</li>
+  <li>对运行时分量不敏感（serverless 冷启动需注意）</li>
+</ul>
+
+<h3>中性场景</h3>
+<ul>
+  <li>微服务数量多 → 选 Prisma（schema 跨服务可复用）</li>
+  <li>需要"一份 schema 给多个语言用" → 选 Prisma（可生成 Python/Go Client）</li>
+</ul>
+
+<h2>5. 高级特性：事务</h2>
+
+<pre><code>// 1) 顺序操作 (Sequential)
+const [user, account] = await this.prisma.$transaction([
+  this.prisma.user.create({ data: userData }),
+  this.prisma.account.create({ data: accountData }),
+]);
+
+// 2) 交互式 (Interactive) —— 适合需要中间判断
+await this.prisma.$transaction(async (tx) =&gt; {
+  const u = await tx.user.findUnique({ where: { id } });
+  if (!u) throw new NotFoundException();
+  await tx.account.update({ where: { userId: id }, data: { balance: { decrement: 100 } } });
+}, { isolationLevel: 'Serializable', maxWait: 5000, timeout: 10000 });</code></pre>
+
+<p class="sidenote">Prisma 的 interactive transaction 默认超时 5s，可在 <code>$transaction</code> 第二参覆盖。注意：<strong>interactive transaction 不支持跨进程</strong>，所有 SQL 必须在单次连接上跑。</p>
+
+<h2>6. 一个常见的反模式</h2>
+
+<p>Prisma 生态里一个高频错误：</p>
+
+<pre><code>// ❌ N+1
+const orders = await this.prisma.order.findMany();
+for (const o of orders) {
+  o.user = await this.prisma.user.findUnique({ where: { id: o.userId } });
+}
+
+// ✅ 一次 include
+const orders = await this.prisma.order.findMany({ include: { user: true } });</code></pre>
+
+<p>Prisma 的 <code>include</code> / <code>select</code> 是性能利器，习惯用它就基本不会 N+1。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. Prisma 的 schema 写在哪个文件里？给一个英文文件名。</p>
+  <p><strong>Q2</strong>. 想跨服务共享数据模型，TypeORM 还是 Prisma 更合适？给一个英文词。</p>
+  <p><strong>Q3</strong>. Prisma 的 interactive transaction 隔离级别默认是哪个？给一个英文短语（含两个词）。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>schema.prisma</li>
+      <li>Prisma</li>
+      <li>Read Committed（默认行为由数据库决定）</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：把 <code>0007</code> 的 <code>User</code>、<code>Order</code> 用 <code>schema.prisma</code> 写一遍，跑 <code>migrate dev</code>。</p>
+  <p><strong>动手 2</strong>：在 NestJS 项目里接入 Prisma，写一个 <code>PrismaService extends PrismaClient</code> + <code>PrismaModule</code>，做一个 find 接口跑通。</p>
+  <p><strong>动手 3</strong>：用 Prisma 写一个 interactive transaction —— 扣余额 + 创建订单 + 加积分，中间故意抛异常验证回滚。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://www.prisma.io/docs">Prisma 官方文档</a></li>
+  <li><a href="https://nestjs-prisma.branas.io/docs/intro">nestjs-prisma</a></li>
+  <li><a href="https://www.prisma.io/docs/orm/prisma-client/queries/transactions">Prisma · Transactions</a></li>
+</ul>
+
+<footer>
+<p>Phase 3 结束。下一课 <a href="0010-jwt-auth.html"><strong>0010</strong> · JWT 生产模式</a> —— 进入 Phase 4 认证授权，Access + Refresh、轮换、安全存储。</p>
+<p class="nav">
+  <a href="0008-migrations-transactions.html">← 0008 · Migrations & Transactions</a>
+  <a href="0010-jwt-auth.html">0010 · JWT Auth →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

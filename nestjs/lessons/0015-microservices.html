@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0015 — 微服务</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0015 · Phase 5 · Enterprise</div>
+  <h1>微服务：Message Pattern、Transport 选型、Hybrid App</h1>
+  <p class="subtitle">"先单体后拆分"是 90% 团队的正确选择 —— 但拆分时要知道怎么做</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>什么时候不该拆</li>
+    <li>NestJS Microservices 基础</li>
+    <li>Message Pattern vs Event Pattern</li>
+    <li>四种 Transport 对比</li>
+    <li>Hybrid App：HTTP + Microservice 同一进程</li>
+    <li>常见反模式</li>
+  </ol>
+</div>
+
+<h2>1. 什么时候不该拆</h2>
+
+<blockquote>规则：团队 &lt; 10 人、QPS &lt; 1000、业务未稳 —— <strong>永远不拆</strong>。模块化单体（modular monolith）就够。</blockquote>
+
+<p>过早拆分的代价：</p>
+<ul>
+  <li>分布式事务、最终一致性 —— 复杂度爆炸</li>
+  <li>调用链追踪、调试、网络故障 —— 排查成本 10x</li>
+  <li>部署、CI/CD 复杂度 —— 每服务一套流水线</li>
+</ul>
+
+<p>该拆的信号：</p>
+<ul>
+  <li>某个模块独立可扩展（如秒杀服务要扩 100 倍）</li>
+  <li>不同模块生命周期不同（如支付服务要 PCI-DSS 合规）</li>
+  <li>团队已大到"所有人改同一仓库"成本高</li>
+</ul>
+
+<h2>2. NestJS Microservices 基础</h2>
+
+<p>一个微服务例子：</p>
+
+<pre><code>// main.ts (orders 微服务)
+const app = await NestFactory.createMicroservice&lt;MicroserviceOptions&gt;(AppModule, {
+  transport: Transport.TCP,
+  options: { host: '0.0.0.0', port: 4001 },
+});
+await app.listen();</code></pre>
+
+<p>Controller 写法：</p>
+
+<pre><code>@Controller()
+export class OrdersController {
+  @MessagePattern({ cmd: 'create_order' })
+  create(@Payload() dto: CreateOrderDto) {
+    return this.ordersService.create(dto);
+  }
+
+  @EventPattern('order_created')
+  async handleOrderCreated(@Payload() data: { orderId: string }) {
+    await this.analytics.track('order_created', data);
+  }
+}</code></pre>
+
+<h2>3. Message Pattern vs Event Pattern</h2>
+
+<table>
+  <thead><tr><th></th><th>Message Pattern</th><th>Event Pattern</th></tr></thead>
+  <tbody>
+    <tr><td>语义</td><td>请求 / 响应（<code>cmd: 'create_order'</code>）</td><td>发布 / 订阅（<code>'order_created'</code>）</td></tr>
+    <tr><td>返回</td><td>有返回值</td><td>无（fire-and-forget）</td></tr>
+    <tr><td>失败处理</td><td>调用方收到错误，可重试</td><td>消费者自己负责 retry / DLQ</td></tr>
+    <tr><td>适用</td><td>同步业务流程</td><td>解耦通知、副作用处理</td></tr>
+  </tbody>
+</table>
+
+<h2>4. 四种 Transport</h2>
+
+<table>
+  <thead><tr><th>Transport</th><th>协议</th><th>性能</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td>TCP</td><td>Nest 自定义二进制</td><td>最高</td><td>内部服务、不跨语言</td></tr>
+    <tr><td>Redis</td><td>Pub/Sub</td><td>中</td><td>轻量、已有 Redis 基础设施</td></tr>
+    <tr><td>NATS</td><td>消息协议</td><td>高</td><td>多语言、Subject 路由强大</td></tr>
+    <tr><td>Kafka</td><td>Log-based</td><td>极高</td><td>事件溯源、高吞吐</td></tr>
+    <tr><td>gRPC</td><td>HTTP/2 + Protobuf</td><td>高</td><td>强类型契约、多语言</td></tr>
+    <tr><td>RMQ (RabbitMQ)</td><td>AMQP</td><td>中</td><td>复杂路由、事务消息</td></tr>
+  </tbody>
+</table>
+
+<p>新手起步：内部 NestJS 服务用 <strong>TCP</strong>；需要多语言或外部客户端用 <strong>gRPC</strong>；事件流/解耦用 <strong>Kafka</strong>。</p>
+
+<h2>5. Hybrid App</h2>
+
+<p>同一进程既暴露 HTTP（外部）又监听 Microservice（内部）：</p>
+
+<pre><code>const app = await NestFactory.create(AppModule);
+app.connectMicroservice&lt;MicroserviceOptions&gt;({
+  transport: Transport.TCP,
+  options: { host: '0.0.0.0', port: 4001 },
+});
+await app.startAllMicroservices();
+await app.listen(3000);</code></pre>
+
+<p class="sidenote">生产中常把 HTTP 网关和 Microservice worker 拆成不同 deployment —— HTTP 在 LB 后面，worker 单独扩。Hybrid App 主要用于"小项目"或"网关"层。</p>
+
+<h2>6. 常见反模式</h2>
+
+<table>
+  <thead><tr><th>反模式</th><th>后果</th></tr></thead>
+  <tbody>
+    <tr><td>用 Microservice 拆"两个模块在同一台机器"</td><td>网络调用比内存调用慢 100x，付出无收益</td></tr>
+    <tr><td>Message Pattern 滥用"调一下就要返回值"</td><td>耦合到 RPC 风格，失去解耦价值</td></tr>
+    <tr><td>没设 timeout、没设重试、没设熔断</td><td>一个慢消费者拖垮全部</td></tr>
+    <tr><td>没有分布式追踪</td><td>bug 排查变成噩梦</td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 团队小于多少人不建议拆微服务？给一个数字。</p>
+  <p><strong>Q2</strong>. 内部 NestJS 服务推荐用哪个 Transport？给一个英文词。</p>
+  <p><strong>Q3</strong>. Event Pattern 没有返回值，是 fire-and-______ 模式？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>10</li>
+      <li>TCP</li>
+      <li>forget</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：从现有项目拆一个"notifications" 微服务出去 —— Orders 创建后通过 EventPattern 通知，notifications 异步发邮件/短信。</p>
+  <p><strong>动手 2</strong>：用 gRPC 重构一个内部 RPC，给 Orders 和 Users 写 .proto，用 <code>@GrpcMethod</code> 暴露。</p>
+  <p><strong>动手 3</strong>：在 Hybrid App 模式下，HTTP 暴露给前端、内部用 TCP 调其他服务，写一下超时与重试策略。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/microservices/basics">官方 · Microservices 基础</a></li>
+  <li><a href="https://docs.nestjs.com/microservices/grpc">官方 · gRPC</a></li>
+  <li><a href="https://martinfowler.com/articles/microservices.html">Martin Fowler · Microservices</a></li>
+  <li><a href="https://samnewman.io/books/monolith-to-microservices/">Sam Newman · Monolith to Microservices</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0016-api-docs.html"><strong>0016</strong> · API 文档（Swagger）</a>，进入 Phase 6 质量运维，把"前后端契约"做对。</p>
+<p class="nav">
+  <a href="0014-queues-bullmq.html">← 0014 · Queues</a>
+  <a href="0016-api-docs.html">0016 · API Docs →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

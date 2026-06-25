@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0006 · Zustand 基础 (create / selector / useShallow)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 24px; margin-bottom: 36px;
+  }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; }
+  .nav a { display: inline-block; padding: 10px 14px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+  .quiz { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 18px 0; }
+  .quiz h3 { margin-top: 0; }
+  .quiz ol { padding-left: 20px; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 26px; position: relative; }
+  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--muted); }
+  .toc { background: #f1efea; border-radius: 6px; padding: 12px 18px; font-size: 14.5px; margin: 20px 0; }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0006 · 35–50 分钟 · 项目驱动</div>
+  <h1>Zustand 基础:create / selector / useShallow</h1>
+  <p class="sub">把 Shelf 的 mock 数据切到真正的客户端 store,搞懂 Zustand 唯一的关键设计 —— selector 订阅。</p>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>为什么 Zustand(而不是 Context / Redux)</li>
+    <li>安装与第一个 store</li>
+    <li>selector 模式:订阅粒度</li>
+    <li><code>useShallow</code>:v5 强制显式浅比较</li>
+    <li>actions 内联:state + 操作放一起</li>
+    <li>派生 state:在 selector 里计算</li>
+    <li>迁移 Shelf:从 mock-data 到 store</li>
+    <li>自测题 + 下节预告</li>
+  </ol>
+</nav>
+
+<h2>0. 为什么这一课</h2>
+<p>Lesson 02–05 我们用 React Router v7 的 loader 加载数据,但 mock 数据放在模块级单例。<strong>这不是真实的 store</strong>——多组件共享需要手动传 props 或上 Context,容易出问题。这一课引入 Zustand,把 Shelf 的书目管理切到正经的客户端状态层。</p>
+<p>更重要的是:理解 Zustand 的 selector 订阅模型,以及 v5 强制显式浅比较(用 <code>useShallow</code>)——这是和 Context、Redux 最关键的差异。</p>
+
+<blockquote class="callout tip">
+<p><strong>你已经会:</strong>useState、useContext、自定义 hook(Lesson 03)。<strong>新工具</strong>是 Zustand v5。</p>
+</blockquote>
+
+<h2>1. 为什么 Zustand(而不是 Context / Redux)</h2>
+<table>
+  <thead><tr><th>方案</th><th>适合</th><th>代价</th></tr></thead>
+  <tbody>
+    <tr><td><strong>useState + 提升</strong></td><td>单一组件或父子共享</td><td>跨多层组件就 props drilling</td></tr>
+    <tr><td><strong>Context</strong></td><td>少量、低频更新的全局状态(主题、locale)</td><td>所有消费者无差别 re-render;频繁更新会卡</td></tr>
+    <tr><td><strong>Redux Toolkit</strong></td><td>大型团队、规范严格的全局状态</td><td>reducer / slice / provider / middleware 配置量</td></tr>
+    <tr><td><strong>Zustand</strong></td><td>中小型全局状态 / 跨组件共享</td><td>API 极简,但要懂 selector 订阅模型</td></tr>
+    <tr><td><strong>Jotai</strong></td><td>原子化派生状态(reactivity 极强)</td><td>心智模型从"store"变"atoms"</td></tr>
+  </tbody>
+</table>
+<p>Zustand 的核心优势:<strong>零 Provider、零 reducer、selector 订阅、自动避免不必要 re-render</strong>。代价是要理解 selector identity。</p>
+
+<blockquote class="callout warn">
+<p><strong>不要无脑选 Zustand</strong>。如果只是"主题切换 / 当前 locale / 登录用户",Context 就够了。Zustand 在"跨多个独立组件、需要细粒度订阅"的场景最划算。</p>
+</blockquote>
+
+<h2>2. 安装与第一个 store</h2>
+<pre><code>pnpm add zustand
+</code></pre>
+
+<p>Shelf 的 books store(最简可用版本):</p>
+<pre><code><span class="cmt">// src/features/books/store.ts</span>
+<span class="kw">import</span> { create } <span class="kw">from</span> <span class="str">"zustand"</span>;
+
+<span class="kw">export type</span> Book = {
+  id: <span class="ty">string</span>;
+  title: <span class="ty">string</span>;
+  author: <span class="ty">string</span>;
+  status: <span class="str">"to-read"</span> | <span class="str">"reading"</span> | <span class="str">"finished"</span>;
+  rating?: <span class="ty">number</span>;
+  createdAt: <span class="ty">number</span>;
+};
+
+<span class="kw">type</span> <span class="ty">BooksState</span> = {
+  books: <span class="ty">Book</span>[];
+
+  <span class="cmt">// actions</span>
+  <span class="fn">addBook</span>: (input: <span class="ty">Omit</span>&lt;<span class="ty">Book</span>, <span class="str">"id"</span> | <span class="str">"createdAt"</span>&gt;) =&gt; <span class="kw">void</span>;
+  <span class="fn">updateBook</span>: (id: <span class="ty">string</span>, patch: <span class="ty">Partial</span>&lt;<span class="ty">Omit</span>&lt;<span class="ty">Book</span>, <span class="str">"id"</span>&gt;&gt;) =&gt; <span class="kw">void</span>;
+  <span class="fn">deleteBook</span>: (id: <span class="ty">string</span>) =&gt; <span class="kw">void</span>;
+  <span class="fn">getBookById</span>: (id: <span class="ty">string</span>) =&gt; <span class="ty">Book</span> | <span class="kw">undefined</span>;
+  <span class="fn">setBooks</span>: (books: <span class="ty">Book</span>[]) =&gt; <span class="kw">void</span>;   <span class="cmt">// 初始化 / 批量导入</span>
+};
+
+<span class="kw">export const</span> useBooksStore = create&lt;<span class="ty">BooksState</span>&gt;<span class="hl">()</span>((set, get) =&gt; ({
+  books: [],
+
+  <span class="fn">addBook</span>: (input) =&gt; <span class="fn">set</span>((state) =&gt; ({
+    books: [
+      ...state.books,
+      { ...input, id: <span class="fn">crypto.randomUUID</span>(), createdAt: Date.<span class="fn">now</span>() },
+    ],
+  })),
+
+  <span class="fn">updateBook</span>: (id, patch) =&gt; <span class="fn">set</span>((state) =&gt; ({
+    books: state.books.<span class="fn">map</span>((b) =&gt; (b.id === id ? { ...b, ...patch } : b)),
+  })),
+
+  <span class="fn">deleteBook</span>: (id) =&gt; <span class="fn">set</span>((state) =&gt; ({
+    books: state.books.<span class="fn">filter</span>((b) =&gt; b.id !== id),
+  })),
+
+  <span class="fn">getBookById</span>: (id) =&gt; <span class="fn">get</span>().books.<span class="fn">find</span>((b) =&gt; b.id === id),
+
+  <span class="fn">setBooks</span>: (books) =&gt; <span class="fn">set</span>({ books }),
+}));
+</code></pre>
+
+<h3>v5 关键语法点</h3>
+<p>注意 <code>create&lt;BooksState&gt;<span class="hl">()</span>(...)</code>:<strong>两个括号</strong>。这是 v5 引入的"curried"形式,目的是让后续 Lesson 07 加 middleware 时(<code>create&lt;T&gt;()(persist(...)(impl))</code>)类型能正确推导。<strong>养成习惯,不要写 <code>create&lt;T&gt;(impl)</code></strong>。</p>
+
+<h3>set / get 是什么</h3>
+<ul>
+  <li><code>set(partial | (state) =&gt; partial)</code>:合并 state。默认是<strong>浅合并</strong>——只覆盖你传的字段,其他字段保留。</li>
+  <li><code>set((state) =&gt; ({ ... }))</code>:基于当前 state 计算新 state(更适合引用新值如数组)。</li>
+  <li><code>set(..., true)</code>:第二个参数是 <code>replace</code>,<strong>完全替换</strong> state(慎用,通常不必要)。</li>
+  <li><code>get()</code>:<strong>同步</strong>读当前 state。在 action 里需要"读 + 写"时用,组件里不要用 <code>get()</code>——会绕过订阅。</li>
+</ul>
+
+<h2>3. selector:订阅粒度</h2>
+<p>这是 Zustand 的核心。读 state 时<strong>永远传 selector</strong>:</p>
+
+<pre><code><span class="cmt">// ✅ 推荐:精确订阅</span>
+<span class="kw">function</span> <span class="fn">BookCount</span>() {
+  <span class="kw">const</span> count = <span class="fn">useBooksStore</span>((s) =&gt; s.books.length);
+  <span class="kw">return</span> <span class="ty">&lt;span&gt;</span>{count} books<span class="ty">&lt;/span&gt;</span>;
+}
+
+<span class="cmt">// ❌ 不推荐:整个 store 变化都 re-render</span>
+<span class="kw">function</span> <span class="fn">BookCount</span>() {
+  <span class="kw">const</span> store = <span class="fn">useBooksStore</span>();
+  <span class="kw">return</span> <span class="ty">&lt;span&gt;</span>{store.books.length} books<span class="ty">&lt;/span&gt;</span>;
+}
+</code></pre>
+
+<p>原理:Zustand 内部用 <code>useSyncExternalStore</code>(Lesson 03 讲过)订阅外部 store。每次 store 更新,React 调用 selector 拿<strong>最新派生值</strong>,与上次派生值比较——相等就不 re-render,不等才 re-render。</p>
+
+<blockquote class="callout tip">
+<p>想看到底层的"魔法",可以打开 DevTools 看:每次调用 <code>useBooksStore((s) =&gt; s.books.length)</code> 会创建一个独立的 listener,只在该 length 变化时触发对应组件 re-render。</p>
+</blockquote>
+
+<h3>actions 不需要 selector</h3>
+<p>更精确地说:action 是<strong>稳定引用</strong>,可以单独订阅:</p>
+
+<pre><code><span class="cmt">// ✅ 单独订阅 addBook:引用永远稳定,不触发 re-render</span>
+<span class="kw">const</span> addBook = <span class="fn">useBooksStore</span>((s) =&gt; s.addBook);
+
+<span class="cmt">// ✅ 同时取数据 + 动作</span>
+<span class="kw">const</span> books = <span class="fn">useBooksStore</span>((s) =&gt; s.books);
+<span class="kw">const</span> addBook = <span class="fn">useBooksStore</span>((s) =&gt; s.addBook);
+</code></pre>
+
+<h2>4. <code>useShallow</code>:v5 强制显式浅比较</h2>
+<p>当你 selector 返回<strong>对象或数组</strong>时,默认行为是引用比较——每次返回新对象就 re-render。<strong>这是 v5 引入的严格性</strong>,为了让"哪些 selector 真的变化"变得更可预测。</p>
+
+<pre><code><span class="kw">import</span> { useShallow } <span class="kw">from</span> <span class="str">"zustand/react/shallow"</span>;
+
+<span class="cmt">// ❌ v5 下:返回新对象,每次都不等 → 死循环 / 不必要的 re-render</span>
+<span class="kw">const</span> { books, addBook } = <span class="fn">useBooksStore</span>((s) =&gt; ({
+  books: s.books,
+  addBook: s.addBook,
+}));
+
+<span class="cmt">// ✅ 用 useShallow:浅比较对象的每个字段</span>
+<span class="kw">const</span> { books, addBook } = <span class="fn">useBooksStore</span>(
+  <span class="fn">useShallow</span>((s) =&gt; ({ books: s.books, addBook: s.addBook })),
+);
+</code></pre>
+
+<h3>经验法则</h3>
+<table>
+  <thead><tr><th>selector 返回</th><th>需要 useShallow?</th></tr></thead>
+  <tbody>
+    <tr><td>原始值(string / number / boolean)</td><td>不需要</td></tr>
+    <tr><td>1 个字段(任何类型)</td><td>不需要</td></tr>
+    <tr><td>2+ 字段的对象</td><td><strong>需要</strong></td></tr>
+    <tr><td>数组</td><td><strong>需要</strong>(数组本身是新引用)</td></tr>
+    <tr><td>原始值数组(数字 / 字符串列表)</td><td><strong>需要</strong>(浅比较逐元素)</td></tr>
+  </tbody>
+</table>
+
+<blockquote class="callout warn">
+<p><strong>v4 → v5 breaking change:</strong>v4 默认浅比较,v5 改成严格相等。如果从老项目迁移,所有"返回对象/数组"的 selector <strong>必须</strong>用 <code>useShallow</code> 包装,否则会引发 re-render 风暴。<a href="https://github.com/pmndrs/zustand/blob/main/docs/guides/migrating-to-v5.md">v4→v5 迁移指南</a>。</p>
+</blockquote>
+
+<p>如果你已经习惯 v4 的行为,觉得 <code>useShallow</code> 太啰嗦——它的"啰嗦"是故意的:<strong>每次写 selector 都要想清楚"返回的是什么,引用会不会变"</strong>,这迫使你写出更高效的订阅。</p>
+
+<h2>5. actions 内联</h2>
+<p>Zustand 不区分"action creator / reducer / state",全部放一起。这与 Redux 的"分离 actions / reducers / types"形成对比。</p>
+
+<pre><code><span class="kw">export const</span> useBooksStore = create&lt;<span class="ty">BooksState</span>&gt;()((set, get) =&gt; ({
+  books: [],
+
+  <span class="cmt">// ✅ 标准 action 写法</span>
+  <span class="fn">addBook</span>: (input) =&gt; <span class="fn">set</span>((state) =&gt; ({
+    books: [...state.books, { ...input, id: <span class="fn">crypto.randomUUID</span>(), createdAt: Date.<span class="fn">now</span>() }],
+  })),
+
+  <span class="cmt">// ✅ 异步 action(直接 async,不需要 redux-thunk)</span>
+  <span class="fn">fetchAndAddBook</span>: <span class="kw">async</span> (isbn: <span class="ty">string</span>) =&gt; {
+    <span class="kw">const</span> meta = <span class="kw">await</span> <span class="fn">fetchBookMetaByISBN</span>(isbn);
+    <span class="fn">get</span>().<span class="fn">addBook</span>(meta);
+  },
+}));
+</code></pre>
+
+<p>使用:</p>
+<pre><code><span class="kw">function</span> <span class="fn">AddBookButton</span>() {
+  <span class="kw">const</span> addBook = <span class="fn">useBooksStore</span>((s) =&gt; s.addBook);
+  <span class="kw">return</span> <span class="ty">&lt;button</span> onClick={() =&gt; <span class="fn">addBook</span>({ title: <span class="str">"..."</span>, author: <span class="str">"..."</span>, status: <span class="str">"to-read"</span> })}<span class="ty">&gt;</span>Add<span class="ty">&lt;/button&gt;</span>;
+}
+</code></pre>
+
+<h3>几个常见决策</h3>
+<table>
+  <thead><tr><th>问题</th><th>建议</th></tr></thead>
+  <tbody>
+    <tr><td>action 应该返回什么?</td><td>一般 void;如果需要"乐观回滚的快照"可以返回任何东西</td></tr>
+    <tr><td>异步操作怎么处理?</td><td>直接 <code>async</code>,在 set 之前 await 数据</td></tr>
+    <tr><td>action 里要 dispatch 别的 action?</td><td>用 <code>get()</code> 拿到 store 调用</td></tr>
+    <tr><td>大量派生 state(过滤 / 排序)?</td><td>放在 selector 里,不放在 store 里</td></tr>
+  </tbody>
+</table>
+
+<h2>6. 派生 state</h2>
+<p>不要把"按状态过滤后的 books"放进 store。store 只存"原始数据",派生在 selector 里:</p>
+
+<pre><code><span class="cmt">// ❌ 反模式</span>
+<span class="kw">type</span> <span class="ty">BooksState</span> = {
+  books: <span class="ty">Book</span>[];
+  readingBooks: <span class="ty">Book</span>[];
+  finishedBooks: <span class="ty">Book</span>[];
+  <span class="cmt">/* 每加一种过滤都要新增字段 */</span>
+};
+
+<span class="cmt">// ✅ 推荐:派生在 selector 里</span>
+<span class="kw">function</span> <span class="fn">ReadingList</span>() {
+  <span class="kw">const</span> reading = <span class="fn">useBooksStore</span>((s) =&gt;
+    s.books.<span class="fn">filter</span>((b) =&gt; b.status === <span class="str">"reading"</span>),
+  );
+  <span class="kw">return</span> <span class="ty">&lt;ul&gt;</span>{reading.<span class="fn">map</span>(...)}<span class="ty">&lt;/ul&gt;</span>;
+}
+</code></pre>
+
+<p>如果派生代价大,用 <code>useMemo</code> 在调用方包一层:</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">ReadingList</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBooksStore</span>((s) =&gt; s.books);
+  <span class="kw">const</span> reading = <span class="fn">useMemo</span>(
+    () =&gt; books.<span class="fn">filter</span>((b) =&gt; b.status === <span class="str">"reading"</span>),
+    [books],
+  );
+  <span class="kw">return</span> <span class="ty">&lt;ul&gt;</span>{reading.<span class="fn">map</span>(...)}<span class="ty">&lt;/ul&gt;</span>;
+}
+</code></pre>
+
+<blockquote class="callout tip">
+<p>Lesson 15 性能章会展开"什么时候需要 useMemo 派生",核心判据:计算代价 / 列表长度 / 子组件是否有 memo。<strong>默认不要 useMemo</strong>,除非 profiler 显示有问题。</p>
+</blockquote>
+
+<h2>7. 迁移 Shelf:从 mock-data 到 store</h2>
+<p>把 Lesson 02 的 <code>features/books/mock-data.ts</code> 替换为 store,各组件用 selector 拿数据:</p>
+
+<pre><code><span class="cmt">// src/features/books/components/LibraryPage.tsx(改造)</span>
+<span class="kw">import</span> { useShallow } <span class="kw">from</span> <span class="str">"zustand/react/shallow"</span>;
+<span class="kw">import</span> { useBooksStore } <span class="kw">from</span> <span class="str">"../store"</span>;
+
+<span class="kw">export function</span> <span class="fn">LibraryPage</span>() {
+  <span class="cmt">// ✅ 多字段对象 → useShallow</span>
+  <span class="kw">const</span> { books, deleteBook } = <span class="fn">useBooksStore</span>(
+    <span class="fn">useShallow</span>((s) =&gt; ({ books: s.books, deleteBook: s.deleteBook })),
+  );
+
+  <span class="kw">return</span> (
+    <span class="ty">&lt;ul&gt;</span>
+      {books.<span class="fn">map</span>((b) =&gt; (
+        <span class="ty">&lt;li</span> key={b.id}<span class="ty">&gt;</span>
+          <span class="ty">&lt;Link</span> to={`/books/${b.id}`}<span class="ty">&gt;</span>{b.title}<span class="ty">&lt;/Link&gt;</span>
+          <span class="ty">&lt;button</span> onClick={() =&gt; <span class="fn">deleteBook</span>(b.id)}<span class="ty">&gt;</span>Delete<span class="ty">&lt;/button&gt;</span>
+        <span class="ty">&lt;/li&gt;</span>
+      ))}
+    <span class="ty">&lt;/ul&gt;</span>
+  );
+}
+</code></pre>
+
+<pre><code><span class="cmt">// src/features/books/components/BookEditPage.tsx(action 调用)</span>
+<span class="kw">export function</span> <span class="fn">BookEditPage</span>() {
+  <span class="kw">const</span> { bookId } = <span class="kw">useParams</span>&lt;{ bookId: <span class="ty">string</span> }&gt;();
+  <span class="cmt">// 单字段,不需要 useShallow</span>
+  <span class="kw">const</span> book = <span class="fn">useBooksStore</span>((s) =&gt;
+    s.books.<span class="fn">find</span>((b) =&gt; b.id === bookId),
+  );
+  <span class="kw">const</span> updateBook = <span class="fn">useBooksStore</span>((s) =&gt; s.updateBook);
+
+  <span class="cmt">/* Form 用 updateBook 提交 */</span>
+}
+</code></pre>
+
+<h3>与 React Router v7 loader 的协作</h3>
+<p>loader 已经从路由配置里返回数据。在 Shelf 这种纯前端项目里,loader 可以直接用 store action 初始化数据:</p>
+<pre><code><span class="cmt">// src/features/library/loader.ts(改造)</span>
+<span class="kw">import</span> { useBooksStore } <span class="kw">from</span> <span class="str">"@/features/books/store"</span>;
+
+<span class="kw">export async function</span> <span class="fn">libraryLoader</span>() {
+  <span class="cmt">// 首次进入页面时,如果没有数据,从某处加载并塞进 store</span>
+  <span class="kw">const</span> { books, setBooks } = <span class="fn">useBooksStore</span>.<span class="fn">getState</span>();
+  <span class="kw">if</span> (books.length === <span class="num">0</span>) {
+    <span class="kw">const</span> initial = <span class="kw">await</span> <span class="fn">fetchInitialBooks</span>();
+    <span class="fn">setBooks</span>(initial);
+  }
+  <span class="kw">return</span> { ok: <span class="kw">true</span> };
+}
+</code></pre>
+
+<blockquote class="callout warn">
+<p><strong><code>useBooksStore.getState()</code> 在 React 组件外使用</strong>(如 loader、事件监听、async 回调)——拿到的是当前 state 但<strong>不订阅</strong>。Lesson 07 的 middleware 章会展开。</p>
+</blockquote>
+
+<h2>8. 自测题</h2>
+
+<div class="quiz">
+<h3>Q1 — Context vs Zustand</h3>
+<p>你有一个"主题 + 当前语言"全局状态,跨 30 个组件使用,主题切换每分钟最多一次。该选 Context 还是 Zustand?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>Context</strong>。<br>
+(1) 状态变化频率低(每分钟一次),Context 的"全订阅者 re-render"代价可以接受;<br>
+(2) 没有复杂 actions;<br>
+(3) 没有大量字段。<br>
+Zustand 的优势在"细粒度订阅",低频场景下反而是过度工程。<br>
+<strong>反过来</strong>:如果某个字段每 200ms 更新一次(比如 live cursor、动画进度),必须 Zustand 或类似细粒度方案。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q2 — useShallow 必要性</h3>
+<p>下面哪个 selector 在 Zustand v5 下<strong>必须</strong>用 <code>useShallow</code>?</p>
+<ol>
+<li><code>(s) =&gt; s.theme</code></li>
+<li><code>(s) =&gt; s.user.name</code></li>
+<li><code>(s) =&gt; s.books.length</code></li>
+<li><code>(s) =&gt; ({ theme: s.theme, lang: s.lang })</code></li>
+</ol>
+<details>
+<summary>看答案</summary>
+<p>4。<br>
+1/2/3 都返回原始值(字符串、数字),严格相等就是浅比较,不需要 useShallow。<br>
+4 返回新对象,引用每次不同 → 死循环或过度 re-render → 必须 <code>useShallow</code>。<br>
+<strong>判断标准</strong>:返回值是不是"原始值"?不是就用 useShallow。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q3 — 派生 state 放哪</h3>
+<p>你写了一个 store,需要按 status 过滤 books、还要按 title 排序。该把 <code>readingBooks</code> / <code>sortedBooks</code> 放 store 里还是 selector 里?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>selector 里</strong>。<br>
+(1) 派生 state 是<strong>逻辑视图</strong>,不同组件需要不同视图(按 status 过滤 / 按 author 过滤 / 按 rating 排序);放进 store 字段会爆;<br>
+(2) 派生不增加"真理之源",只是<strong>已有数据的不同投影</strong>;<br>
+(3) store 字段越多,re-render 风险越大;<br>
+如果计算重,用 useMemo 在调用方包一层。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q4 — getState 的使用</h3>
+<p>你写了一个键盘快捷键监听,需要在 keydown 回调里读取当前 store 状态:</p>
+<pre><code><span class="kw">function</span> <span class="fn">useShortcut</span>() {
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> handler = (e: KeyboardEvent) =&gt; {
+      <span class="kw">const</span> books = <span class="fn">useBooksStore</span>((s) =&gt; s.books);  <span class="cmt">// ❌</span>
+      <span class="kw">if</span> (e.key === <span class="str">"d"</span>) <span class="fn">deleteBook</span>(books[<span class="num">0</span>]?.id);
+    };
+    window.<span class="fn">addEventListener</span>(<span class="str">"keydown"</span>, handler);
+    <span class="kw">return</span> () =&gt; window.<span class="fn">removeEventListener</span>(<span class="str">"keydown"</span>, handler);
+  }, []);
+}
+</code></pre>
+<p>有什么 bug?修?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>在 React 组件外用 hook</strong>——<code>useBooksStore((s) =&gt; s.books)</code> 必须<strong>在 React 函数体顶层调用</strong>。effect 里调用是反 Rules of Hooks。<br>
+修:用 <code>useBooksStore.getState().books</code> 在事件回调里同步读。<br>
+<pre><code>const handler = (e: KeyboardEvent) =&gt; {
+  const books = useBooksStore.getState().books;  // ✅
+  if (e.key === "d") deleteBook(books[0]?.id);
+};</code></pre><br>
+<strong>规则</strong>:hook → React 函数 / 自定义 hook。<code>getState()</code> → 任何地方。</p>
+</details>
+</div>
+
+<div class="quiz">
+<h3>Q5 — Zustand 性能</h3>
+<p>Zustand 是不是"已经很快,所以不需要 memo"?</p>
+<details>
+<summary>看答案</summary>
+<p><strong>不是</strong>。Zustand 解决的是"store 变化时谁 re-render",但 re-render <strong>之后</strong>的子树会不会再渲染,仍然取决于子组件是否 memo。<br>
+举例:你 selector 拿 books,然后 map 出 1000 个 <code>&lt;BookRow /&gt;</code>。一个 BookRow 改了 status,其他 999 个理论上不该 re-render。<br>
+这就需要 <code>&lt;BookRow memo /&gt;</code> 配合 <code>useCallback</code> 传 onClick。<br>
+<strong>Zustand ≠ 免 memo</strong>。Lesson 15 性能章会专门打。</p>
+</details>
+</div>
+
+<h2>本节 checklist</h2>
+<ul class="checklist">
+  <li><code>useBooksStore</code> 装好,带 CRUD + setBooks</li>
+  <li>LibraryPage 用 <code>useShallow</code> 拿 books + deleteBook</li>
+  <li>BookEditPage 拿 book + updateBook</li>
+  <li>能在 30 秒内回答"什么时候用 Context vs Zustand"</li>
+  <li>理解 v5 的 <code>useShallow</code> 为什么是 breaking change</li>
+  <li>知道 <code>getState()</code> 在组件外、<code>useStore(selector)</code> 在组件内的规则</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>有疑问打断我</strong>。本节涉及"Zustand vs Jotai vs Redux Toolkit 选型""为什么 Zustand v5 改严格相等""大型项目 slices 拆分"——任何一点都可以展开。或者继续 Lesson 0007(Zustand 进阶:middleware / persist / immer / SSR 安全)。</p>
+</blockquote>
+
+<div class="nav">
+  <a href="./0005-refs-portal-error-suspense.html">← Lesson 0005</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<footer class="footer">
+Lesson 0006 · 进阶 React 四件套 · 主线项目 <strong>Shelf</strong>。下一课 Lesson 0007 进入"Zustand 进阶":middleware(persist / immer / devtools)、slices 组合、SSR 安全、与 React Router loader 协作。
+</footer>
+
+</article>
+</body>
+</html>

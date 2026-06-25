@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 16 课：公共代码的两难 — 抽早 vs 重复的取舍</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 16 课 · Phase 2 模块化与边界设计（完结）</div>
+  <h1>公共代码的两难<br>抽早 vs 重复的取舍</h1>
+  <div class="subtitle">为什么"先抽离"是慢性毒药？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>工程师的两种本能冲突：</p>
+<ul>
+  <li>DRY 派："这两段代码很像，应该抽出来！"</li>
+  <li>YAGNI 派："先这样吧，等真有第三个用例再抽。"</li>
+</ul>
+<p>本课告诉你：<em>两个都不对</em>。真正的答案在中间——三次法则。</p>
+
+<h2>一、过早抽象的成本</h2>
+
+<p>Sandi Metz（Ruby 社区大牛）一句广为流传的话：</p>
+<blockquote>
+"Duplicate is far cheaper than the wrong abstraction."
+</blockquote>
+<p>翻译：<em>重复比错误的抽象便宜得多</em>。</p>
+<p>一次错误的抽象会让你陷入什么？</p>
+<ol>
+  <li>发现 2 个用例的"相似"其实是巧合（业务不同）</li>
+  <li>开始往抽象层加 if-else 处理差异</li>
+  <li>抽象层变成"参数迷宫"（参考第 6 课的 God Component）</li>
+  <li>改一个用例就要动 3 个文件</li>
+  <li>最后发现删掉抽象层、直接 copy-paste 反而更快</li>
+</ol>
+<p>这就是"<em>反向抽象</em>"（Speculative Generality，Martin Fowler 的 22 个异味之一）。</p>
+
+<h2>二、三次法则（Rule of Three）</h2>
+
+<p>Martin Fowler 提出的经验法则：</p>
+<blockquote>
+"<em>第一次写代码时直接写。第二次写类似代码时忍一下。第三次再写时，抽出来。</em>"
+</blockquote>
+<p>三次法则的好处：</p>
+<ul>
+  <li>第一次：你还看不清真正的共同点</li>
+  <li>第二次：你能确认"这真的相似还是巧合"</li>
+  <li>第三次：你有足够信息设计正确的抽象</li>
+</ul>
+
+<h2>三、判断"该不该抽"的具体问题</h2>
+
+<p>面对两个相似代码，问 5 个问题：</p>
+<ol>
+  <li>它们是不是<em>会同时改</em>？（业务耦合？）</li>
+  <li>它们是<em>真的相似</em>还是<em>表面相似</em>？</li>
+  <li>抽出来后，调用方是<em>更简单</em>还是<em>更复杂</em>？</li>
+  <li>如果业务变化，是不是<em>两个会同时变</em>？</li>
+  <li>第三个用例出现的概率有多大？（<em>这是第 2 个还是第 3 个？</em>）</li>
+</ol>
+<p>只有 5 个答案都倾向"是"——才应该抽。</p>
+
+<h2>四、抽象的健康度信号</h2>
+
+<p>已经抽出来的公共代码，怎么判断它健康不健康？</p>
+
+<p><strong>健康信号</strong>：</p>
+<ul>
+  <li>添加新用例时<em>不需要修改抽象层</em></li>
+  <li>抽象层的"if-else"在 3 年内<em>没增加</em></li>
+  <li>调用方不关心"为什么有这个抽象"</li>
+</ul>
+<p><strong>不健康信号</strong>：</p>
+<ul>
+  <li>抽象层频繁加 if-else</li>
+  <li>调用方需要"了解内部才知道怎么用"</li>
+  <li>新用例需要传 5+ 个参数才能差异化</li>
+  <li>每次业务变化都要改抽象层</li>
+</ul>
+<p>不健康时：<em>果断拆掉，回到重复状态，重新观察 3 个用例</em>。</p>
+
+<h2>五、3 个反直觉</h2>
+
+<ol>
+  <li>代码"看起来像"≠"应该抽"。99% 的"DRY 优化"是错的。</li>
+  <li>重复 2 次完全 OK，3 次再考虑。这是<em>经验法则</em>不是绝对值。</li>
+  <li>抽象的"撤销成本"比"重复的撤销成本"高得多。错了更难回头。</li>
+</ol>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：三次法则的逻辑是？</div>
+<label class="quiz-opt">A. 重复 3 次以下必须抽</label>
+<label class="quiz-opt">B. 重复 3 次后再抽离</label>
+<label class="quiz-opt">C. 永远不要抽</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。第一次写直接写，第二次忍一下，第三次再抽。三次之后你有足够信息设计正确的抽象。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：抽象层不健康的信号是？</div>
+<label class="quiz-opt">A. 有 3 个调用方</label>
+<label class="quiz-opt">B. 频繁加 if-else 处理差异</label>
+<label class="quiz-opt">C. 没有文档</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。频繁加 if-else 处理新差异 = 抽象错了。说明当初找的"共同点"是表面的，真实业务不同。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>在你项目里找 1 个"高度抽象"的工具/组件。</li>
+  <li>检查它有没有"频繁加 if-else" 的不健康信号。</li>
+  <li>如果有：列出"拆掉它，回到 2-3 个具体实现的代价"和"留着它的代价"。</li>
+  <li>决定是拆还是留——记录你的判断理由（这就是一个微型 ADR）。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">Phase 2 完结 🎉。你已建立"模块化与边界设计"的完整思维。下一阶段我们进入"工具与基建"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Sandi Metz《The Magic Tricks of Testing》</strong>（<a href="https://sandimetz.com/blog/2016/1/20/the-magic-tricks-of-testing">sandimetz.com</a>）—— "Duplication is far cheaper than the wrong abstraction" 出处。</p>
+<p>经典：<strong>Martin Fowler《Refactoring》</strong> 第 3 章"Bad Smells" 中的 "Speculative Generality"。</p>
+</div>
+
+<hr>
+<p style="color:var(--soft);font-size:.95rem">🎉 <strong>Phase 2 完结</strong>。8 课已学完：模块化边界 / 量化指标 / 分层 / 状态 / 副作用 / 复用模式 / 错误边界 / 领域模型 / 公共代码。</p>
+
+<div class="next">
+<strong>下个阶段预告</strong>：<br>
+<em>Phase 3 · 构建与基础设施（8 课）</em><br>
+我们从"设计"过渡到"工具"。你将学到：构建工具深度原理、Monorepo、微前端、CI/CD、脚手架——架构师必备的"工程基建"能力。
+</div>
+
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

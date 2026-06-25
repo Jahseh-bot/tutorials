@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0017 · 代码分割 + 虚拟列表 (Code Splitting + Virtual Lists)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+  .perf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+  .perf-cell { padding: 12px 14px; border-radius: 6px; }
+  .perf-cell.bad { background: #fbeaea; border-left: 3px solid var(--danger); }
+  .perf-cell.good { background: #eaf5ee; border-left: 3px solid var(--ok); }
+  .perf-cell .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .perf-cell .value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0017 · 性能</div>
+  <h1>代码分割 + 虚拟列表</h1>
+  <p class="sub">5000 本书的 Shelf,只渲染看得见的部分。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:<a href="0012-concurrent-react.html">0012</a> Suspense / <a href="0015-memo-usememo-usecallback.html">0015</a> memo 三件套。React Router v7 用 Data Router(<a href="0006-react-router.html">0006</a>)。</p>
+</blockquote>
+
+<h2>0. 一个反直觉的问题</h2>
+
+<p>Shelf 只有 3 个用户角色用:我自己(登录态)。</p>
+<p>那为什么我还要关心 bundle size?</p>
+<p>答案不在首屏的传输时间上,而在两个地方:</p>
+<ol>
+  <li><strong>JS 解析 / 执行</strong>:浏览器要把整个 main bundle 解析完才能 mount 第一个组件。500KB 的 React + 路由 + shadcn 全部揉在一起,中端机上 1.2s 才出白屏。</li>
+  <li><strong>列表渲染</strong>:5000 个 <code>BookCard</code> 同时塞进 DOM,每个含封面图、状态徽章、Tag 列表。FCP 早就过了,但每次滚动都掉到 20fps。</li>
+</ol>
+<p>本课解决这两个问题:<strong>代码分割</strong>(Code Splitting)解决第一个,<strong>虚拟列表</strong>(Virtual List)解决第二个。</p>
+
+<h2>1. 代码分割的本质</h2>
+
+<p>Webpack / Rollup / esbuild 在构建时把代码切成多个 <code>chunk</code>。运行时通过 <code>import()</code> 按需加载。</p>
+
+<pre><code><span class="cmt">// 静态 import —— 永远在 main bundle 里</span>
+<span class="kw">import</span> { AddBookDialog } <span class="kw">from</span> <span class="str">"./AddBookDialog"</span>;
+
+<span class="cmt">// 动态 import —— 单独一个 chunk,运行时按需拉</span>
+<span class="kw">const</span> <span class="hl">AddBookDialog = lazy</span>(() =&gt; <span class="kw">import</span>(<span class="str">"./AddBookDialog"</span>));</code></pre>
+
+<p>动态 <code>import()</code> 返回 <code>Promise&lt;Module&gt;</code>。这是 Vite 在 dev 模式下的天然行为(每个文件本身就是 chunk),prod 构建时 Rollup 会自动 code-split。</p>
+
+<h2>2. React.lazy + Suspense</h2>
+
+<p>React 提供的两个原生 API:</p>
+
+<pre><code><span class="kw">import</span> { lazy, Suspense } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">const</span> AddBookDialog = lazy(<span class="fn">()</span> =&gt;
+  <span class="kw">import</span>(<span class="str">"./features/books/AddBookDialog"</span>)
+);
+
+<span class="kw">function</span> <span class="fn">LibraryPage</span>() {
+  <span class="kw">const</span> [open, setOpen] = <span class="fn">useState</span>(<span class="kw">false</span>);
+  <span class="kw">return</span> (
+    &lt;&gt;
+      &lt;<span class="ty">Button</span> onClick={() =&gt; <span class="fn">setOpen</span>(<span class="kw">true</span>)}&gt;添加&lt;/<span class="ty">Button</span>&gt;
+      {open &amp;&amp; (
+        &lt;<span class="ty">Suspense</span> fallback={&lt;<span class="ty">DialogSkeleton</span> /&gt;}&gt;
+          &lt;<span class="ty">AddBookDialog</span> onClose={() =&gt; <span class="fn">setOpen</span>(<span class="kw">false</span>)} /&gt;
+        &lt;/<span class="ty">Suspense</span>&gt;
+      )}
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<p><strong>关键约束</strong>:</p>
+<ul>
+  <li><code>lazy()</code> 的参数必须是 <code>() =&gt; import(...)</code>,不能加 if / 不能传变量路径(会破坏静态分析)。</li>
+  <li><code>Suspense</code> 必须包裹所有可能触发 lazy 的位置。漏一个就会冒泡到最近的 <code>Suspense</code>。</li>
+  <li><code>fallback</code> 不可省略 —— 不然切换瞬间会闪空白。</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>常见错误</strong>:<code>lazy</code> 组件不能在 <code>Suspense</code> 外条件渲染。下面的代码会在 prod 抛 <code>A component suspended while responding to synchronous input</code>:</p>
+<pre><code><span class="cmt">// ❌ 错误</span>
+{open ? &lt;<span class="ty">AddBookDialog</span> /&gt; : <span class="kw">null</span>}
+
+<span class="cmt">// ✅ 正确:Suspense 永远在,只在内部切换</span>
+&lt;<span class="ty">Suspense</span> fallback={<span class="kw">null</span>}&gt;
+  {open ? &lt;<span class="ty">AddBookDialog</span> /&gt; : <span class="kw">null</span>}
+&lt;/<span class="ty">Suspense</span>&gt;</code></pre>
+</blockquote>
+
+<h2>3. 路由级代码分割(Shelf 必做)</h2>
+
+<p>这是收益最大的一次分割。整个 App 90% 的代码永远进不了首屏。</p>
+
+<pre><code><span class="cmt">// src/router.tsx</span>
+<span class="kw">import</span> { createBrowserRouter } <span class="kw">from</span> <span class="str">"react-router"</span>;
+<span class="kw">import</span> { lazy } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { AppShell } <span class="kw">from</span> <span class="str">"./AppShell"</span>;
+
+<span class="cmt">// 路由级 lazy —— 每个页面是独立 chunk</span>
+<span class="kw">const</span> LibraryPage   = <span class="fn">lazy</span>(() =&gt; <span class="kw">import</span>(<span class="str">"./pages/LibraryPage"</span>));
+<span class="kw">const</span> BookDetailPage = <span class="fn">lazy</span>(() =&gt; <span class="kw">import</span>(<span class="str">"./pages/BookDetailPage"</span>));
+<span class="kw">const</span> StatsPage      = <span class="fn">lazy</span>(() =&gt; <span class="kw">import</span>(<span class="str">"./pages/StatsPage"</span>));
+<span class="kw">const</span> SettingsPage   = <span class="fn">lazy</span>(() =&gt; <span class="kw">import</span>(<span class="str">"./pages/SettingsPage"</span>));
+
+<span class="cmt">// loading 组件,可全局复用</span>
+<span class="kw">const</span> <span class="fn">PageFallback</span> = () =&gt; (
+  &lt;<span class="ty">div</span> className=<span class="str">"flex h-screen items-center justify-center"</span>&gt;
+    &lt;<span class="ty">Skeleton</span> className=<span class="str">"h-32 w-64"</span> /&gt;
+  &lt;/<span class="ty">div</span>&gt;
+);
+
+<span class="kw">export const</span> router = <span class="fn">createBrowserRouter</span>([
+  {
+    path: <span class="str">"/"</span>,
+    element: &lt;<span class="ty">AppShell</span> /&gt;,
+    children: [
+      {
+        index: <span class="kw">true</span>,
+        element: (
+          &lt;<span class="ty">Suspense</span> fallback={&lt;<span class="ty">PageFallback</span> /&gt;}&gt;
+            &lt;<span class="ty">LibraryPage</span> /&gt;
+          &lt;/<span class="ty">Suspense</span>&gt;
+        ),
+      },
+      {
+        path: <span class="str">"books/:id"</span>,
+        element: (
+          &lt;<span class="ty">Suspense</span> fallback={&lt;<span class="ty">PageFallback</span> /&gt;}&gt;
+            &lt;<span class="ty">BookDetailPage</span> /&gt;
+          &lt;/<span class="ty">Suspense</span>&gt;
+        ),
+      },
+      <span class="cmt">// ...</span>
+    ],
+  },
+]);</code></pre>
+
+<p><strong>Shelf 真实数据</strong>(M2 MacBook Air,Vite 5 production build):</p>
+<table>
+  <thead><tr><th>模块</th><th>大小</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>main.js(路由 + 框架 + AppShell)</td><td>~ 95 KB gz</td><td>首屏必加载</td></tr>
+    <tr><td>LibraryPage chunk</td><td>~ 22 KB gz</td><td>含 BookList / BookCard / BookSearch</td></tr>
+    <tr><td>BookDetailPage chunk</td><td>~ 18 KB gz</td><td>含 NotesEditor / Markdown 渲染</td></tr>
+    <tr><td>StatsPage chunk</td><td>~ 31 KB gz</td><td>含 Recharts 全部图表</td></tr>
+    <tr><td>AddBookDialog chunk</td><td>~ 14 KB gz</td><td>含表单 + Zod 校验</td></tr>
+  </tbody>
+</table>
+<p>没分割前 main 是 ~180 KB gz。打开 Stats 之前 Recharts 不下载。</p>
+
+<h2>4. 命名 chunk + 预加载</h2>
+
+<p>默认 Vite 用数字命名 chunk,debug 时无法识别。配置:</p>
+
+<pre><code><span class="cmt">// vite.config.ts</span>
+<span class="kw">export default</span> <span class="fn">defineConfig</span>({
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          <span class="str">"vendor-react"</span>: [<span class="str">"react"</span>, <span class="str">"react-dom"</span>, <span class="str">"react-router"</span>],
+          <span class="str">"vendor-state"</span>: [<span class="str">"zustand"</span>],
+          <span class="str">"vendor-ui"</span>: [
+            <span class="str">"@radix-ui/react-dialog"</span>,
+            <span class="str">"@radix-ui/react-tabs"</span>,
+            <span class="str">"lucide-react"</span>,
+          ],
+        },
+      },
+    },
+  },
+});</code></pre>
+
+<p>把 React 框架代码单独切出来后,业务代码改了浏览器只要 reload 业务 chunk,React 走 304 缓存。</p>
+
+<h3>预加载:首屏后再加载</h3>
+
+<p>用户停留在 LibraryPage 时,鼠标悬在导航栏的 "Stats" 链接上 —— 这时候就可以开始拉 StatsPage 的 chunk:</p>
+
+<pre><code><span class="cmt">// src/components/NavLink.tsx</span>
+<span class="kw">import</span> { useEffect } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">function</span> <span class="fn">PrefetchNavLink</span>({ to, children }: { to: <span class="kw">string</span>; children: <span class="ty">ReactNode</span> }) {
+  <span class="kw">const</span> <span class="fn">prefetch</span> = () =&gt; {
+    <span class="cmt">// 触发浏览器缓存该 chunk,但不执行</span>
+    <span class="kw">if</span> (to === <span class="str">"/stats"</span>) <span class="kw">void import</span>(<span class="str">"../pages/StatsPage"</span>);
+    <span class="kw">else if</span> (to === <span class="str">"/settings"</span>) <span class="kw">void import</span>(<span class="str">"../pages/SettingsPage"</span>);
+  };
+  <span class="kw">return</span> (
+    &lt;<span class="ty">Link</span>
+      to={to}
+      onMouseEnter={prefetch}
+      onFocus={prefetch}
+    &gt;
+      {children}
+    &lt;/<span class="ty">Link</span>&gt;
+  );
+}</code></pre>
+
+<blockquote class="callout tip">
+<p><strong>技巧</strong>:Webpack 5 / Rollup 4 支持 <code>&lt;link rel="modulepreload"&gt;</code>。Vite 在 <code>build.modulePreload.polyfill: true</code> 下会生成这玩意。但手动 <code>import()</code> on hover 仍然更精确 —— 它能避开"用户根本不会点"的情况。</p>
+</blockquote>
+
+<h2>5. 虚拟列表:为什么?</h2>
+
+<p>看数字:</p>
+
+<div class="perf-row">
+  <div class="perf-cell bad">
+    <div class="label">5000 个 BookCard 全部渲染</div>
+    <div class="value">~ 3.2 s 首屏</div>
+  </div>
+  <div class="perf-cell good">
+    <div class="label">虚拟列表(可见 20 个)</div>
+    <div class="value">~ 80 ms 首屏</div>
+  </div>
+</div>
+
+<p>虚拟列表的核心思想:DOM 里只保留<strong>视口内 + 上下各 1~2 个 buffer</strong>的节点。其他位置用空 div 占位,撑出总高度。滚动时不断复用 DOM 节点,只换内容。</p>
+
+<h2>6. @tanstack/react-virtual(Shelf 选用)</h2>
+
+<p>React 生态两个主流虚拟列表库:</p>
+<table>
+  <thead><tr><th>库</th><th>优点</th><th>缺点</th></tr></thead>
+  <tbody>
+    <tr><td><code>react-window</code></td><td>API 简单,稳定</td><td>动态高度支持差,TS 维护停滞</td></tr>
+    <tr><td><code>@tanstack/react-virtual</code></td><td>动态高度、平滑滚动、headless、TS 一流</td><td>API 略复杂</td></tr>
+  </tbody>
+</table>
+<p>Shelf 选 <strong>@tanstack/react-virtual</strong> —— 书的卡片高度不固定(有的带笔记预览,有的没有),动态测量是刚需。</p>
+
+<pre><code>pnpm add @tanstack/react-virtual</code></pre>
+
+<h3>Shelf 的 BookList 实现</h3>
+
+<pre><code><span class="cmt">// src/features/books/BookList.tsx</span>
+<span class="kw">import</span> { useRef } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { useVirtualizer } <span class="kw">from</span> <span class="str">"@tanstack/react-virtual"</span>;
+<span class="kw">import</span> { BookCard } <span class="kw">from</span> <span class="str">"./BookCard"</span>;
+<span class="kw">import</span> { useBookStore } <span class="kw">from</span> <span class="str">"./store"</span>;
+
+<span class="kw">export function</span> <span class="fn">BookList</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBookStore</span>((s) =&gt; s.books);
+  <span class="kw">const</span> parentRef = <span class="fn">useRef</span>&lt;<span class="ty">HTMLDivElement</span>&gt;(<span class="kw">null</span>);
+
+  <span class="kw">const</span> virtualizer = <span class="fn">useVirtualizer</span>({
+    count: books.length,
+    <span class="hl">getScrollElement: () =&gt; parentRef.current</span>,
+    <span class="hl">estimateSize: () =&gt; 180</span>,          <span class="cmt">// 预估高度,实际会动态测量</span>
+    <span class="hl">overscan: 5</span>,                       <span class="cmt">// 视口外多渲染 5 个,避免快速滚动白屏</span>
+  });
+
+  <span class="kw">return</span> (
+    &lt;<span class="ty">div</span>
+      ref={parentRef}
+      className=<span class="str">"h-[calc(100vh-64px)] overflow-auto"</span>
+    &gt;
+      &lt;<span class="ty">div</span>
+        style={{
+          height: <span class="str">`${virtualizer.getTotalSize()}px`</span>,
+          width: <span class="str">"100%"</span>,
+          position: <span class="str">"relative"</span>,
+        }}
+      &gt;
+        {virtualizer.<span class="fn">getVirtualItems</span>().<span class="fn">map</span>((virtualItem) =&gt; (
+          &lt;<span class="ty">div</span>
+            key={virtualItem.key}
+            data-index={virtualItem.index}
+            ref={virtualizer.<span class="hl">measureElement</span>}
+            style={{
+              position: <span class="str">"absolute"</span>,
+              top: <span class="num">0</span>,
+              left: <span class="num">0</span>,
+              width: <span class="str">"100%"</span>,
+              transform: <span class="str">`translateY(${virtualItem.start}px)`</span>,
+            }}
+          &gt;
+            &lt;<span class="ty">BookCard</span> book={books[virtualItem.index]} /&gt;
+          &lt;/<span class="ty">div</span>&gt;
+        ))}
+      &lt;/<span class="ty">div</span>&gt;
+    &lt;/<span class="ty">div</span>&gt;
+  );
+}</code></pre>
+
+<p>三个关键点:</p>
+<ol>
+  <li><strong><code>getScrollElement</code></strong>:返回滚动容器 ref。框架在它身上监听 scroll 事件。</li>
+  <li><strong><code>estimateSize</code></strong>:预估每行高度。首次渲染用这个,之后 <code>measureElement</code> ref 会测量真实高度,自动校正。</li>
+  <li><strong><code>measureElement</code></strong>:这是动态高度魔法 —— 元素挂载后框架会读 <code>getBoundingClientRect()</code> 把真实高度喂回去。</li>
+</ol>
+
+<blockquote class="callout tip">
+<p><strong>为什么用 <code>absolute</code> + <code>translateY</code></strong>:这俩属性是 GPU 合成层,不会触发 reflow。改 <code>top</code> 会重排,5000 个节点拖到 20fps。</p>
+</blockquote>
+
+<h2>7. 虚拟列表的常见坑</h2>
+
+<h3>坑 1:卡片里有异步加载的图片</h3>
+
+<p>封面图先空,加载完后高度撑高。如果不通知虚拟列表,后续卡片会重叠。</p>
+
+<pre><code><span class="cmt">// BookCard 内部</span>
+<span class="kw">function</span> <span class="fn">BookCard</span>({ book }: { book: <span class="ty">Book</span> }) {
+  <span class="kw">const</span> virtualizer = <span class="fn">useVirtualizer</span>(...); <span class="cmt">// ❌ 拿不到,useVirtualizer 必须在父组件</span>
+
+  <span class="cmt">// 改用 ResizeObserver 自己通知</span>
+  <span class="kw">const</span> ref = <span class="fn">useRef</span>&lt;<span class="ty">HTMLDivElement</span>&gt;(<span class="kw">null</span>);
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (!ref.current) <span class="kw">return</span>;
+    <span class="kw">const</span> ro = <span class="kw">new</span> <span class="ty">ResizeObserver</span>(() =&gt; {
+      <span class="cmt">// 通知父虚拟列表重新测量</span>
+      virtualizer.<span class="hl">measure</span>();   <span class="cmt">// 通过 props 传下来</span>
+    });
+    ro.<span class="fn">observe</span>(ref.current);
+    <span class="kw">return</span> () =&gt; ro.<span class="fn">disconnect</span>();
+  }, [virtualizer]);
+
+  <span class="kw">return</span> (
+    &lt;<span class="ty">div</span> ref={ref}&gt;
+      &lt;<span class="ty">img</span> src={book.cover} onLoad={() =&gt; virtualizer.<span class="fn">measure</span>()} /&gt;
+    &lt;/<span class="ty">div</span>&gt;
+  );
+}</code></pre>
+
+<p>更优雅的方案:把 <code>virtualizer.measure</code> 通过 Context 传下去,或者用 <code>measureElement</code> 配合稳定 key。</p>
+
+<h3>坑 2:滚动到某本书后,删除它,位置跳变</h3>
+
+<p>删除后 <code>books.length</code> 减 1,虚拟列表会从 index N+1 开始重新计算位置。视觉上看,书"往上塌"。</p>
+<p><strong>修复</strong>:用 <code>scrollToIndex</code> 锁定到被删元素的前一个:</p>
+
+<pre><code><span class="kw">const</span> <span class="fn">deleteBook</span> = <span class="fn">useBookStore</span>((s) =&gt; s.deleteBook);
+
+<span class="kw">const</span> <span class="fn">handleDelete</span> = (index: <span class="kw">number</span>, id: <span class="kw">string</span>) =&gt; {
+  <span class="kw">const</span> prevIndex = <span class="ty">Math</span>.<span class="fn">max</span>(<span class="num">0</span>, index - <span class="num">1</span>);
+  <span class="fn">startTransition</span>(() =&gt; {
+    <span class="fn">deleteBook</span>(id);
+    virtualizer.<span class="fn">scrollToIndex</span>(prevIndex, { align: <span class="str">"start"</span> });
+  });
+};</code></pre>
+
+<h3>坑 3:SSR 拿不到 window</h3>
+
+<p>Shelf 是纯 SPA(Vite),不涉及。但如果你以后接 SSR:</p>
+<ul>
+  <li>把虚拟列表包在 <code>useEffect(() =&gt; setMounted(true), [])</code> 里,ssr 时返回空。</li>
+  <li>或者用 <code>typeof window !== "undefined"</code> 守卫。</li>
+</ul>
+
+<h3>坑 4:搜索 + 虚拟列表</h3>
+
+<p>把搜索结果(可变长度)喂给虚拟列表没问题,但 <code>useDeferredValue</code>(<a href="0012-concurrent-react.html">0012</a>)一定要加:<code>const deferredQuery = useDeferredValue(query)</code>。否则输入时虚拟列表频繁重排。</p>
+
+<h2>8. 不要做过度优化</h2>
+
+<p>虚拟列表不是无脑上。如果列表 < 200 项,直接 <code>map</code> 渲染:</p>
+<ul>
+  <li>虚拟列表要测量高度,首次渲染反而慢(多了一次 ref 测量循环)。</li>
+  <li>键盘可达性会变差(<code>tabindex</code>、<code>aria-setsize</code> 需要手动管)。</li>
+  <li>屏幕阅读器行为未定义 —— 1000 个 role="listitem" 同时挂载,VoiceOver 会卡。</li>
+</ul>
+
+<p><strong>Shelf 决策树</strong>:</p>
+<table>
+  <thead><tr><th>数据规模</th><th>方案</th></tr></thead>
+  <tbody>
+    <tr><td>&lt; 200</td><td>直接 <code>books.map(...)</code></td></tr>
+    <tr><td>200 ~ 5000</td><td><code>@tanstack/react-virtual</code> 必上</td></tr>
+    <tr><td>&gt; 5000</td><td>虚拟列表 + 服务端分页 + 搜索走后端索引(Elasticsearch / Meilisearch)</td></tr>
+  </tbody>
+</table>
+
+<h2>9. Shelf 里的实际成果</h2>
+
+<p>把 BookList 改造成虚拟列表 + LibraryPage 路由懒加载后:</p>
+<table>
+  <thead><tr><th>指标</th><th>改造前</th><th>改造后</th></tr></thead>
+  <tbody>
+    <tr><td>JS 传输(首屏)</td><td>~ 180 KB gz</td><td>~ 95 KB gz</td></tr>
+    <tr><td>FCP(LibraryPage, 5000 本)</td><td>1.4 s</td><td>0.6 s</td></tr>
+    <tr><td>滚动 FPS(iPhone SE 2020 模拟)</td><td>22 fps</td><td>58 fps</td></tr>
+    <tr><td>DOM 节点(LibraryPage)</td><td>~ 18000</td><td>~ 120</td></tr>
+  </tbody>
+</table>
+
+<h2>10. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>为什么 <code>React.lazy</code> 必须包在 <code>Suspense</code> 里,而不能条件渲染?</summary>
+    <p>因为 lazy 组件首次渲染时是 <code>Promise</code> 抛出的 <code>Promise</code>(React 的 throw protocol),需要一个边界捕获并显示 fallback。条件渲染没有 fallback,React 19 会触发 <code>use()</code> 协议要求显式 <code>Suspense</code>。在事件回调里同步触发还会触发 "suspended while responding to synchronous input" 警告。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>Shelf 的 AddBookDialog 应该用路由级 lazy 还是组件级 lazy?</summary>
+    <p>组件级 lazy。它不在路由层,只是 LibraryPage 里的一个对话框。延迟到用户点"添加"按钮时再加载 —— 节省 ~14KB gz。代价是首次打开有 ~80ms 等待(Vite 生产环境),用 <code>DialogSkeleton</code> 兜住。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>虚拟列表为什么用 <code>transform: translateY</code> 而不是 <code>top</code>?</summary>
+    <p><code>transform</code> 在 GPU 合成层,只触发 composite,不触发 layout / paint。<code>top</code> 改动会触发 reflow + repaint。滚动时虚拟列表每秒可能要改 60+ 次位置,前者能稳 60fps,后者掉到 20fps。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>如果 Shelf 哪天到 50000 本书,虚拟列表还够用吗?</summary>
+    <p>不够。虚拟列表只解决"渲染",不解决"传输"和"过滤"。50000 本书全在 localStorage 里就有 ~30MB。方案:服务端化 —— Loader 走分页(每次 50 本),搜索走后端索引,BookList 接收分页结果。这是 React Router 7 的 <code>loader</code> 真正的发力点,见 <a href="0006-react-router.html">0006</a>。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary><code>manualChunks</code> 把 React 单独切出来后有什么副作用?</summary>
+    <p>正面:React 几乎不变,浏览器可以长期缓存 vendor-react chunk,业务代码改动用户不用重下 React。负面:首屏请求数 +1(原本一个 JS 文件现在两个),HTTP/1.1 下多一次 RTT。现代 HTTP/2 / HTTP/3 多路复用下基本无感,但要监控 waterfall。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>11. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 知道代码分割的运行时机制(<code>import()</code> 动态加载 + 单独 chunk)</li>
+  <li><input type="checkbox" disabled> 能在 Shelf 路由表里用 <code>lazy</code> 切分所有页面</li>
+  <li><input type="checkbox" disabled> 知道 <code>Suspense</code> 的放置位置与 fallback 设计</li>
+  <li><input type="checkbox" disabled> 能在 <code>vite.config.ts</code> 配置 <code>manualChunks</code></li>
+  <li><input type="checkbox" disabled> 理解虚拟列表的"绝对定位 + 撑高占位"原理</li>
+  <li><input type="checkbox" disabled> 能用 <code>@tanstack/react-virtual</code> 实现 Shelf 的 BookList</li>
+  <li><input type="checkbox" disabled> 知道 4 个常见坑(异步图、删除跳变、SSR、搜索 + 虚拟列表)</li>
+  <li><input type="checkbox" disabled> 能在 200/2000/20000 三个数据规模下选对方案</li>
+</ul>
+
+<div class="next">
+<h3>下一步</h3>
+<p>代码分割讲的是"少下载",虚拟列表讲的是"少渲染"。React 内部怎么决定先渲染哪部分,怎么中断、恢复、丢弃,这就是 Fiber 架构 + Reconciler 算法的事。</p>
+<p>三个分支:</p>
+<ul>
+  <li><code>"继续"</code> —— Lesson 0018(Fiber 架构 + Reconciliation 算法,Scheduler 与 Lane 模型,React 19 引入的 <code>use()</code> 与 Offscreen API)</li>
+  <li><code>"我想看 react-window"</code> —— 用 <code>react-window</code> 重写一次 BookList,对比 <code>@tanstack/react-virtual</code> 的 API 差异与适用场景</li>
+  <li><code>"我想看 Web Workers"</code> —— Shelf 的全局搜索走 Comlink + Worker,主线程零阻塞</li>
+  <li><code>"我想换方向"</code> —— 转向 React Router v7 高级特性 / Zustand 持久化进阶 / Vitest + Testing Library / a11y</li>
+</ul>
+<p>有任何不清楚的随时问我,我会用 Shelf 的真实代码片段帮你解释。</p>
+</div>
+
+<div class="footer">
+<a href="0016-profiler-rendering.html">← Lesson 0016 · Profiler + 渲染调优</a>
+·
+<a href="0018-fiber-reconciliation.html">Lesson 0018 · Fiber 架构 →</a>
+</div>
+
+</article>
+</body>
+</html>

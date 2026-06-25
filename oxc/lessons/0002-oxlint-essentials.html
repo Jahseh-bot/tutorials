@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 2 课 · oxlint 基础</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  p,li{text-rendering:optimizeLegibility;}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  blockquote p{margin:0.4rem 0;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0001-oxc-overview.html">第 1 课</a> · 第 2 课 · <a href="0003-oxlint-advanced.html">第 3 课</a></nav>
+<p class="meta">第 2 课 · 8 分钟</p>
+
+<h1>oxlint 基础</h1>
+<p class="lede">你已经会跑 <code>npx oxlint</code>。这一课让 oxlint 真正替代你项目里的 ESLint:配置文件怎么写、规则怎么选、怎么自动修复、什么时候该启用 plugin。</p>
+
+<h2>安装:三种姿势</h2>
+<pre><code># 1. 一次性,先用着
+npx oxlint@latest
+
+# 2. 项目内 devDependency
+npm i -D oxlint
+
+# 3. 一次性命令别名(放 package.json)
+"scripts": { "lint": "oxlint" }</code></pre>
+<p>oxlint 是单二进制(Go 风格),不需要任何 Node 版本限制,装上即用。</p>
+
+<h2>配置文件:.oxlintrc.json</h2>
+<p>放在项目根,oxlint 找不到时会启用"零配置默认"——这是它和 ESLint 最大的不同。</p>
+
+<pre><code>{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious":   "error",
+    "perf":         "warn",
+    "style":        "warn",
+    "restriction":  "off",
+    "nursery":      "warn"
+  },
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "eqeqeq":         ["error", "always", { "null": "ignore" }],
+    "no-console":     "off"
+  },
+  "plugins": ["react", "typescript", "import"],
+  "ignore": ["dist/**", "node_modules/**", "*.d.ts"],
+  "env": { "browser": true, "node": true, "es2024": true }
+}</code></pre>
+
+<h3>六个 categories</h3>
+<table>
+<thead><tr><th>Category</th><th>意图</th><th>默认推荐</th></tr></thead>
+<tbody>
+<tr><td><code>correctness</code></td><td>几乎肯定是 bug</td><td>error</td></tr>
+<tr><td><code>suspicious</code></td><td>代码气味,值得看一眼</td><td>error</td></tr>
+<tr><td><code>perf</code></td><td>性能隐患</td><td>warn</td></tr>
+<tr><td><code>style</code></td><td>风格统一</td><td>warn / off(团队定)</td></tr>
+<tr><td><code>restriction</code></td><td>强制某些写法(争议大)</td><td>off(谨慎开)</td></tr>
+<tr><td><code>nursery</code></td><td>新规则,可能有误报</td><td>off(项目级 enable)</td></tr>
+</tbody>
+</table>
+
+<p>对比 ESLint 的心智负担:不再有 <code>extends: ["eslint:recommended", "airbnb"]</code> 这种链——oxlint 启动内置了 ESLint 推荐集对应的规则,只需要在 <code>categories</code> 调整严重度。</p>
+
+<h2>Plugins:开箱即用的扩展</h2>
+<p>oxlint 把 ESLint 生态里最常用的 plugin 全部内置了(不是运行时安装)。常用:</p>
+<ul>
+<li><code>react</code> — react/jsx-* 全套(50+ 规则)</li>
+<li><code>react-perf</code> — React 性能规则</li>
+<li><code>typescript</code> — @typescript-eslint 主力规则</li>
+<li><code>import</code> — eslint-plugin-import</li>
+<li><code>jsx-a11y</code> — 无障碍</li>
+<li><code>nextjs</code> — Next.js 专用</li>
+<li><code>promise</code> — 异步正确性</li>
+<li><code>vitest</code> / <code>jest</code> — 测试代码规则</li>
+</ul>
+
+<p>注意:plugin 名字是 oxlint 的命名,和 ESLint 包名不一定一字不差。如果某个 plugin 不在,见下节课的"JS plugin 系统"。</p>
+
+<h2>fix:让 oxlint 帮你改</h2>
+<pre><code>oxlint --fix             # 改能改的
+oxlint --fix --fix-suggestions   # 包含建议性修改(更激进)
+oxlint --fix-dangerously   # 全部应用,即使有风险(慎用)</code></pre>
+
+<p>oxlint 的 fix 实现走 AST 改写(不是正则),所以改完的代码仍然能过 parse。这点比 ESLint 自带的 fix 更稳。</p>
+
+<h2>输出格式</h2>
+<pre><code>oxlint                # 默认:人类可读
+oxlint --format=stylish   # ESLint 风格
+oxlint --format=json      # 给 CI 解析
+oxlint --format=github    # GitHub Actions 注释
+oxlint --format=checkstyle # Jenkins / SonarQube</code></pre>
+
+<p>CI 里推荐 <code>--format=github</code> —— 错误会直接挂在 commit 的行内 comment。</p>
+
+<h2>嵌套配置</h2>
+<p>和 ESLint 一样,子目录的 <code>.oxlintrc.json</code> 会覆盖父级。子目录可以只写差异部分:</p>
+<pre><code>// apps/legacy/.oxlintrc.json
+{
+  "categories": { "correctness": "error" },
+  "rules": { "no-console": "warn" }  // 允许老代码 console
+}</code></pre>
+
+<h2>ignore 策略</h2>
+<p>三种 ignore 机制,优先级如下:</p>
+<ol>
+<li>CLI: <code>--ignore-pattern "dist/**"</code></li>
+<li>配置: <code>"ignore": [...]</code> (支持 glob)</li>
+<li>文件: 项目根 <code>.oxlintignore</code>(类似 .gitignore)</li>
+<li>内联: <code>// oxlint-disable-next-line no-unused-vars</code>(源码里)</li>
+</ol>
+
+<div class="task">
+<p><strong>打开终端,在你的项目里做这件事:</strong></p>
+<pre><code>cd &lt;你的项目&gt;
+# 1) 生成默认配置
+oxlint --init
+
+# 2) 看一下默认 categories 启用了什么
+cat .oxlintrc.json
+
+# 3) 试一次 dry-run fix,看会改什么
+oxlint --fix-dry-run --format=stylish | head -50
+
+# 4) 对比 ESLint 跑同一份代码
+npx eslint . --format=stylish | head -50</code></pre>
+<p>关注两件事:oxlint 报的问题是不是有 false positive(往往是 nursery 类别);你常用的 ESLint plugin 有没有在 oxlint 内置列表里。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxlint <strong>零配置可用</strong>,有 <code>.oxlintrc.json</code> 时按配置走。六个 categories 是核心抽象。</li>
+<li>Plugin 是<strong>内置</strong>而不是 npm 安装——<code>react</code> / <code>typescript</code> / <code>import</code> / <code>jsx-a11y</code> 都不用装。</li>
+<li>fix 走 AST,比 ESLint 的 fix 更安全;CI 里用 <code>--format=github</code>。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage/oxlint/quickstart.html">oxlint Quickstart</a>(oxc 官方文档)。这一节所有 categories 与 plugin 命名与官方对齐。</p>
+
+<h2>下一课</h2>
+<p>第 3 课:oxlint 进阶——type-aware linting、JS 插件系统写自定义规则、ESLint 平滑迁移。</p>
+
+<footer>
+本课术语见 <a href="../GLOSSARY.md">GLOSSARY.md</a>。不懂的地方随时问——尤其是哪些 ESLint 规则在 oxlint 里"故意不实现"。<br>
+<a href="0001-oxc-overview.html">← 第 1 课</a> · <a href="0003-oxlint-advanced.html">第 3 课 →</a>
+</footer>
+
+</body>
+</html>

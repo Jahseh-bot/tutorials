@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0004 — Interceptor 与 Exception Filter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0004 · Phase 1 · Core Framework</div>
+  <h1>Interceptor 与 Exception Filter：日志、响应包装、统一错误</h1>
+  <p class="subtitle">把"外围关注点"全部外移到框架层，业务代码保持干净</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>Interceptor 三个生产级用法</li>
+    <li>自定义响应包装（ResponseTransformInterceptor）</li>
+    <li>超时与重试（catchError / timeout）</li>
+    <li>Exception Filter：异常分类与统一格式</li>
+    <li>业务异常体系的设计</li>
+    <li>把 Filter 注入 DI 拿配置</li>
+  </ol>
+</div>
+
+<h2>1. Interceptor 三个生产级用法</h2>
+
+<p>Interceptor 强大但易过度使用。生产中 90% 只需要这三种：</p>
+
+<h3>1.1 响应包装</h3>
+
+<p>把 Controller 返回值统一包成 <code>{ data, meta }</code>。</p>
+
+<pre><code>@Injectable()
+export class TransformInterceptor&lt;T&gt; implements NestInterceptor&lt;T, Response&lt;T&gt;&gt; {
+  intercept(_, next: CallHandler): Observable&lt;Response&lt;T&gt;&gt; {
+    return next.handle().pipe(map(data =&gt; ({ data, meta: { ts: new Date().toISOString() } })));
+  }
+}</code></pre>
+
+<h3>1.2 性能日志</h3>
+
+<pre><code>@Injectable()
+export class TimingInterceptor implements NestInterceptor {
+  constructor(private readonly logger: PinoLogger) {}
+
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable&lt;any&gt; {
+    const start = Date.now();
+    const req = ctx.switchToHttp().getRequest();
+    return next.handle().pipe(
+      tap(() =&gt; this.logger.log({ ms: Date.now()-start, url: req.url }, 'handler')),
+    );
+  }
+}</code></pre>
+
+<h3>1.3 缓存拦截器</h3>
+
+<p>在 pre 阶段查缓存，命中直接 <code>of(cached)</code> 短路：</p>
+
+<pre><code>@Injectable()
+export class CacheInterceptor implements NestInterceptor {
+  constructor(@Inject(CACHE) private readonly cache: Cache) {}
+
+  async intercept(ctx: ExecutionContext, next: CallHandler): Promise&lt;Observable&lt;any&gt;&gt; {
+    const key = ctx.switchToHttp().getRequest().url;
+    const cached = await this.cache.get(key);
+    return cached ? of(cached) : next.handle();
+  }
+}</code></pre>
+
+<p class="sidenote">真实生产里缓存通常做成 <strong>自定义装饰器</strong>（<code>@Cacheable('user', 60)</code>）更灵活。详见 [[0013]]。</p>
+
+<h2>2. 超时与重试</h2>
+
+<p>RxJS 给了两个免费工具：</p>
+
+<pre><code>// 超时
+return next.handle().pipe(timeout(5000));
+
+// 失败重试（注意：写操作慎用，可能重复执行）
+return next.handle().pipe(
+  retry({ count: 3, delay: 1000 }),
+);</code></pre>
+
+<blockquote>对用户发起的写操作（POST/PUT/DELETE）默认<strong>不重试</strong>，因为可能产生重复副作用。重试只对幂等的 GET 适用，且需配合 idempotency-key。</blockquote>
+
+<h2>3. Exception Filter：异常分类与统一格式</h2>
+
+<p>默认的 <code>HttpException</code> 响应体是 <code>{ statusCode, message, error }</code>。生产通常要扩成包含业务错误码、traceId、详细 fields 错误。统一做法是实现一个全局 <code>ExceptionFilter</code>：</p>
+
+<pre><code>interface ErrorResponse {
+  statusCode: number;
+  error: string;        // 业务错误码：'EMAIL_UNVERIFIED' / 'VALIDATION_ERROR' / ...
+  message: string;      // 给人看的简短描述
+  details?: unknown;    // 详细错误（字段错误、堆栈等）
+  traceId?: string;     // 关联日志的 traceId
+}
+
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  constructor(private readonly logger: PinoLogger) {}
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse&lt;Response&gt;();
+    const req = ctx.getRequest&lt;Request&gt;();
+    const traceId = req.headers['x-request-id'] as string;
+
+    const { status, body } = this.toErrorBody(exception);
+
+    this.logger.error({ err: exception, traceId, path: req.url }, 'request failed');
+
+    res.status(status).json({ ...body, traceId });
+  }
+
+  private toErrorBody(exception: unknown): { status: number; body: Omit&lt;ErrorResponse,'traceId'&gt; } {
+    if (exception instanceof BusinessException) {
+      return { status: exception.httpStatus, body: {
+        statusCode: exception.httpStatus,
+        error: exception.code,
+        message: exception.message,
+        details: exception.details,
+      }};
+    }
+    if (exception instanceof HttpException) {
+      const r = exception.getResponse();
+      // 把 ValidationPipe 的数组 message 转 details
+      const message = typeof r === 'string' ? r : (r as any).message;
+      return { status: exception.getStatus(), body: {
+        statusCode: exception.getStatus(),
+        error: (r as any).error ?? 'HTTP_ERROR',
+        message: Array.isArray(message) ? 'Validation failed' : message,
+        details: Array.isArray(message) ? message : undefined,
+      }};
+    }
+    // 兜底：未捕获异常
+    return { status: 500, body: {
+      statusCode: 500, error: 'INTERNAL_ERROR', message: 'Internal server error',
+    }};
+  }
+}</code></pre>
+
+<p>全局注册（注意：Filter 是用 <code>APP_FILTER</code> token，不要 <code>useGlobalFilters</code> + 别的 provider）：</p>
+
+<pre><code>@Module({
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}</code></pre>
+
+<p class="sidenote">用 <code>APP_FILTER</code> 而不是 <code>app.useGlobalFilters(...)</code> —— 前者可以注入 DI 容器（拿到 logger、config），后者不行。详见 <a href="https://docs.nestjs.com/exception-filters#binding-filters">官方文档</a>。</p>
+
+<h2>4. 业务异常体系的设计</h2>
+
+<p>生产中你需要一套"业务异常类型"。建议两层：</p>
+
+<pre><code>// 1) 基础类
+export class BusinessException extends HttpException {
+  constructor(
+    public readonly code: string,           // 业务错误码
+    public readonly httpStatus: number,     // 对应 HTTP 状态
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super({ code, message, details }, httpStatus);
+  }
+}
+
+// 2) 子类化高频业务错误
+export class ResourceNotFound extends BusinessException {
+  constructor(resource: string, id: string) {
+    super('RESOURCE_NOT_FOUND', 404, `${resource} ${id} not found`, { resource, id });
+  }
+}
+
+export class InsufficientBalance extends BusinessException {
+  constructor(required: number, actual: number) {
+    super('INSUFFICIENT_BALANCE', 422, 'Insufficient balance', { required, actual });
+  }
+}</code></pre>
+
+<p>好处：Service 抛 <code>throw new InsufficientBalance(100, 50)</code>，前端拿到 <code>error: 'INSUFFICIENT_BALANCE'</code> 可以 i18n 与精确处理；HTTP 状态码也正确。</p>
+
+<h2>5. 把 Filter 注入 DI 拿配置</h2>
+
+<p>Filter 里常常需要 <code>ConfigService.isProduction()</code> 决定是否在响应里暴露 stack trace：</p>
+
+<pre><code>constructor(
+  private readonly logger: PinoLogger,
+  private readonly config: ConfigService,
+) {}
+
+private toErrorBody(exception: unknown) {
+  // ...
+  return { status: 500, body: {
+    statusCode: 500,
+    error: 'INTERNAL_ERROR',
+    message: 'Internal server error',
+    stack: this.config.isDev() ? (exception as Error).stack : undefined,
+  }};
+}</code></pre>
+
+<p>这只有在用 <code>APP_FILTER</code> token 注册时才工作。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 想在 Filter 里注入 <code>ConfigService</code>，应该用哪个 token 注册？给一个英文短语（含下划线）。</p>
+  <p><strong>Q2</strong>. 对 POST 写操作默认应该重试吗？给一个英文词。</p>
+  <p><strong>Q3</strong>. 业务异常体系的"业务错误码"字段通常叫什么？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>APP_FILTER</li>
+      <li>No</li>
+      <li>code</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：写一个 <code>AllExceptionsFilter</code>，把所有异常转成统一 <code>ErrorResponse</code> 格式，并加 <code>traceId</code>。生产模式下不暴露 stack，开发模式下暴露。</p>
+  <p><strong>动手 2</strong>：实现 <code>BusinessException</code> 基类 + 3 个子类（如 <code>ResourceNotFound</code>、<code>InsufficientBalance</code>、<code>EmailAlreadyExists</code>）。在 Service 里改用这些子类代替直接抛 <code>BadRequestException</code>。验证前端拿到的响应体含 <code>error</code> 字段。</p>
+  <p><strong>动手 3</strong>：用 Interceptor 实现一个简单的"性能监控"：handler 耗时超过 200ms 打 warn 级别日志，包含 traceId、url、userId、耗时。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/interceptors">官方 · Interceptors</a></li>
+  <li><a href="https://docs.nestjs.com/exception-filters">官方 · Exception filters</a></li>
+  <li><a href="https://www.learnrxjs.io/">RxJS 操作符速查</a></li>
+</ul>
+
+<footer>
+<p>Phase 1 结束。下一课 <a href="0005-configuration.html"><strong>0005</strong> · 配置与环境变量</a> —— 进入 Phase 2，从"框架核心"切到"项目架构"。</p>
+<p class="nav">
+  <a href="0003-pipes-and-validation.html">← 0003 · Pipes</a>
+  <a href="0005-configuration.html">0005 · Configuration →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

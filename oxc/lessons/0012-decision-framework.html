@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 12 课 · 决策框架:oxc vs swc vs esbuild vs biome</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0011-rust-with-oxc.html">第 11 课</a> · 第 12 课 · <a href="../reference/oxlint-rules.html">参考</a></nav>
+<p class="meta">第 12 课 · 8 分钟</p>
+
+<h1>决策框架:oxc vs swc vs esbuild vs biome</h1>
+<p class="lede">最后一课。前 11 课你学会了 oxc 的所有东西,但你还要知道它的<strong>生态位</strong>——什么时候该用,什么时候留在别处。这一课给你一个能直接抄的决策表。</p>
+
+<h2>四个工具的定位</h2>
+<table>
+<thead><tr><th>工具</th><th>语言</th><th>速度</th><th>主战场</th><th>用户画像</th></tr></thead>
+<tbody>
+<tr><td><strong>oxc</strong></td><td>Rust</td><td>极快</td><td>parser / linter / formatter / resolver / Rolldown 内核</td><td>要"原生集成"或者"极致性能"</td></tr>
+<tr><td><strong>swc</strong></td><td>Rust</td><td>快</td><td>Next.js / 自定义 transform / 自定义 lint 规则(用 SWC plugin API)</td><td>需要写 Rust 编译插件(如公司内 transform)</td></tr>
+<tr><td><strong>esbuild</strong></td><td>Go</td><td>快</td><td>纯 bundler、纯 minifier</td><td>项目里用 esbuild 插件(且不想迁)</td></tr>
+<tr><td><strong>Biome</strong></td><td>Rust</td><td>快</td><td>零配置 lint + format 一体化(从 Rome 拆分)</td><td>想要一个 Rust 写的"ESLint + Prettier 合体",规则不那么细</td></tr>
+</tbody>
+</table>
+
+<p>四者关系不是互斥——它们常常组合。</p>
+
+<h2>决策树</h2>
+<h3>问题 1:你需要 bundler 吗?</h3>
+
+<table>
+<thead><tr><th>你的情况</th><th>选</th></tr></thead>
+<tbody>
+<tr><td>新项目,能上 Vite 8+</td><td>Rolldown(oxc 撑腰)✅</td></tr>
+<tr><td>Vite 7 项目</td><td>等 Vite 8 升级,或继续 esbuild</td></tr>
+<tr><td>Next.js</td><td>听 Next.js 的(Turbopack / SWC)——它已经替你想好了</td></tr>
+<tr><td>老 webpack 项目</td><td>留 webpack 或迁 rspack,Rolldown 不是为它设计的</td></tr>
+<tr><td>纯 Node 库</td><td>Rolldown CLI(无 Vite)✅ 或 tsup(底层是 esbuild)</td></tr>
+</tbody>
+</table>
+
+<h3>问题 2:你需要 lint 吗?</h3>
+
+<table>
+<thead><tr><th>你的情况</th><th>选</th></tr></thead>
+<tbody>
+<tr><td>新项目,零配置开箱</td><td>oxlint ✅</td></tr>
+<tr><td>存量 ESLint 项目</td><td>oxlint(规则覆盖 90%)+ JS 插件补剩下的 10%</td></tr>
+<tr><td>需要大量自定义 plugin</td><td>留 ESLint(生态最厚)</td></tr>
+<tr><td>想要 lint+format 一体化</td><td>Biome ✅(一套配置两个工具)</td></tr>
+<tr><td>需要 node_modules 解析规则</td><td>oxlint(typescript plugin + import plugin 内置)✅</td></tr>
+</tbody>
+</table>
+
+<h3>问题 3:你需要 format 吗?</h3>
+
+<table>
+<thead><tr><th>你的情况</th><th>选</th></tr></thead>
+<tbody>
+<tr><td>纯 JS/TS/JSON</td><td>oxfmt ✅(30× Prettier)</td></tr>
+<tr><td>HTML / CSS / Vue / Svelte / MD</td><td>Biome ✅(支持面更广)或 Prettier</td></tr>
+<tr><td>Prettier 插件生态强依赖</td><td>留 Prettier</td></tr>
+</tbody>
+</table>
+
+<h3>问题 4:你需要 transformer(TS/JSX 编译)?</h3>
+
+<table>
+<thead><tr><th>你的情况</th><th>选</th></tr></thead>
+<tbody>
+<tr><td>通过 bundler 间接用</td><td>让 Rolldown 调 oxc-transformer ✅——不用单独配</td></tr>
+<tr><td>在 Rust 工具链里直接用</td><td>oxc-transformer ✅</td></tr>
+<tr><td>需要自定义 Babel 插件</td><td>SWC(plugin API 成熟) 或 swc 兼容层</td></tr>
+<tr><td>需要复杂 TS 转换(枚举、namespace)</td><td>留 tsc 跑 <code>tsc --emit</code>——这是 oxc 仍在追赶的场景</td></tr>
+</tbody>
+</table>
+
+<h2>几个常见组合</h2>
+
+<h3>组合 A:全部 oxc(Rolldown 时代)</h3>
+<pre><code>oxlint + oxfmt + Rolldown (Vite 8+)
+"所有东西都是 oxc 引擎"——最简单,最一致,最快</code></pre>
+适合:新项目、Vite 8+ 项目、想一统工具链的团队。</p>
+
+<h3>组合 B:Biome 全家桶</h3>
+<pre><code>Biome(同时 lint + format)
++ esbuild / Rolldown 做 bundler
+"零配置",一体化——但规则不如 oxlint 细</code></pre>
+适合:小项目、不在乎 ESLint 兼容、想少装工具。</p>
+
+<h3>组合 C:渐进迁移</h3>
+<pre><code>oxlint + oxfmt + 留 ESLint 给特殊规则
++ Rolldown / Vite 8
+"能迁的全迁,不能迁的先留着"——风险最低</code></pre>
+适合:大项目、规则多、不能一下全换。</p>
+
+<h3>组合 D:全 swc 路线</h3>
+<pre><code>SWC(Next.js 默认)
++ ESLint + Prettier
+"信任 Next.js"——但失去 Vite 生态</code></pre>
+适合:Next.js 项目、用了 React Server Components。</p>
+
+<h2>硬性淘汰标准(什么时候别选 oxc)</h2>
+<ol>
+<li><strong>需要 CJS 打包且有 CJS-only 依赖</strong>:oxc 不直接 require CJS,要靠 Rollup 的 commonjs 插件。</li>
+<li><strong>强依赖 esbuild 插件</strong>:迁 Rolldown 时这些插件失效,除非有 Vite 兼容层。</li>
+<li><strong>需要细致 tree-shaking</strong>:Rollup 仍然是王者,Rolldown 兼容 Rollup,所以可做,但极限调优仍在 Rollup 本身。</li>
+<li><strong>需要 Babel 插件生态</strong>:oxc-transformer 还在追赶 swc 的 plugin 数量。</li>
+</ol>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxc 的<strong>生态位</strong>是:parser / linter / formatter / Rolldown 内核。选 oxc = 选"性能 + 一致性"。</li>
+<li>不能选 oxc 的场景:CJS 主导、esbuild 插件强依赖、细致 tree-shaking、Babel 插件生态。</li>
+<li>多数项目用<strong>组合 C(渐进迁移)</strong>:oxlint + oxfmt + 留 ESLint 给特殊规则 + Rolldown。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/guide/usage.html">oxc 官方文档</a>(包含各工具的迁移指南)。</p>
+
+<h2>课程完结</h2>
+<p>这是第 12 课,也是这门 oxc 生态课的最后一节。从 <a href="0001-oxc-overview.html">第 1 课的全景图</a>走到这里,你应该已经:</p>
+<ul>
+<li>能在项目里落 oxlint、oxfmt、Rolldown</li>
+<li>能读 oxc 源码(parser / semantic / transformer / codegen)</li>
+<li>能在 Rust 里写一个 oxc 小程序</li>
+<li>知道什么时候该用 oxc,什么时候该留在别处</li>
+</ul>
+<p>任何一节有疑问——尤其是"我的项目里这个具体场景该怎么办"——随时来问。</p>
+
+<footer>
+<a href="0011-rust-with-oxc.html">← 第 11 课</a> · <a href="../GLOSSARY.md">术语表</a> · <a href="../RESOURCES.md">资源</a>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>术语表 · 全栈后端 Glossary</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.7; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 64px 32px 96px; }
+  .eyebrow {
+    font-family: -apple-system, sans-serif;
+    font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 16px;
+  }
+  h1 { font-size: 2.2rem; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--ink-soft); font-style: italic; margin: 0 0 48px; }
+  .toc { columns: 2; column-gap: 32px; margin: 32px 0; font-size: 0.88rem; font-family: -apple-system, sans-serif; }
+  .toc a { display: block; padding: 3px 0; color: var(--accent); text-decoration: none; border-bottom: none; }
+  .toc a:hover { text-decoration: underline; }
+  .letter { font-family: -apple-system, sans-serif; font-size: 1.5rem; font-weight: 600; color: var(--accent); margin: 48px 0 12px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  dl { margin: 0; }
+  .term {
+    display: grid; grid-template-columns: 200px 1fr; gap: 24px;
+    margin: 0 0 18px; padding: 12px 0;
+    border-bottom: 1px dotted var(--rule);
+  }
+  .term:last-child { border-bottom: none; }
+  .term-name { font-family: -apple-system, "SF Mono", monospace; font-size: 0.92rem; font-weight: 600; color: var(--ink); }
+  .term-name .cn { display: block; font-weight: normal; font-size: 0.82rem; color: var(--ink-soft); margin-top: 2px; }
+  .term-def { font-size: 0.92rem; color: var(--ink); }
+  .term-def code { font-family: "SF Mono", monospace; font-size: 0.85em; background: var(--bg-soft); padding: 1px 4px; border-radius: 2px; }
+  .term-def .ref { font-family: -apple-system, sans-serif; font-size: 0.75rem; color: var(--accent); margin-top: 4px; }
+  @media (max-width: 600px) {
+    .toc { columns: 1; }
+    .term { grid-template-columns: 1fr; gap: 4px; }
+  }
+  @media print {
+    body { background: white; }
+    .toc { columns: 3; }
+    .letter { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="eyebrow">Reference · Glossary</div>
+<h1>术语表</h1>
+<p class="subtitle">全栈后端课程关键术语速查。可打印。</p>
+
+<div class="toc">
+  <a href="#a">A · B</a>
+  <a href="#c">C · D</a>
+  <a href="#e">E · F · G</a>
+  <a href="#h">H · I · J</a>
+  <a href="#l">L · M · N</a>
+  <a href="#o">O · P · R</a>
+  <a href="#s">S · T</a>
+  <a href="#u">U · W</a>
+</div>
+
+<div class="letter" id="a">A · B</div>
+<dl>
+  <div class="term">
+    <div class="term-name">AuthN<span class="cn">认证</span></div>
+    <div class="term-def">Authentication：确认"你是谁"。通常通过密码、token、生物特征实现。<div class="ref">→ 0005 认证与安全</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">AuthZ<span class="cn">授权</span></div>
+    <div class="term-def">Authorization：在确认身份后，判断"你能做什么"。通过角色、权限策略实现。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">ABAC<span class="cn">基于属性的访问控制</span></div>
+    <div class="term-def">Attribute-Based Access Control。相比 RBAC 更细粒度，基于用户/资源/环境属性动态判断。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">access_token<span class="cn">访问令牌</span></div>
+    <div class="term-def">短命 JWT（通常 15 分钟），用于 API 请求认证。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">attempts<span class="cn">重试次数</span></div>
+    <div class="term-def">BullMQ job 失败时的重试次数上限。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">backoff<span class="cn">退避策略</span></div>
+    <div class="term-def">失败重试之间的等待策略。exponential（指数退避）避免雪崩。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">BullMQ</div>
+    <div class="term-def">基于 Redis 的 Node.js 消息队列库。生产/消费模型，支持重试、延迟、优先级。<div class="ref">→ 0007</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="c">C · D</div>
+<dl>
+  <div class="term">
+    <div class="term-name">cache_aside<span class="cn">旁路缓存</span></div>
+    <div class="term-def">最常用的缓存模式：读时按需加载，写时删除而非更新。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">cache_stampede<span class="cn">缓存雪崩</span></div>
+    <div class="term-def">大量 key 同时过期，所有请求同时打到 DB。解法：TTL 加随机抖动。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">cache_penetration<span class="cn">缓存穿透</span></div>
+    <div class="term-def">查询不存在的 key，每次都绕过缓存直接查 DB。解法：缓存空值或布隆过滤器。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Controller<span class="cn">控制器</span></div>
+    <div class="term-def">NestJS 中处理 HTTP 请求的层。只做"接参 + 调服务 + 返回"，不包含业务逻辑。<div class="ref">→ 0002</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">cuid()</div>
+    <div class="term-def">Collision-resistant Unique Identifier。比 UUID 短，比自增 ID 难被枚举。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">DI<span class="cn">依赖注入</span></div>
+    <div class="term-def">Dependency Injection。容器管理对象生命周期和依赖关系，而非对象自己 new。<div class="ref">→ 0002</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">DTO<span class="cn">数据传输对象</span></div>
+    <div class="term-def">Data Transfer Object。定义 API 入参/出参的形状，配合 class-validator 做校验。</div>
+  </div>
+</dl>
+
+<div class="letter" id="e">E · F · G</div>
+<dl>
+  <div class="term">
+    <div class="term-name">EXPLAIN</div>
+    <div class="term-def">SQL 命令，显示查询的执行计划。判断索引是否被使用。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Event Loop<span class="cn">事件循环</span></div>
+    <div class="term-def">Node.js 的并发模型。理解它是写出高性能 Node.js 代码的前提。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">Guard<span class="cn">守卫</span></div>
+    <div class="term-def">NestJS 中用于鉴权/授权的类，在请求到达 handler 前执行。对应 Vue Router beforeEach。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">Graceful Shutdown<span class="cn">优雅停机</span></div>
+    <div class="term-def">进程收到 SIGTERM 后停止接新请求、等旧请求完成、释放资源、再退出。<div class="ref">→ 0008</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="h">H · I · J</div>
+<dl>
+  <div class="term">
+    <div class="term-name">helmet</div>
+    <div class="term-def">Express/NestJS 中间件，一键添加 11 个安全响应头。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">HS256 / RS256</div>
+    <div class="term-def">JWT 的两种签名算法。HS256 用对称密钥，RS256 用 RSA 公私钥对。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">Idempotency<span class="cn">幂等性</span></div>
+    <div class="term-def">同一个操作执行多次和执行一次结果相同。队列任务必须设计为幂等。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Index<span class="cn">索引</span></div>
+    <div class="term-def">数据库表中加速查询的数据结构。有写成本，不是越多越好。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">JWT<span class="cn">JSON Web Token</span></div>
+    <div class="term-def">自包含的签名 token，由 header.payload.signature 三段组成。<div class="ref">→ 0005</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="l">L · M · N</dl>
+<dl>
+  <div class="term">
+    <div class="term-name">Liveness<span class="cn">存活探针</span></div>
+    <div class="term-def">K8s 探针，判断进程是否还活着。失败 → 重启 Pod。<div class="ref">→ 0006, 0008</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Logs<span class="cn">日志</span></div>
+    <div class="term-def">离散事件记录，可观测性三大支柱之一。生产环境必须结构化（JSON）。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Metrics<span class="cn">指标</span></div>
+    <div class="term-def">聚合数字（QPS、错误率、p99 延迟）。可观测性三大支柱之一。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Migration<span class="cn">迁移</span></div>
+    <div class="term-def">数据库 schema 的版本化变更记录。Schema as Code 的核心机制。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Module<span class="cn">模块</span></div>
+    <div class="term-def">NestJS 中组织代码的基本单元，对应一个业务领域（UserModule、OrderModule）。<div class="ref">→ 0002</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">N+1<span class="cn">N 加 1 查询</span></div>
+    <div class="term-def">列表查询后，对每个元素再单独查关联数据，导致 1 + N 次 SQL。ORM 用 include 避免。<div class="ref">→ 0003</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="o">O · P · R</div>
+<dl>
+  <div class="term">
+    <div class="term-name">OpenAPI<span class="cn">原 Swagger</span></div>
+    <div class="term-def">REST API 的机器可读描述规范。NestJS 用装饰器自动生成。<div class="ref">→ 0004</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">ORM<span class="cn">对象关系映射</span></div>
+    <div class="term-def">Object-Relational Mapping。用对象操作代替手写 SQL。Prisma 是 TS 生态的主流 ORM。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">OWASP</div>
+    <div class="term-def">Open Web Application Security Project。Web 安全的事实标准，发布 OWASP Top 10。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">pino</div>
+    <div class="term-def">Node.js 高性能 JSON 结构化日志库。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Prisma</div>
+    <div class="term-def">TypeScript-first ORM。schema.prisma 是单一数据源。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Provider<span class="cn">提供者</span></div>
+    <div class="term-def">NestJS 中可被注入的对象（Service、Repository 等）。用 @Injectable 装饰。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">RBAC<span class="cn">基于角色的访问控制</span></div>
+    <div class="term-def">Role-Based Access Control。用户 → 角色 → 权限，90% 场景够用。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Readiness<span class="cn">就绪探针</span></div>
+    <div class="term-def">K8s 探针，判断服务是否准备好接客。失败 → 摘流量，不重启。<div class="ref">→ 0006, 0008</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">RED Method<span class="cn">RED 方法</span></div>
+    <div class="term-def">监控三大指标：Rate（请求速率）、Errors（错误率）、Duration（响应时间）。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Repository<span class="cn">仓储</span></div>
+    <div class="term-def">封装数据访问的层。让 Service 与具体 ORM 解耦。<div class="ref">→ 0002</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">refresh_token<span class="cn">刷新令牌</span></div>
+    <div class="term-def">长命 token（通常 7 天），用于换发新的 access_token。<div class="ref">→ 0005</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">RFC 7807</div>
+    <div class="term-def">HTTP API 错误响应标准（Problem Details for HTTP APIs）。<div class="ref">→ 0004</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="s">S · T</div>
+<dl>
+  <div class="term">
+    <div class="term-name">Schema as Code</div>
+    <div class="term-def">用代码定义数据库结构，配合版本控制和迁移工具。Prisma 模式代表。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Service<span class="cn">服务</span></div>
+    <div class="term-def">NestJS 中封装业务逻辑的层。Controller 调用 Service，Service 调用 Repository。<div class="ref">→ 0002</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">SIGTERM</div>
+    <div class="term-def">K8s 升级时发给容器的信号。要求进程能优雅处理。<div class="ref">→ 0008</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">TTL<span class="cn">生存时间</span></div>
+    <div class="term-def">Time To Live。Redis 中 key 的过期时间。生产环境必须加随机抖动防雪崩。<div class="ref">→ 0007</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Traces<span class="cn">链路追踪</span></div>
+    <div class="term-def">单次请求跨服务的完整调用路径。可观测性三大支柱之一。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">traceId<span class="cn">追踪 ID</span></div>
+    <div class="term-def">给每个请求分配的唯一 ID，所有日志携带它，便于定位问题。<div class="ref">→ 0006</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">Transaction<span class="cn">事务</span></div>
+    <div class="term-def">一组要么全部成功要么全部失败的数据库操作。ACID 特性。<div class="ref">→ 0003</div></div>
+  </div>
+  <div class="term">
+    <div class="term-name">12-Factor</div>
+    <div class="term-def">构建 SaaS 应用的方法论，12 条原则。包括配置分离、一次构建多次部署等。<div class="ref">→ 0008</div></div>
+  </div>
+</dl>
+
+<div class="letter" id="u">U · W</div>
+<dl>
+  <div class="term">
+    <div class="term-name">Write Behind<span class="cn">异步写回</span></div>
+    <div class="term-def">缓存模式：只写缓存，异步批量刷 DB。性能最高但有数据丢失风险。</div>
+  </div>
+  <div class="term">
+    <div class="term-name">Write Through<span class="cn">同步直写</span></div>
+    <div class="term-def">缓存模式：写 DB 时同步写缓存。一致性好但写延迟高。</div>
+  </div>
+</dl>
+
+</div>
+</body>
+</html>

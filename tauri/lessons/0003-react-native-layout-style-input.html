@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0003-react-native-layout-style-input: RN 布局和样式：像 CSS，但默认值会让你踩坑</title>
+  <style>
+  :root {
+    color-scheme: light;
+    --ink: #18212a;
+    --muted: #5a6570;
+    --line: #d7dee5;
+    --paper: #fffdf8;
+    --surface: #ffffff;
+    --soft: #edf6f4;
+    --accent: #0f766e;
+    --accent-2: #8b5e34;
+    --bad: #9f2d20;
+    --good: #146c43;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 44px 22px 72px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 28px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.12; letter-spacing: 0; }
+  h2 { margin: 34px 0 12px; font-size: 22px; line-height: 1.25; letter-spacing: 0; }
+  h3 { margin: 0 0 10px; font-size: 16px; line-height: 1.3; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  .lede { max-width: 760px; color: var(--muted); font-size: 18px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; color: var(--muted); font-size: 14px; }
+  .pill { border: 1px solid var(--line); background: var(--surface); padding: 4px 9px; border-radius: 999px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 18px 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .flow { display: grid; gap: 10px; margin: 16px 0; }
+  .step { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .label { color: var(--accent); font-weight: 750; }
+  pre { overflow-x: auto; margin: 0; padding: 14px; border-radius: 7px; background: var(--code); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); margin-top: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { background: var(--soft); color: #254d48; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  .quiz { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  button { min-height: 44px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 10px 12px; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 3px solid #94d5cc; outline-offset: 2px; }
+  .feedback { min-height: 28px; margin-top: 12px; font-weight: 650; }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .callout { margin-top: 22px; padding: 16px 18px; border-left: 4px solid var(--accent); background: var(--soft); }
+  .sources { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .next { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; font-size: 14px; }
+  @media (max-width: 720px) {
+    main { padding: 32px 16px 56px; }
+    h1 { font-size: 28px; }
+    .grid, .choices { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 1fr; }
+    .next { flex-direction: column; }
+  }
+  @media print {
+    body { background: white; }
+    main { padding: 24px; }
+    nav, button, .next { display: none; }
+    .quiz, .panel { break-inside: avoid; }
+    a { color: black; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <nav><a href="../index.html">课程目录</a> / React Native</nav>
+    <header>
+      <h1>RN 布局和样式：像 CSS，但默认值会让你踩坑</h1>
+      <p class="lede">RN 的样式写在 JavaScript 里，很多属性名像 CSS，但不是把浏览器 CSS 搬进 App。Flexbox 默认列方向，这是前端开发者最容易漏掉的第一件事。</p>
+      <div class="meta">
+        <span class="pill">React Native</span>
+        <span class="pill">9 分钟</span>
+        <span class="pill">目标：能把一个简单表单区块写成 RN 结构，并知道 style、Flexbox、TextInput 的边界。</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. 本节抓住什么</h2>
+      <p>能把一个简单表单区块写成 RN 结构，并知道 style、Flexbox、TextInput 的边界。</p>
+      <div class="flow">
+      <div class="step">
+        <div class="label">style prop</div>
+        <div>核心组件通过 style prop 接收样式对象或样式数组。</div>
+      </div>
+      <div class="step">
+        <div class="label">camelCase</div>
+        <div>样式属性写 backgroundColor，不写 background-color。</div>
+      </div>
+      <div class="step">
+        <div class="label">column default</div>
+        <div>RN Flexbox 默认 flexDirection 是 column，不是 Web 默认 row。</div>
+      </div>
+      <div class="step">
+        <div class="label">TextInput</div>
+        <div>输入框是原生输入控件，键盘类型、焦点和受控值需要显式处理。</div>
+      </div></div>
+    </section>
+
+    <section>
+      <h2>2. 从你已有的前端经验迁移</h2>
+      <div class="grid">
+        <div class="panel">
+          <h3>组件结构</h3>
+          <pre><code>&lt;View style={styles.form}&gt;
+  &lt;Text style={styles.label}&gt;Email&lt;/Text&gt;
+  &lt;TextInput
+    value={email}
+    onChangeText={setEmail}
+    keyboardType="email-address"
+  /&gt;
+&lt;/View&gt;</code></pre>
+        </div>
+        <div class="panel">
+          <h3>样式对象</h3>
+          <pre><code>const styles = StyleSheet.create({
+  form: { gap: 8, padding: 16 },
+  label: { fontWeight: "600" },
+});</code></pre>
+        </div>
+      </div>
+      <div class="callout"><strong>判断规则：</strong>迁移 Web 组件时，先保留组件状态和 props 思维，重新审视布局默认值、单位、输入法和安全区域。</div>
+    </section>
+
+    <section>
+      <h2>3. 快速检索练习</h2>
+      <p>RN Flexbox 默认主轴方向是哪一个？</p>
+      <div class="quiz" data-answer="Down" data-good="正确。可以把 Down 理解为 column，从上到下。" data-bad="再想一下：RN 的默认方向不是 Web 里常见的横向直觉。">
+        <div class="choices" role="group" aria-label="retrieval quiz">
+          <button type="button" data-choice="Down">Down</button>
+<button type="button" data-choice="Side">Side</button>
+<button type="button" data-choice="Grid">Grid</button>
+<button type="button" data-choice="Flow">Flow</button>
+        </div>
+        <div class="feedback" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. 下一步实践</h2>
+      <p>把本节的判断规则写到你自己的项目笔记里，然后打开主资料读 5 分钟。遇到不清楚的地方，直接问我，我会按当前学习记录继续接下去。</p>
+      <p>配套参考：<a href="../reference/0001-cross-platform-runtime-map.html">跨端运行时地图</a>、<a href="../reference/0004-runtime-decision-matrix.html">选择矩阵</a>。</p>
+    </section>
+
+    <div class="next">
+      <span><a href="./0002-react-native-expo-project.html">上一节：React Native</a></span>
+      <span><a href="./0004-react-native-platform-boundaries.html">下一节：React Native</a></span>
+    </div>
+
+    <footer class="sources">
+      <p>主资料：</p>
+      <ul><li><a href="https://reactnative.dev/docs/style">React Native: Style</a></li>
+<li><a href="https://reactnative.dev/docs/flexbox">React Native: Layout with Flexbox</a></li>
+<li><a href="https://reactnative.dev/docs/textinput">React Native: TextInput</a></li></ul>
+    </footer>
+  </main>
+  <script>
+    const quiz = document.querySelector(".quiz");
+    const feedback = quiz.querySelector(".feedback");
+    quiz.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-choice]");
+      if (!button) return;
+      const correct = button.dataset.choice === quiz.dataset.answer;
+      feedback.className = "feedback " + (correct ? "good" : "bad");
+      feedback.textContent = correct ? quiz.dataset.good : quiz.dataset.bad;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>uniapp Glossary · 术语词典</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:16px;line-height:1.65;max-width:760px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:30px;margin:0 0 8px} h2{font-size:20px;margin:40px 0 12px;padding-top:18px;border-top:1px solid var(--rule);color:var(--accent)} h3{font-size:15px;margin:18px 0 4px;font-weight:600} code{font-family:var(--mono);font-size:14px;background:var(--code-bg);padding:1px 5px;border-radius:3px} dl{margin:0} dt{font-weight:600;margin-top:14px} dd{margin:4px 0 8px 0;color:var(--ink-soft)} dd em{color:var(--ink);font-style:normal} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:32px} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:2px 7px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft);margin-left:6px}
+</style>
+</head>
+<body>
+
+<p class="meta">Reference · Glossary · 跨端术语速查</p>
+
+<h1>uniapp Glossary</h1>
+<p style="color:var(--ink-soft);font-style:italic">uniapp 跨端开发的核心术语。每个术语以一句话给出"它是什么",配以"在 uniapp 里它特指什么"。</p>
+
+<h2>架构 & 编译</h2>
+
+<dl>
+  <dt>uniapp</dt>
+  <dd>基于 Vue 语法的<strong>跨端代码生成器</strong>。开发者写一份 <code>.vue</code> 源码,编译器输出到小程序/H5/App/快应用等目标平台。</dd>
+
+  <dt>编译器 (compiler)</dt>
+  <dd>uniapp 核心。负责解析 SFC、模板 AST 转换、条件编译预处理、按端裁剪。</dd>
+
+  <dt>双层抽象 (two-layer abstraction)</dt>
+  <dd>uniapp 跨端能力的两条腿:组件层(编译映射,view→div/&lt;view&gt;)+ API 层(运行时命名空间,uni.request→wx.request/fetch)。</dd>
+
+  <dt>SFC (Single File Component)</dt>
+  <dd>Vue 单文件组件。一个 <code>.vue</code> 文件包含 <code>&lt;template&gt;</code>、<code>&lt;script&gt;</code>、<code>&lt;style&gt;</code> 三段。uniapp 在此基础上扩展了 <code>条件编译</code>。</dd>
+
+  <dt>条件编译 (conditional compilation)</dt>
+  <dd>用 <code>#ifdef 平台值</code> / <code>#ifndef 平台值</code> / <code>#endif</code> 包裹的预处理指令,决定代码是否进入某端的最终产物。<em>编译期</em>生效。</dd>
+
+  <dt>easycom</dt>
+  <dd>uniapp 的组件自动注册机制。组件放在 <code>components/</code> 下、符合命名规范(<code>comp/comp.vue</code> 或 <code>my-comp.vue</code>),模板里直接用、<strong>无需 import</strong>。</dd>
+
+  <dt>uni_modules</dt>
+  <dd>uniapp 生态的<strong>组件/插件发布规范</strong>。遵循它的包可以被 easycom 自动引入、能在 DCloud 插件市场发布。</dd>
+</dl>
+
+<h2>渲染 & 端</h2>
+
+<dl>
+  <dt>vue 模式 (webview rendering)</dt>
+  <dd>App 端 <code>.vue</code> 页面 = 塞在 webview 里的 H5。跟 H5 同源代码,性能上限 = 浏览器。</dd>
+
+  <dt>nvue (native vue)</dt>
+  <dd>App 端 <code>.nvue</code> 页面 = weex 引擎原生渲染。样式只能用 flex,标签是原生组件。性能强,限制多。</dd>
+
+  <dt>uvue (uni-app x)</dt>
+  <dd>2025 后推出的 <code>.uvue</code> 页面,使用 UTS 语言 + Skia/原生渲染,接近 Flutter 范式。生态在长。</dd>
+
+  <dt>双线程架构 (two-thread architecture)</dt>
+  <dd>小程序的运行模型:逻辑层(JSCore/V8,跑业务逻辑)+ 视图层(WebView/Render,跑 wxml)。跨线程通信靠 setData/事件。</dd>
+
+  <dt>setData</dt>
+  <dd>小程序跨线程同步数据的<strong>唯一</strong>通道。uniapp vue 里你感受不到,但编译器在背后调用。频繁 setData 是性能大忌。</dd>
+
+  <dt>wxs</dt>
+  <dd>微信小程序的"视图层小 JS",在视图层跑(weixin script)。处理手势/动画/列表过滤时性能远高于逻辑层 JS。</dd>
+
+  <dt>wxml / wxss / json</dt>
+  <dd>微信小程序的模板/样式/配置文件。uniapp 的 <code>.vue</code> 编译后会产出这三类文件。</dd>
+</dl>
+
+<h2>工程 & 配置</h2>
+
+<dl>
+  <dt>manifest.json</dt>
+  <dd>应用级配置。<strong>appid</strong>(小程序必须有)、应用名、版本、SDK 权限声明、平台专属段(<code>mp-weixin</code>、<code>h5</code>、<code>app-plus</code>)。</dd>
+
+  <dt>pages.json</dt>
+  <dd>页面路由与全局样式配置。<code>pages</code> 数组(第一项是首页)、<code>tabBar</code>、<code>globalStyle</code>、<code>easycom</code> 段。</dd>
+
+  <dt>main.ts</dt>
+  <dd>入口文件。用 <strong><code>createSSRApp</code></strong>(不是 <code>createApp</code>)创建根实例,挂载 Pinia 等插件。</dd>
+
+  <dt>App.vue</dt>
+  <dd>应用根组件。可以定义 <code>onLaunch</code>/<code>onShow</code>/<code>onHide</code> 三个应用级生命周期。可以持有 <code>globalData</code> 字段。</dd>
+
+  <dt>uni.scss</dt>
+  <dd>全局 SCSS 变量文件,UI 库主题色覆盖的<strong>主要落地点</strong>。</dd>
+
+  <dt>分包 (subPackages)</dt>
+  <dd>微信小程序的代码分割机制。主包 ≤ 2MB,分包按需加载。<code>pages.json</code> 的 <code>subPackages</code> + <code>preloadRule</code> 配置。</dd>
+</dl>
+
+<h2>API & 数据</h2>
+
+<dl>
+  <dt>uni.* 命名空间</dt>
+  <dd>跨端 API 统一入口。<code>uni.request</code>/<code>uni.setStorage</code>/<code>uni.showToast</code>/<code>uni.navigateTo</code> 等。编译器在每个端<strong>链接到对应实现</strong>(wx.*、plus.*、fetch、localStorage)。</dd>
+
+  <dt>uni.storage</dt>
+  <dd>跨端 KV 存储,API 一致,各端底层不同(小程序自带 StorageManager / H5 localStorage / App SQLite)。明文存储。</dd>
+
+  <dt>uni.request</dt>
+  <dd>HTTP 请求 API。<strong>callback 风格</strong>(可包成 Promise),不是 fetch/axios 替代品。</dd>
+
+  <dt>rpx</dt>
+  <dd>uniapp 响应式单位。以 750rpx 为屏幕宽度基准,自动转 vw/rem。设计师按 750 出图。</dd>
+
+  <dt>页面栈 (page stack)</dt>
+  <dd>uniapp 的路由模型。区别于浏览器的 URL 栈:<code>navigateTo</code> 压栈、<code>redirectTo</code> 替换、<code>reLaunch</code> 清栈、<code>switchTab</code> 切 tabBar。</dd>
+
+  <dt>同步 API (Sync 后缀)</dt>
+  <dd>如 <code>uni.setStorageSync</code>。阻塞执行,App 端是原生层阻塞,大量调用会卡 UI,谨慎用。</dd>
+</dl>
+
+<h2>状态 & 生态</h2>
+
+<dl>
+  <dt>Pinia</dt>
+  <dd>Vue 3 官方推荐状态管理库。uniapp 三端行为一致,默认选项。</dd>
+
+  <dt>globalData</dt>
+  <dd>App.vue 上的字段,跨页面共享。简单但不好调试、不持久化,生产项目用 Pinia 替代。</dd>
+
+  <dt>uni.$emit / $on / $off</dt>
+  <dd>全局事件总线。跨页面通知用,记得在 <code>onUnload</code> 里 <code>$off</code>,否则内存泄漏。</dd>
+
+  <dt>uni-helper</dt>
+  <dd>GitHub 上最大的 uniapp 社区组织,提供 <code>vitesse-uni-app</code> 模板、<code>uni-use</code> 工具集、<code>uni-network</code> 网络层等高质量包。</dd>
+
+  <dt>create-uni</dt>
+  <dd>uni-helper 维护的官方脚手架 CLI。<code>npm create uni@latest</code> 起步。</dd>
+
+  <dt>vitesse-uni-app</dt>
+  <dd>uni-helper 明星模板,封装了文件路由、Pinia、UnoCSS、TS、ESLint 等。是 CLI 路线的<strong>推荐起步</strong>。</dd>
+</dl>
+
+<h2>运行时 / 平台</h2>
+
+<dl>
+  <dt>5+Runtime</dt>
+  <dd>DCloud 的原生能力引擎,提供 <code>plus.*</code> 命名空间(plus.io、plus.device、plus.runtime 等)。App 端专属,uni.* 的能力大部分从这里包装。</dd>
+
+  <dt>plus.*</dt>
+  <dd>5+Runtime 暴露给 JS 的原生 API。比 <code>uni.*</code> 更底层、平台性更强,部分能力只有它有。</dd>
+
+  <dt>原生插件 (native plugin)</dt>
+  <dd>用 Java/Kotlin/Swift/OC 写的功能模块,通过 <code>uni.requireNativePlugin</code> 在 JS 侧调用。</dd>
+
+  <dt>UTS (Uni TypeScript)</dt>
+  <dd>uni-app x 的语言。语法像 TS,编译到各端原生代码(Java/Kotlin/Swift/JS)。是 DCloud 2025 后的主推方向。</dd>
+</dl>
+
+<p class="nav">
+<a href="../lessons/0001-uniapp-compiler-mental-model.html">← L1 心智模型</a> ·
+<a href="../lessons/0012-perf-pitfalls-future.html">L12 总结</a> ·
+<a href="cross-platform-compatibility-matrix.html">跨端兼容速查表 →</a>
+</p>
+
+</body></html>

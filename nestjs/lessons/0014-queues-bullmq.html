@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0014 — 消息队列（BullMQ）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0014 · Phase 5 · Enterprise</div>
+  <h1>消息队列（BullMQ）：Producer / Consumer、Retry、DLQ、Scheduler</h1>
+  <p class="subtitle">把"5 秒同步任务"变成"100ms 异步 + 可靠后台处理"</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>为什么需要队列：解耦、削峰、异步</li>
+    <li>BullMQ vs RabbitMQ vs Kafka：选型一句话</li>
+    <li>BullMQ 在 NestJS 中接入</li>
+    <li>Producer / Consumer / Processor</li>
+    <li>Retry 策略与 DLQ</li>
+    <li>延迟任务与定时任务</li>
+  </ol>
+</div>
+
+<h2>1. 为什么需要队列</h2>
+
+<p>三类典型场景：</p>
+
+<ol>
+  <li><strong>解耦</strong>：下单成功后，发送邮件 / 短信 / 推荐重算 / 风控审计 —— 这些不该阻塞用户响应</li>
+  <li><strong>削峰</strong>：秒杀场景把"瞬时 10 万请求"摊到"队列后慢慢处理"</li>
+  <li><strong>重试</strong>：调用第三方 API 失败，需要 1s / 5s / 30s 后重试，且总次数有限</li>
+</ol>
+
+<h2>2. 选型一句话</h2>
+
+<table>
+  <thead><tr><th>队列</th><th>特征</th><th>推荐场景</th></tr></thead>
+  <tbody>
+    <tr><td>BullMQ（Redis）</td><td>轻量、JS 原生、延迟任务友好</td><td>NestJS 项目默认选择</td></tr>
+    <tr><td>RabbitMQ</td><td>协议标准、消息确认、路由灵活</td><td>多语言生态、强事务保证</td></tr>
+    <tr><td>Kafka</td><td>高吞吐、日志流、顺序保证</td><td>大数据量、事件溯源、跨系统总线</td></tr>
+    <tr><td>AWS SQS / GCP PubSub</td><td>托管服务、零运维</td><td>云上项目</td></tr>
+  </tbody>
+</table>
+
+<p>本课以 BullMQ 为主（NestJS 生态最贴）。</p>
+
+<h2>3. NestJS 接入</h2>
+
+<pre><code>// app.module.ts
+@Module({
+  imports: [
+    BullModule.forRoot({
+      connection: { host: 'redis', port: 6379 },
+    }),
+    BullModule.registerQueue({ name: 'email' }, { name: 'order' }),
+  ],
+})
+export class AppModule {}</code></pre>
+
+<h2>4. Producer：发任务</h2>
+
+<pre><code>@Injectable()
+export class OrdersService {
+  constructor(@InjectQueue('email') private readonly emailQueue: Queue) {}
+
+  async create(dto: CreateOrderDto) {
+    const order = await this.repo.save(dto);
+    // 立刻返回给用户，不等邮件
+    await this.emailQueue.add('welcome', { orderId: order.id, userId: order.userId });
+    return order;
+  }
+}</code></pre>
+
+<h2>5. Consumer / Processor：处理任务</h2>
+
+<pre><code>@Processor('email')
+export class EmailProcessor {
+  constructor(private readonly mailer: MailerService) {}
+
+  @Process('welcome')
+  async sendWelcomeEmail(job: Job&lt;{ orderId: string; userId: string }&gt;) {
+    const user = await this.users.findOne(job.data.userId);
+    await this.mailer.send(user.email, 'welcome', { orderId: job.data.orderId });
+  }
+}</code></pre>
+
+<p class="sidenote">Processor 是 worker 端。生产中常把 worker 拆成独立进程（甚至独立 deployment），<strong>用同一份代码、不同启动入口</strong>。详见 <a href="https://docs.nestjs.com/techniques/queues#separate-processes">官方文档</a>。</p>
+
+<h2>6. Retry 策略</h2>
+
+<pre><code>@Process({
+  name: 'welcome',
+  attempts: 5,                        // 最多重试 5 次
+  backoff: { type: 'exponential', delay: 1000 },  // 1s, 2s, 4s, 8s, 16s
+  removeOnComplete: { age: 86400 },   // 完成后 1 天清理
+  removeOnFail: false,                // 失败任务保留用于排查
+})
+async sendWelcomeEmail(job: Job) { /* ... */ }</code></pre>
+
+<h2>7. Dead Letter Queue（DLQ）</h2>
+
+<p>达到最大重试次数后，任务进入"死信"——不会再被自动处理。生产标准：</p>
+
+<ol>
+  <li>DLQ 单独 <code>name: 'email:dlq'</code> 队列</li>
+  <li>监听 <code>failed</code> 事件，把超额 job 转到 DLQ</li>
+  <li>DLQ 单独 Processor：要么人肉排查，要么简单的重放脚本</li>
+</ol>
+
+<pre><code>events.on('failed', async (job, err) =&gt; {
+  if (job.attemptsMade &gt;= job.opts.attempts!) {
+    await this.dlq.add('email-dlq', {
+      originalJob: job.data, error: err.message, failedAt: new Date(),
+    });
+  }
+});</code></pre>
+
+<h2>8. 延迟任务与定时任务</h2>
+
+<pre><code>// 30 分钟后执行
+await this.emailQueue.add('reminder', data, { delay: 30 * 60 * 1000 });
+
+// 每天凌晨 3 点执行（cron）
+@Cron(CronExpression.EVERY_DAY_AT_3AM)
+async dailyReport() { /* ... */ }
+
+// BullMQ Repeatable（队列定时器，更稳）
+await this.queue.add('cleanup', {}, {
+  repeat: { pattern: '0 3 * * *', tz: 'Asia/Shanghai' },
+});</code></pre>
+
+<p class="sidenote"><code>@nestjs/schedule</code> 的 <code>@Cron</code> 适合"应用级 cron"（在每个实例都会跑），BullMQ Repeatable 适合"集群中只跑一次"的 cron（leader 锁定）。多实例场景小心重复执行。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 想要 NestJS 项目里"默认选择"的队列是哪个？给一个英文词（驼峰式）。</p>
+  <p><strong>Q2</strong>. 任务重试到上限后进入的队列叫什么？给一个英文缩写（三个字母）。</p>
+  <p><strong>Q3</strong>. BullMQ 的指数退避配置在哪个字段？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>BullMQ</li>
+      <li>DLQ</li>
+      <li>backoff</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：把项目里"发邮件"这个调用从 Service 同步改成 enqueue 到 BullMQ，对比响应时间（应有 5-50x 提升）。</p>
+  <p><strong>动手 2</strong>：给 Processor 加 retry 策略，模拟第三方 API 失败 3 次后成功，验证 BullMQ 重试了正确的次数。</p>
+  <p><strong>动手 3</strong>：实现一个 DLQ —— 把失败任务从主队列转到 DLQ，写一个简单的"重放脚本"可手动重跑 DLQ 里所有 job。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/techniques/queues">官方 · Queues</a></li>
+  <li><a href="https://docs.bullmq.io">BullMQ 官方文档</a></li>
+  <li><a href="https://docs.nestjs.com/techniques/scheduling">官方 · Scheduling (@Cron)</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0015-microservices.html"><strong>0015</strong> · 微服务</a>，把"什么时候拆、怎么拆、用什么 transport"讲透。</p>
+<p class="nav">
+  <a href="0013-caching-redis.html">← 0013 · Caching</a>
+  <a href="0015-microservices.html">0015 · Microservices →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

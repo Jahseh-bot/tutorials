@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L5 · 条件编译——跨端代码的灵魂</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0005 · 技能 · 预计 11 分钟</p>
+
+<h1>条件编译——跨端代码的灵魂</h1>
+<p class="lede">如果你只能从这堂课带走一样东西,带走 <code>#ifdef</code>。它就是 uniapp 的"if 平台运行",是组织跨端代码唯一受官方支持的方式。</p>
+
+<h2>1. 是什么:C 风格预处理</h2>
+
+<pre><code>// #ifdef 平台名
+// 只有编译到该平台时,这段代码才被保留
+// #endif
+
+// #ifndef 平台名
+// 反过来,该平台不保留
+// #endif</code></pre>
+
+<p>这是<strong>编译期</strong>发生的——构建到小程序时,小程序专属代码外的所有分支在产物里<strong>根本不存在</strong>。所以你不用担心"运行时判断 if 平台"的成本,也不需要"动态 import"。</p>
+
+<h2>2. 平台值速查</h2>
+
+<table>
+  <tr><th>值</th><th>含义</th><th>典型用法</th></tr>
+  <tr><td><code>APP</code></td><td>App 端(vue 模式 + nvue)</td><td>"只在 App 里调原生模块"</td></tr>
+  <tr><td><code>APP-PLUS</code></td><td>App 端(老叫法,等价 <code>APP</code> vue)</td><td>兼容老代码</td></tr>
+  <tr><td><code>APP-PLUS-NVUE</code></td><td>App 端 nvue 页面</td><td>nvue 文件里写 JS</td></tr>
+  <tr><td><code>APP-ANDROID</code> / <code>APP-IOS</code> / <code>APP-HARMONY</code></td><td>按系统细分</td><td>权限差异、推送通道</td></tr>
+  <tr><td><code>H5</code></td><td>浏览器端</td><td>"H5 才有 DOM"</td></tr>
+  <tr><td><code>MP-WEIXIN</code></td><td>微信小程序</td><td>登录、支付</td></tr>
+  <tr><td><code>MP-ALIPAY</code> <code>MP-BAIDU</code> <code>MP-TOUTIAO</code> <code>MP-QQ</code> <code>MP-KUAISHOU</code> <code>MP-XHS</code> <code>MP-DINGTALK</code></td><td>其他小程序</td><td>各端特殊 API</td></tr>
+  <tr><td><code>MP</code></td><td>所有小程序的"父"值</td><td>"任何小程序都有 xxx"</td></tr>
+  <tr><td><code>MP-WEIXIN</code></td><td>微信(常用别名)</td><td>—</td></tr>
+</table>
+
+<p>完整列表见<a href="https://uniapp.dcloud.net.cn/tutorial/platform.html">条件编译官方文档</a>。</p>
+
+<h2>3. 三种使用位置</h2>
+
+<p>条件编译在 <strong>template / script / style</strong> 三处都能用:</p>
+
+<pre><code>&lt;template&gt;
+  &lt;view&gt;
+    &lt;view class="row"&gt;通用&lt;/view&gt;
+    &lt;!-- #ifdef MP-WEIXIN --&gt;
+    &lt;button open-type="share"&gt;微信分享&lt;/button&gt;
+    &lt;!-- #endif --&gt;
+    &lt;!-- #ifdef H5 --&gt;
+    &lt;button @click="copyLink"&gt;复制链接&lt;/button&gt;
+    &lt;!-- #endif --&gt;
+  &lt;/view&gt;
+&lt;/template&gt;
+
+&lt;script setup&gt;
+import { ref } from 'vue'
+const link = ref('')
+// #ifdef H5
+link.value = window.location.href
+// #endif
+// #ifdef MP-WEIXIN
+link.value = '/pages/detail/detail?id=42'
+// #endif
+&lt;/script&gt;
+
+&lt;style&gt;
+.row { padding: 20rpx; }
+/* #ifdef H5 */
+.row { cursor: pointer; }
+/* #endif */
+&lt;/style&gt;</code></pre>
+
+<h2>4. 实战模式</h2>
+
+<h3>4.1 API 差异处理</h3>
+
+<pre><code>// 分享:不同端不同实现
+function share(payload: { title: string; desc?: string }) {
+  // #ifdef MP-WEIXIN
+  uni.share({ provider: 'weixin', ...payload })
+  // #endif
+  // #ifdef APP-PLUS
+  uni.share({ provider: 'weixin', scene: 'WXSceneSession', ...payload })
+  // #endif
+  // #ifdef H5
+  navigator.clipboard.writeText(payload.title)  // 退化方案
+  // #endif
+}</code></pre>
+
+<h3>4.2 平台专属文件</h3>
+
+<p>不用条件编译,直接做平台分叉文件:</p>
+<ul>
+  <li><code>utils/share.mp-weixin.ts</code> —— 只在微信小程序构建里被引入</li>
+  <li><code>utils/share.h5.ts</code> —— 只在 H5 构建里被引入</li>
+  <li><code>utils/share.app.ts</code> —— 只在 App 构建里被引入</li>
+</ul>
+
+<p>配合条件 <code>import</code> 选用:</p>
+
+<pre><code>// #ifdef MP-WEIXIN
+import share from './share.mp-weixin'
+// #endif
+// #ifdef H5
+import share from './share.h5'
+// #endif
+// #ifdef APP-PLUS
+import share from './share.app'
+// #endif</code></pre>
+
+<blockquote><strong>经验</strong>:超过 3 处平台分支时,改用平台分叉文件而不是 <code>#ifdef</code> 满天飞,代码可读性高很多。</blockquote>
+
+<h2>5. 反模式:别用条件编译干这事</h2>
+
+<ul>
+  <li><span class="warn">❌</span> 用 <code>#ifdef</code> 写"两套不同 UI"——应该用组件 props 决定行为</li>
+  <li><span class="warn">❌</span> 在 style 里用条件编译写"半边屏幕 margin"——这是设计问题不是跨端问题</li>
+  <li><span class="warn">❌</span> 把"是否登录"判断写成 <code>#ifdef MP-WEIXIN</code>——这是<strong>运行时</strong>逻辑,跟编译期无关</li>
+  <li><span class="ok">✅</span> "这个 API 在这端不存在,我换条路"——这才是 <code>#ifdef</code> 的核心用途</li>
+</ul>
+
+<h2>6. 调试技巧</h2>
+
+<p>想知道"现在编到 H5,这段代码留下来了没"?看 <code>dist/dev/h5/</code> 里的产物,搜你写的标志字符串——不存在就对了。怀疑条件编译不生效,99% 是<strong>闭合标签错了</strong>(缺 <code>#endif</code> 或写错成 <code>#ifdef</code>)。</p>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li><code>#ifdef MP-WEIXIN</code> 内的代码,在 App 端构建产物里存在吗?</li>
+  <li>判断"用户是否登录"应该用 <code>#ifdef</code> 还是运行时?</li>
+  <li>同一个组件在 H5/小程序/APP 三端逻辑差异大,推荐用 <code>#ifdef</code> 还是平台分叉文件?</li>
+</ol>
+<p class="answer">1. 不存在,编译期就被剔除;2. 运行时(用户登录态跟平台无关);3. 平台分叉文件 + 条件 import,代码更清晰。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>条件编译最容易出错的是"我以为我在 MP-WEIXIN 里,结果 #endif 写错位置,把所有 H5 代码也吃掉了"。贴代码 + 报错 + 你构建的平台,能秒定位。</div>
+
+<p class="nav"><a href="0004-components-and-uni-api-namespace.html">← L4 组件与 API</a> · 下一节:<a href="0006-wechat-mini-program-mental-model.html">L6 微信小程序端心智模型</a></p>
+
+</body></html>

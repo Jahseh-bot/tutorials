@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0011 · shadcn/ui 实战 (Card / Dialog / Sonner / Command 在 Shelf 里)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #f0f0f0; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding: 6px 0 6px 28px; position: relative; }
+  .checklist li::before {
+    content: "☐"; position: absolute; left: 0; color: var(--accent);
+    font-size: 18px; line-height: 1;
+  }
+  .toc { background: #f1efea; padding: 14px 18px; border-radius: 6px; font-size: 14.5px; }
+  .toc ol { margin: 6px 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; background: #f1efea; border-radius: 6px; }
+  .compare h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  @media print {
+    body { font-size: 12pt; }
+    pre { font-size: 11px; }
+    .next, details, .footer { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0011 · shadcn/ui 实战</div>
+  <h1>shadcn/ui 在 Shelf 里:Card / Dialog / Sonner / Command</h1>
+  <div class="sub">把 Lesson 0010 的"仓库里有"变成"页面里跑起来"</div>
+</header>
+
+<nav class="toc">
+  <strong>本节路线</strong>
+  <ol>
+    <li>先把组件 add 进来</li>
+    <li><code>Card</code>:BookCard 改造</li>
+    <li><code>Input</code> / <code>Label</code> / <code>Textarea</code>:表单基础</li>
+    <li><code>Dialog</code>:新增书的弹窗</li>
+    <li>native form 模式提交(不用 RHF)</li>
+    <li><code>Sonner</code>:成功 / 失败的全局反馈</li>
+    <li><code>Tabs</code>:阅读页切换状态</li>
+    <li><code>Command</code>:⌘K 命令面板</li>
+    <li><code>Skeleton</code>:加载占位</li>
+    <li>组合实战:新增书完整流程</li>
+    <li>反模式</li>
+    <li>自测题</li>
+  </ol>
+</nav>
+
+<blockquote class="callout">
+  <p><strong>本课目标</strong>:Lesson 0010 仓库里有 button、有 theme,但页面里的交互仍然粗糙。这一课挨个实战:<strong>Card 包书卡 → Dialog 弹窗加书 → Sonner 给反馈 → Command 做 ⌘K 命令面板</strong>。整套 Shelf 的"能用" UI 就齐了。Lesson 0013 再升级为 React 19 Actions 的现代写法。</p>
+  <p><strong>说明</strong>:本课 <strong>不</strong> 引入 react-hook-form / zod —— 跟你约定的范围一致。Lesson 0013 的 React 19 Actions 是更现代的替代方案。</p>
+</blockquote>
+
+<h2>1. 先把组件 add 进来</h2>
+
+<pre><code>npx shadcn@latest add card input label textarea dialog \
+  select tabs sonner command skeleton separator badge avatar</code></pre>
+
+<p>会装这些依赖:</p>
+<table>
+  <tr><th>组件</th><th>依赖</th></tr>
+  <tr><td>Card</td><td>无</td></tr>
+  <tr><td>Input / Label / Textarea</td><td>无</td></tr>
+  <tr><td>Dialog</td><td><code>@radix-ui/react-dialog</code></td></tr>
+  <tr><td>Select</td><td><code>@radix-ui/react-select</code></td></tr>
+  <tr><td>Tabs</td><td><code>@radix-ui/react-tabs</code></td></tr>
+  <tr><td>Sonner</td><td><code>sonner</code></td></tr>
+  <tr><td>Command</td><td><code>cmdk</code></td></tr>
+  <tr><td>Skeleton / Separator / Badge / Avatar</td><td>无</td></tr>
+</table>
+
+<p>全部加起来 ~30KB gzipped,对比传统 UI 库的 200KB+ —— shadcn 模式的成本可见。</p>
+
+<h2>2. <code>Card</code>:BookCard 改造</h2>
+
+<h3>2.1 Card 的 API</h3>
+
+<p>Card 是 <strong>复合组件</strong>(compound),提供 6 个子件:</p>
+
+<pre><code>&lt;<span class="hl">Card</span>&gt;
+  &lt;<span class="hl">CardHeader</span>&gt;
+    &lt;<span class="hl">CardTitle</span>&gt;书名&lt;/CardTitle&gt;
+    &lt;<span class="hl">CardDescription</span>&gt;作者&lt;/CardDescription&gt;
+  &lt;/CardHeader&gt;
+  &lt;<span class="hl">CardContent</span>&gt;
+    正文内容
+  &lt;/CardContent&gt;
+  &lt;<span class="hl">CardFooter</span>&gt;
+    底部操作
+  &lt;/CardFooter&gt;
+&lt;/Card&gt;</code></pre>
+
+<p>每个子件对应一个 <code>&lt;div&gt;</code>,带合适的 padding / 字号。命名空间来自 Lesson 0004 学的 compound components 模式。</p>
+
+<h3>2.2 重写 BookCard</h3>
+
+<pre><code><span class="cmt">// src/features/books/BookCard.tsx</span>
+<span class="kw">import</span> { Link } <span class="kw">from</span> <span class="str">'react-router'</span>;
+<span class="kw">import</span> {
+  Card, CardHeader, CardTitle, CardDescription,
+  CardContent, CardFooter,
+} <span class="kw">from</span> <span class="str">'@/components/ui/card'</span>;
+<span class="kw">import</span> { Badge } <span class="kw">from</span> <span class="str">'@/components/ui/badge'</span>;
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+<span class="kw">import</span> { Avatar, AvatarFallback } <span class="kw">from</span> <span class="str">'@/components/ui/avatar'</span>;
+<span class="kw">import</span> type { Book } <span class="kw">from</span> <span class="str">'./types'</span>;
+
+<span class="kw">interface</span> <span class="ty">Props</span> { book: Book; }
+
+<span class="kw">export function</span> <span class="fn">BookCard</span>({ book }: Props) {
+  <span class="kw">return</span> (
+    &lt;Card className=<span class="str">"transition-shadow hover:shadow-md"</span>&gt;
+      &lt;CardHeader&gt;
+        &lt;div className=<span class="str">"flex items-start gap-3"</span>&gt;
+          &lt;Avatar&gt;
+            &lt;AvatarFallback className=<span class="str">"bg-brand-100 text-brand-700"</span>&gt;
+              {book.title.slice(<span class="num">0</span>, <span class="num">2</span>)}
+            &lt;/AvatarFallback&gt;
+          &lt;/Avatar&gt;
+          &lt;div className=<span class="str">"flex-1"</span>&gt;
+            &lt;CardTitle className=<span class="str">"line-clamp-1"</span>&gt;{book.title}&lt;/CardTitle&gt;
+            &lt;CardDescription&gt;{book.author}&lt;/CardDescription&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/CardHeader&gt;
+
+      &lt;CardContent className=<span class="str">"flex gap-2 text-xs text-muted-foreground"</span>&gt;
+        &lt;Badge variant=<span class="str">"secondary"</span>&gt;{book.status}&lt;/Badge&gt;
+        &lt;span&gt;{book.notes.length} 条笔记&lt;/span&gt;
+      &lt;/CardContent&gt;
+
+      &lt;CardFooter className=<span class="str">"justify-between gap-2"</span>&gt;
+        &lt;Button asChild variant=<span class="str">"ghost"</span> size=<span class="str">"sm"</span>&gt;
+          &lt;Link to={`/books/<span class="hl">${book.id}</span>`}&gt;查看&lt;/Link&gt;
+        &lt;/Button&gt;
+        &lt;Button size=<span class="str">"sm"</span>&gt;开始阅读&lt;/Button&gt;
+      &lt;/CardFooter&gt;
+    &lt;/Card&gt;
+  );
+}</code></pre>
+
+<p>几个细节:</p>
+<ul>
+  <li><code>line-clamp-1</code>:单行省略,防标题过长撑高卡片</li>
+  <li><code>AvatarFallback</code>:用书名前两个字符做占位,真实项目可换封面图</li>
+  <li><code>asChild</code> 让 <code>Link</code> 渲染为 ghost button 样式 —— Lesson 0010 的核心模式</li>
+</ul>
+
+<h2>3. <code>Input</code> / <code>Label</code> / <code>Textarea</code>:表单基础</h2>
+
+<h3>3.1 标准受控写法</h3>
+
+<pre><code><span class="kw">import</span> { Input } <span class="kw">from</span> <span class="str">'@/components/ui/input'</span>;
+<span class="kw">import</span> { Label } <span class="kw">from</span> <span class="str">'@/components/ui/label'</span>;
+<span class="kw">import</span> { Textarea } <span class="kw">from</span> <span class="str">'@/components/ui/textarea'</span>;
+
+&lt;div className=<span class="str">"grid gap-2"</span>&gt;
+  &lt;Label htmlFor=<span class="str">"title"</span>&gt;书名&lt;/Label&gt;
+  &lt;Input
+    id=<span class="str">"title"</span>
+    value={title}
+    onChange={(e) =&gt; <span class="fn">setTitle</span>(e.target.value)}
+    placeholder=<span class="str">"例如:Crafting Interpreters"</span>
+    required
+  /&gt;
+&lt;/div&gt;
+
+&lt;div className=<span class="str">"grid gap-2"</span>&gt;
+  &lt;Label htmlFor=<span class="str">"notes"</span>&gt;读书笔记&lt;/Label&gt;
+  &lt;Textarea
+    id=<span class="str">"notes"</span>
+    rows={<span class="num">5</span>}
+    value={notes}
+    onChange={(e) =&gt; <span class="fn">setNotes</span>(e.target.value)}
+  /&gt;
+&lt;/div&gt;</code></pre>
+
+<h3>3.2 几个无障碍要点</h3>
+
+<ul>
+  <li><strong><code>htmlFor</code> 必填</strong>:把 <code>Label</code> 和 <code>Input</code> 用 <code>id</code> 关联,屏幕阅读器才会读"书名,编辑框"</li>
+  <li><strong>不要用 <code>&lt;label&gt;包裹&gt;&lt;input&gt;</strong> 然后又 <code>htmlFor</code>:重复了</li>
+  <li><strong>placeholder 不是 label</strong>:占位符颜色对比度不够,屏幕阅读器会跳过 —— Label 不可省</li>
+</ul>
+
+<h3>3.3 受控 vs 非受控的取舍</h3>
+
+<p>Shelf 表单都很小(就几个字段),受控完全够用:</p>
+
+<table>
+  <tr><th>场景</th><th>写法</th><th>原因</th></tr>
+  <tr><td>1-5 个字段的对话框</td><td><code>useState</code> 受控</td><td>简单、能立刻看到值</td></tr>
+  <tr><td>10+ 字段、动态增减</td><td>useRef 非受控</td><td>避免大量 re-render</td></tr>
+  <tr><td>需要复杂校验 + 错误展示</td><td>react-hook-form(本课不引入)</td><td>免去重复 boilerplate</td></tr>
+  <tr><td>Lesson 0013 之后</td><td>React 19 Actions</td><td>原生 form + 自动 pending</td></tr>
+</table>
+
+<h2>4. <code>Dialog</code>:新增书的弹窗</h2>
+
+<h3>4.1 Radix Dialog 行为清单</h3>
+
+<p>Lesson 0010 说过 Radix 包办了行为。具体到 Dialog:</p>
+
+<ul>
+  <li>ESC 关闭</li>
+  <li>点遮罩关闭</li>
+  <li>打开时锁 body 滚动</li>
+  <li>焦点 trap(不会跑到背后的 LibraryPage)</li>
+  <li>关闭时焦点回到打开按钮</li>
+  <li><code>aria-modal</code> / <code>aria-labelledby</code> / <code>aria-describedby</code></li>
+</ul>
+
+<p>全部免费。你写的只是结构和样式。</p>
+
+<h3>4.2 完整 API</h3>
+
+<pre><code>&lt;<span class="hl">Dialog</span> open={open} onOpenChange={setOpen}&gt;
+  &lt;<span class="hl">DialogTrigger</span> asChild&gt;
+    &lt;Button&gt;+ 新增书&lt;/Button&gt;
+  &lt;/DialogTrigger&gt;
+  &lt;<span class="hl">DialogContent</span>&gt;
+    &lt;<span class="hl">DialogHeader</span>&gt;
+      &lt;<span class="hl">DialogTitle</span>&gt;新增一本书&lt;/DialogTitle&gt;
+      &lt;<span class="hl">DialogDescription</span>&gt;填好之后点击保存&lt;/DialogDescription&gt;
+    &lt;/DialogHeader&gt;
+
+    <span class="cmt">{/* 表单内容 */}</span>
+
+    &lt;<span class="hl">DialogFooter</span>&gt;
+      &lt;Button variant=<span class="str">"outline"</span> onClick={() =&gt; setOpen(<span class="kw">false</span>)}&gt;取消&lt;/Button&gt;
+      &lt;Button type=<span class="str">"submit"</span>&gt;保存&lt;/Button&gt;
+    &lt;/DialogFooter&gt;
+  &lt;/DialogContent&gt;
+&lt;/Dialog&gt;</code></pre>
+
+<h3>4.3 <code>open</code> + <code>onOpenChange</code> vs 完全受控</h3>
+
+<ul>
+  <li><strong>非受控</strong>:<code>&lt;DialogTrigger&gt;</code> 内部管状态,你拿不到外部引用 —— 简单但不能"提交后关闭"</li>
+  <li><strong>受控</strong>:<code>open</code> + <code>onOpenChange</code> 拿到 <code>useState</code> 里,提交成功后 <code>setOpen(false)</code> —— 推荐</li>
+</ul>
+
+<h3>4.4 用受控写完整的 AddBookDialog</h3>
+
+<pre><code><span class="cmt">// src/features/books/AddBookDialog.tsx</span>
+<span class="kw">import</span> { useState, type FormEvent } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} <span class="kw">from</span> <span class="str">'@/components/ui/dialog'</span>;
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+<span class="kw">import</span> { Input } <span class="kw">from</span> <span class="str">'@/components/ui/input'</span>;
+<span class="kw">import</span> { Label } <span class="kw">from</span> <span class="str">'@/components/ui/label'</span>;
+<span class="kw">import</span> { Textarea } <span class="kw">from</span> <span class="str">'@/components/ui/textarea'</span>;
+<span class="kw">import</span> { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } <span class="kw">from</span> <span class="str">'@/components/ui/select'</span>;
+<span class="kw">import</span> { useStore } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { toast } <span class="str">'sonner'</span>;
+
+<span class="kw">type</span> <span class="ty">Status</span> = <span class="str">'want'</span> | <span class="str">'reading'</span> | <span class="str">'finished'</span>;
+
+<span class="kw">const</span> statusLabels: Record&lt;Status, <span class="kw">string</span>&gt; = {
+  want: <span class="str">'想读'</span>,
+  reading: <span class="str">'在读'</span>,
+  finished: <span class="str">'读完'</span>,
+};
+
+<span class="kw">export function</span> <span class="fn">AddBookDialog</span>() {
+  <span class="kw">const</span> [open, setOpen] = <span class="fn">useState</span>(<span class="kw">false</span>);
+  <span class="kw">const</span> [title, setTitle] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [author, setAuthor] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [notes, setNotes] = <span class="fn">useState</span>(<span class="str">''</span>);
+  <span class="kw">const</span> [status, setStatus] = <span class="fn">useState</span>&lt;Status&gt;(<span class="str">'want'</span>);
+
+  <span class="kw">const</span> addBook = <span class="fn">useStore</span>((s) =&gt; s.addBook);
+
+  <span class="kw">const</span> <span class="fn">reset</span> = () =&gt; {
+    <span class="fn">setTitle</span>(<span class="str">''</span>);
+    <span class="fn">setAuthor</span>(<span class="str">''</span>);
+    <span class="fn">setNotes</span>(<span class="str">''</span>);
+    <span class="fn">setStatus</span>(<span class="str">'want'</span>);
+  };
+
+  <span class="kw">const</span> <span class="fn">handleSubmit</span> = (e: FormEvent) =&gt; {
+    e.<span class="fn">preventDefault</span>();
+    <span class="kw">if</span> (!title.<span class="fn">trim</span>()) <span class="kw">return</span>;
+
+    <span class="fn">addBook</span>({ title: title.<span class="fn">trim</span>(), author: author.<span class="fn">trim</span>(), notes, status });
+    <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已加入书架:</span><span class="hl">${title}</span><span class="str">`</span>);
+    <span class="fn">reset</span>();
+    <span class="fn">setOpen</span>(<span class="kw">false</span>);
+  };
+
+  <span class="kw">return</span> (
+    &lt;Dialog open={open} onOpenChange={setOpen}&gt;
+      &lt;DialogTrigger asChild&gt;
+        &lt;Button&gt;+ 新增书&lt;/Button&gt;
+      &lt;/DialogTrigger&gt;
+      &lt;DialogContent&gt;
+        &lt;form onSubmit={handleSubmit}&gt;
+          &lt;DialogHeader&gt;
+            &lt;DialogTitle&gt;新增一本书&lt;/DialogTitle&gt;
+            &lt;DialogDescription&gt;填好之后点击保存&lt;/DialogDescription&gt;
+          &lt;/DialogHeader&gt;
+
+          &lt;div className=<span class="str">"grid gap-4 py-4"</span>&gt;
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"title"</span>&gt;书名&lt;/Label&gt;
+              &lt;Input
+                id=<span class="str">"title"</span>
+                value={title}
+                onChange={(e) =&gt; <span class="fn">setTitle</span>(e.target.value)}
+                placeholder=<span class="str">"Crafting Interpreters"</span>
+                autoFocus
+                required
+              /&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"author"</span>&gt;作者&lt;/Label&gt;
+              &lt;Input
+                id=<span class="str">"author"</span>
+                value={author}
+                onChange={(e) =&gt; <span class="fn">setAuthor</span>(e.target.value)}
+                placeholder=<span class="str">"Robert Nystrom"</span>
+              /&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"status"</span>&gt;状态&lt;/Label&gt;
+              &lt;Select value={status} onValueChange={(v) =&gt; <span class="fn">setStatus</span>(v <span class="kw">as</span> Status)}&gt;
+                &lt;SelectTrigger id=<span class="str">"status"</span>&gt;
+                  &lt;SelectValue /&gt;
+                &lt;/SelectTrigger&gt;
+                &lt;SelectContent&gt;
+                  {Object.<span class="fn">entries</span>(statusLabels).<span class="fn">map</span>(([v, l]) =&gt; (
+                    &lt;SelectItem key={v} value={v}&gt;{l}&lt;/SelectItem&gt;
+                  ))}
+                &lt;/SelectContent&gt;
+              &lt;/Select&gt;
+            &lt;/div&gt;
+
+            &lt;div className=<span class="str">"grid gap-2"</span>&gt;
+              &lt;Label htmlFor=<span class="str">"notes"</span>&gt;初始笔记(可选)&lt;/Label&gt;
+              &lt;Textarea
+                id=<span class="str">"notes"</span>
+                rows={<span class="num">3</span>}
+                value={notes}
+                onChange={(e) =&gt; <span class="fn">setNotes</span>(e.target.value)}
+                placeholder=<span class="str">"为什么想读 / 入手渠道 / 期待..."</span>
+              /&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+
+          &lt;DialogFooter&gt;
+            &lt;Button type=<span class="str">"button"</span> variant=<span class="str">"outline"</span> onClick={() =&gt; <span class="fn">setOpen</span>(<span class="kw">false</span>)}&gt;
+              取消
+            &lt;/Button&gt;
+            &lt;Button type=<span class="str">"submit"</span>&gt;保存&lt;/Button&gt;
+          &lt;/DialogFooter&gt;
+        &lt;/form&gt;
+      &lt;/DialogContent&gt;
+    &lt;/Dialog&gt;
+  );
+}</code></pre>
+
+<p>关键点:</p>
+<ul>
+  <li>整个 Dialog <strong>外面没有 Portal</strong> —— Radix Dialog 内部已经 <code>createPortal</code>(Lesson 0005 学的)</li>
+  <li><code>onSubmit</code> 而不是 <code>onClick</code>:支持按 Enter 提交</li>
+  <li><code>type="button"</code> 写在取消按钮上,否则默认是 <code>submit</code>,点取消会触发表单</li>
+  <li><code>autoFocus</code>:打开时焦点在书名输入框(配合 Radix 的 focus trap)</li>
+  <li><code>toast.success(...)</code>:第 6 节</li>
+  <li><code>reset()</code> 在关闭前清空状态 —— 否则下次打开还是上次的数据</li>
+</ul>
+
+<blockquote class="callout warn">
+  <p><strong>Dialog 在 form 之外 / 之内</strong>:把 <code>&lt;form&gt;</code> 放在 <code>DialogContent</code> <strong>里面</strong>。如果 form 在外面,提交时 Dialog 已经关掉了,POST 流程和 unmount 竞态;放在里面更可控。</p>
+</blockquote>
+
+<h2>5. native form 模式提交(不用 RHF)</h2>
+
+<p>Shelf 范围里我们不引入 react-hook-form。改用 native <code>&lt;form&gt;</code> + <code>useState</code>:</p>
+
+<pre><code><span class="kw">const</span> [title, setTitle] = <span class="fn">useState</span>(<span class="str">''</span>);
+<span class="kw">const</span> [author, setAuthor] = <span class="fn">useState</span>(<span class="str">''</span>);
+
+&lt;form onSubmit={(e) =&gt; {
+  e.<span class="fn">preventDefault</span>();
+  <span class="cmt">// 拿到所有受控值,提交</span>
+  <span class="fn">addBook</span>({ title, author });
+}}&gt;
+  ...
+&lt;/form&gt;</code></pre>
+
+<p>这种方式:</p>
+<ul>
+  <li>✓ 简单、零依赖、阅读成本低</li>
+  <li>✓ 用浏览器原生 HTML5 校验(<code>required</code>、<code>type="email"</code>、<code>pattern</code>)</li>
+  <li>✗ 字段多了 state 噪声大(每个字段一个 useState)</li>
+  <li>✗ 校验逻辑要自己写(空、长度、格式)</li>
+  <li>✗ 提交时拿不到"哪个字段错了"的细粒度反馈</li>
+</ul>
+
+<p>Lesson 0013 会用 React 19 Actions 升级掉这套写法 —— <strong>受控 + pending 自动 + 内联错误</strong> 一步到位。</p>
+
+<h2>6. <code>Sonner</code>:成功 / 失败的全局反馈</h2>
+
+<h3>6.1 装上 Toaster</h3>
+
+<p>Sonner 是"toast 库"。shadcn 提供了一个简单包装:</p>
+
+<pre><code><span class="cmt">// src/main.tsx</span>
+<span class="kw">import</span> { Toaster } <span class="kw">from</span> <span class="str">'@/components/ui/sonner'</span>;
+
+&lt;ThemeProvider&gt;
+  &lt;RouterProvider router={router} /&gt;
+  <span class="hl">&lt;Toaster /&gt;</span>
+&lt;/ThemeProvider&gt;</code></pre>
+
+<p><code>&lt;Toaster /&gt;</code> 是 Sonner 的根 —— 它在 body 末尾渲染一个 portal,所有 toast 都进那里。<strong>挂一次</strong>就够,不需要每个页面都挂。</p>
+
+<h3>6.2 四种基本调用</h3>
+
+<pre><code><span class="kw">import</span> { toast } <span class="kw">from</span> <span class="str">'sonner'</span>;
+
+<span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">'书已加入'</span>);
+<span class="fn">toast</span>.<span class="fn">error</span>(<span class="str">'保存失败'</span>);
+<span class="fn">toast</span>.<span class="fn">info</span>(<span class="str">'正在同步...'</span>);
+<span class="fn">toast</span>.<span class="fn">warning</span>(<span class="str">'笔记长度超过 1000 字'</span>);</code></pre>
+
+<h3>6.3 Promise 版本(异步操作反馈)</h3>
+
+<p>Shelf 没有服务端,但本模式很值得记:</p>
+
+<pre><code><span class="fn">toast</span>.<span class="fn">promise</span>(
+  <span class="fn">saveToCloud</span>(),
+  {
+    loading: <span class="str">'保存中...'</span>,
+    success: <span class="str">'已同步到云端'</span>,
+    error: <span class="str">'保存失败,请重试'</span>,
+  }
+);</code></pre>
+
+<p>Sonner 自动管理 loading → success/error 的过渡,你不用写 setTimeout / setState。</p>
+
+<h3>6.4 带 action 的 toast</h3>
+
+<pre><code><span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">'已删除《Crafting Interpreters》'</span>, {
+  description: <span class="str">'操作可撤销'</span>,
+  action: {
+    label: <span class="str">'撤销'</span>,
+    onClick: () =&gt; <span class="fn">restoreBook</span>(id),
+  },
+});</code></pre>
+
+<h3>6.5 Sonner 的暗色模式</h3>
+
+<p>Toaster 自动读 <code>&lt;html&gt;</code> 上的 <code>dark</code> class —— Lesson 0009-0010 的 ThemeProvider 已经处理,你什么都不用做。</p>
+
+<blockquote class="callout tip">
+  <p><strong>toast 礼仪</strong>:toast 是"通知",不是"反馈主战场"。该用 Dialog 确认的就用 Dialog,该 inline 显示错误的就 inline。toast 适合"操作完成,后台静默发生"的成功通知,以及"出错了,但页面没崩"的错误通知。</p>
+</blockquote>
+
+<h2>7. <code>Tabs</code>:阅读页切换状态</h2>
+
+<h3>7.1 三个状态切换</h3>
+
+<p>Shelf 的 <code>/reading</code> 页面:想读 / 在读 / 读完。</p>
+
+<pre><code><span class="kw">import</span> { Tabs, TabsContent, TabsList, TabsTrigger } <span class="kw">from</span> <span class="str">'@/components/ui/tabs'</span>;
+
+&lt;<span class="hl">Tabs</span> defaultValue=<span class="str">"reading"</span>&gt;
+  &lt;<span class="hl">TabsList</span>&gt;
+    &lt;<span class="hl">TabsTrigger</span> value=<span class="str">"want"</span>&gt;想读 ({wantBooks.length})&lt;/TabsTrigger&gt;
+    &lt;<span class="hl">TabsTrigger</span> value=<span class="str">"reading"</span>&gt;在读 ({readingBooks.length})&lt;/TabsTrigger&gt;
+    &lt;<span class="hl">TabsTrigger</span> value=<span class="str">"finished"</span>&gt;读完 ({finishedBooks.length})&lt;/TabsTrigger&gt;
+  &lt;/TabsList&gt;
+
+  &lt;<span class="hl">TabsContent</span> value=<span class="str">"want"</span>&gt;
+    &lt;BookGrid books={wantBooks} /&gt;
+  &lt;/TabsContent&gt;
+  &lt;<span class="hl">TabsContent</span> value=<span class="str">"reading"</span>&gt;
+    &lt;BookGrid books={readingBooks} /&gt;
+  &lt;/TabsContent&gt;
+  &lt;<span class="hl">TabsContent</span> value=<span class="str">"finished"</span>&gt;
+    &lt;BookGrid books={finishedBooks} /&gt;
+  &lt;/TabsContent&gt;
+&lt;/Tabs&gt;</code></pre>
+
+<h3>7.2 受控 Tabs(配合 URL)</h3>
+
+<p>想让 tab 状态进 URL(可分享 / 可后退),用受控 + <code>useSearchParams</code>:</p>
+
+<pre><code><span class="kw">import</span> { useSearchParams, useNavigate } <span class="kw">from</span> <span class="str">'react-router'</span>;
+
+<span class="kw">function</span> <span class="fn">ReadingPage</span>() {
+  <span class="kw">const</span> [params, setParams] = <span class="fn">useSearchParams</span>();
+  <span class="kw">const</span> tab = params.<span class="fn">get</span>(<span class="str">'tab'</span>) ?? <span class="str">'reading'</span>;
+
+  <span class="kw">return</span> (
+    &lt;Tabs
+      <span class="hl">value</span>={tab}
+      onValueChange={(v) =&gt; {
+        <span class="fn">setParams</span>({ tab: v });
+      }}
+    &gt;
+      ...
+    &lt;/Tabs&gt;
+  );
+}</code></pre>
+
+<p>现在 <code>/reading?tab=finished</code> 是合法 URL,刷新保留状态,可以分享给朋友。</p>
+
+<blockquote class="callout">
+  <p><strong>判断标准</strong>:"tab 状态值得进 URL 吗?"—— 如果用户可能刷新 / 分享 / 后退到某个 tab,值得。否则用 <code>defaultValue</code> 就行。</p>
+</blockquote>
+
+<h2>8. <code>Command</code>:⌘K 命令面板</h2>
+
+<h3>8.1 安装 cmdk</h3>
+
+<p>shadcn <code>command</code> 组件基于 <a href="https://cmdk.paco.me/">cmdk</a>。组件 API:</p>
+
+<pre><code>&lt;<span class="hl">CommandDialog</span> open={open} onOpenChange={setOpen}&gt;
+  &lt;<span class="hl">CommandInput</span> placeholder=<span class="str">"搜索书或命令..."</span> /&gt;
+  &lt;<span class="hl">CommandList</span>&gt;
+    &lt;<span class="hl">CommandEmpty</span>&gt;未找到结果&lt;/CommandEmpty&gt;
+    &lt;<span class="hl">CommandGroup</span> heading=<span class="str">"书籍"</span>&gt;
+      {books.<span class="fn">map</span>((b) =&gt; (
+        &lt;<span class="hl">CommandItem</span>
+          key={b.id}
+          value={b.title}
+          onSelect={() =&gt; {
+            <span class="fn">navigate</span>(`/books/<span class="hl">${b.id}</span>`);
+            <span class="fn">setOpen</span>(<span class="kw">false</span>);
+          }}
+        &gt;
+          {b.title}
+        &lt;/CommandItem&gt;
+      ))}
+    &lt;/CommandGroup&gt;
+    &lt;<span class="hl">CommandGroup</span> heading=<span class="str">"操作"</span>&gt;
+      &lt;<span class="hl">CommandItem</span> onSelect={() =&gt; <span class="fn">navigate</span>(<span class="str">'/books/new'</span>)}&gt;
+        + 新增书
+      &lt;/CommandItem&gt;
+      &lt;<span class="hl">CommandItem</span> onSelect={() =&gt; <span class="fn">setTheme</span>(<span class="str">'dark'</span>)}&gt;
+        切换到深色
+      &lt;/CommandItem&gt;
+    &lt;/CommandGroup&gt;
+  &lt;/CommandList&gt;
+&lt;/CommandDialog&gt;</code></pre>
+
+<h3>8.2 ⌘K 全局快捷键</h3>
+
+<pre><code><span class="cmt">// src/components/CommandPalette.tsx</span>
+<span class="kw">import</span> { useEffect, useState } <span class="kw">from</span> <span class="str">'react'</span>;
+
+<span class="kw">export function</span> <span class="fn">CommandPalette</span>() {
+  <span class="kw">const</span> [open, setOpen] = <span class="fn">useState</span>(<span class="kw">false</span>);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> <span class="fn">down</span> = (e: KeyboardEvent) =&gt; {
+      <span class="kw">if</span> (e.key === <span class="str">'k'</span> &amp;&amp; (e.metaKey || e.ctrlKey)) {
+        e.<span class="fn">preventDefault</span>();
+        <span class="fn">setOpen</span>((v) =&gt; !v);
+      }
+    };
+    document.<span class="fn">addEventListener</span>(<span class="str">'keydown'</span>, down);
+    <span class="kw">return</span> () =&gt; document.<span class="fn">removeEventListener</span>(<span class="str">'keydown'</span>, down);
+  }, []);
+
+  <span class="kw">return</span> (
+    <span class="hl">&lt;&gt;</span>
+      <span class="cmt">{/* 触发按钮(可选,放导航栏)</span>
+      <span class="cmt">  &lt;Button variant="outline" size="sm" onClick={() =&gt; setOpen(true)}&gt;</span>
+      <span class="cmt">    🔍 搜索... ⌘K</span>
+      <span class="cmt">  &lt;/Button&gt;*/}</span>
+      &lt;<span class="hl">CommandPaletteContent</span> open={open} onOpenChange={setOpen} /&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<p>几个细节:</p>
+<ul>
+  <li><strong>macOS 用 ⌘(metaKey),Windows/Linux 用 Ctrl(ctrlKey)</strong>,两者都监听</li>
+  <li><code>e.preventDefault()</code>:防止触发浏览器默认的 ⌘K(聚焦地址栏)</li>
+  <li><strong>toggle</strong>(<code>setOpen(v =&gt; !v)</code>)而不是 <code>setOpen(true)</code>:再按一次 ⌘K 关闭</li>
+</ul>
+
+<h3>8.3 CommandItem 的 <code>value</code> 是搜索关键字</h3>
+
+<p>cmdk 自动用 <code>value</code> 做 fuzzy match。如果你想同时匹配标题和作者,可以用 <code>keywords</code> 数组:</p>
+
+<pre><code>&lt;CommandItem
+  value={book.title}
+  <span class="hl">keywords</span>={[book.author, book.tags.<span class="fn">join</span>(<span class="str">' '</span>)]}
+  onSelect={...}
+&gt;</code></pre>
+
+<h3>8.4 性能:大列表</h3>
+
+<p>几千本书时,每次输入都 fuzzy match 全列表可能卡。cmdk 内置虚拟滚动,几百本以内不用担心,几千本也可以,但 <strong>不要上万</strong>。如果你的列表会无限增长,加一个"先 fetch 100 个"的 lazy loading。</p>
+
+<h2>9. <code>Skeleton</code>:加载占位</h2>
+
+<p>Shelf 是本地数据,加载延迟几乎为 0,Skeleton 用得不多。但写一下,因为 Lesson 0012(并发)和异步 loader 会用到:</p>
+
+<pre><code><span class="kw">import</span> { Skeleton } <span class="kw">from</span> <span class="str">'@/components/ui/skeleton'</span>;
+
+<span class="cmt">// 加载中的 BookCard 占位</span>
+&lt;Card&gt;
+  &lt;CardHeader&gt;
+    &lt;div className=<span class="str">"flex items-start gap-3"</span>&gt;
+      &lt;Skeleton className=<span class="str">"size-10 rounded-full"</span> /&gt;
+      &lt;div className=<span class="str">"flex-1 space-y-2"</span>&gt;
+        &lt;Skeleton className=<span class="str">"h-5 w-3/4"</span> /&gt;
+        &lt;Skeleton className=<span class="str">"h-4 w-1/2"</span> /&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/CardHeader&gt;
+  &lt;CardContent&gt;
+    &lt;Skeleton className=<span class="str">"h-4 w-full"</span> /&gt;
+  &lt;/CardContent&gt;
+&lt;/Card&gt;</code></pre>
+
+<p>Skeleton 是个简单的 <code>&lt;div&gt;</code> 带 <code>animate-pulse</code>,目的是 <strong>占住布局</strong> —— 防止加载完后内容高度跳动。</p>
+
+<h2>10. 组合实战:新增书完整流程</h2>
+
+<p>把所有片段组合在一起:</p>
+
+<pre><code><span class="cmt">// src/features/library/LibraryPage.tsx</span>
+<span class="kw">import</span> { Link } <span class="kw">from</span> <span class="str">'react-router'</span>;
+<span class="kw">import</span> { useBooks } <span class="kw">from</span> <span class="str">'@/features/store'</span>;
+<span class="kw">import</span> { BookCard } <span class="kw">from</span> <span class="str">'../books/BookCard'</span>;
+<span class="kw">import</span> { AddBookDialog } <span class="kw">from</span> <span class="str">'../books/AddBookDialog'</span>;
+<span class="kw">import</span> { Button } <span class="kw">from</span> <span class="str">'@/components/ui/button'</span>;
+<span class="kw">import</span> { Input } <span class="kw">from</span> <span class="str">'@/components/ui/input'</span>;
+
+<span class="kw">export function</span> <span class="fn">LibraryPage</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBooks</span>();
+
+  <span class="kw">return</span> (
+    &lt;div className=<span class="str">"mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"</span>&gt;
+      &lt;header className=<span class="str">"mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"</span>&gt;
+        &lt;div&gt;
+          &lt;h1 className=<span class="str">"text-3xl font-bold tracking-tight"</span>&gt;我的书架&lt;/h1&gt;
+          &lt;p className=<span class="str">"mt-2 text-sm text-muted-foreground"</span>&gt;共 {books.length} 本&lt;/p&gt;
+        &lt;/div&gt;
+        &lt;div className=<span class="str">"flex gap-2"</span>&gt;
+          &lt;Input placeholder=<span class="str">"搜索书名..."</span> className=<span class="str">"w-48"</span> /&gt;
+          <span class="hl">&lt;AddBookDialog /&gt;</span>
+        &lt;/div&gt;
+      &lt;/header&gt;
+
+      {books.length === <span class="num">0</span> ? (
+        &lt;div className=<span class="str">"rounded-lg border-2 border-dashed border-muted p-12 text-center"</span>&gt;
+          &lt;p className=<span class="str">"text-muted-foreground"</span>&gt;书架空空如也&lt;/p&gt;
+          &lt;p className=<span class="str">"mt-2 text-sm text-muted-foreground"</span>&gt;点击右上角加第一本&lt;/p&gt;
+        &lt;/div&gt;
+      ) : (
+        &lt;div className=<span class="str">"grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"</span>&gt;
+          {books.<span class="fn">map</span>((book) =&gt; (
+            &lt;BookCard key={book.id} book={book} /&gt;
+          ))}
+        &lt;/div&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<p>新增书流程:</p>
+<ol>
+  <li>点 <code>&lt;AddBookDialog /&gt;</code> 触发按钮 → Dialog 打开</li>
+  <li>填表 → 按 Enter 或点"保存" → <code>handleSubmit</code> 跑</li>
+  <li><code>addBook()</code> 写入 Zustand</li>
+  <li><code>toast.success()</code> 弹反馈</li>
+  <li>Dialog 关闭 + 表单清空</li>
+  <li>Zustand 通知 LibraryPage 重渲染 → 新书出现在网格</li>
+</ol>
+
+<h2>11. 反模式</h2>
+
+<blockquote class="callout danger">
+  <p><strong>1. Dialog 里塞整页</strong></p>
+  <p>Dialog 是 <strong>短暂任务</strong>的容器(填表、确认、详情预览)。如果内容超过 5-7 个字段或需要滚动很多,考虑用 <strong>Drawer(侧滑)或独立页面</strong>(React Router 的子路由)。Dialog 超过屏幕高度,Radix 会滚动内容但体验糟糕。</p>
+</blockquote>
+
+<blockquote class="callout danger">
+  <p><strong>2. 用 native alert / confirm / prompt</strong></p>
+  <pre><code><span class="cmt">// ❌ 阻断、阻塞、丑、不能自定义样式</span>
+<span class="fn">alert</span>(<span class="str">'确认删除?'</span>);
+<span class="kw">if</span> (!<span class="fn">confirm</span>(<span class="str">'删除?'</span>)) <span class="kw">return</span>;
+
+<span class="cmt">// ✅ 用 Dialog 做确认</span>
+&lt;AlertDialog&gt;
+  &lt;AlertDialogTrigger asChild&gt;&lt;Button variant=<span class="str">"destructive"</span>&gt;删除&lt;/Button&gt;&lt;/AlertDialogTrigger&gt;
+  &lt;AlertDialogContent&gt;
+    &lt;AlertDialogTitle&gt;确认删除?&lt;/AlertDialogTitle&gt;
+    &lt;AlertDialogDescription&gt;此操作不可撤销&lt;/AlertDialogDescription&gt;
+    &lt;AlertDialogFooter&gt;
+      &lt;AlertDialogCancel&gt;取消&lt;/AlertDialogCancel&gt;
+      &lt;AlertDialogAction onClick={onDelete}&gt;删除&lt;/AlertDialogAction&gt;
+    &lt;/AlertDialogFooter&gt;
+  &lt;/AlertDialogContent&gt;
+&lt;/AlertDialog&gt;</code></pre>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>3. Toast 滥用做"操作确认"</strong></p>
+  <p>"删除了一本书" → toast 短暂闪过 → 用户没看到 → 找不到 → 怀疑 bug。<strong>删除 / 不可逆操作</strong>用 AlertDialog 二次确认。Toast 留给"操作成功 + 用户不需要立刻回应"的通知。</p>
+</blockquote>
+
+<blockquote class="callout warn">
+  <p><strong>4. 受控 Tabs 不进 URL</strong></p>
+  <p>"为什么我刷新 / 分享 / 后退会丢失 tab 状态?"—— 因为你用了 <code>defaultValue</code> 而不是 <code>value</code> + URL search params。本课 7.2 节给了完整代码。</p>
+</blockquote>
+
+<h2>12. 自测题</h2>
+
+<details>
+  <summary><strong>Q1</strong> · 为什么 shadcn Dialog 不需要写 <code>createPortal</code> 也能渲染到 body 末尾?怎么做到的?</summary>
+  <p>Radix Dialog 内部用了 <code>createPortal</code>(Lesson 0005 学的),把 Dialog.Content / Dialog.Overlay 都 portal 到 <code>document.body</code> 下。所以你的 JSX 里 DialogContent 写在哪儿都行,实际渲染到 body 末尾,自然脱离父级 stacking context、不会被子元素的 <code>overflow: hidden</code> 裁切。</p>
+</details>
+
+<details>
+  <summary><strong>Q2</strong> · 一个 Dialog 里有两个按钮,"取消"和"保存"。如果不写 <code>type="button"</code> 在取消按钮上,会发生什么?</summary>
+  <p>"取消"按钮默认 <code>type="submit"</code>(因为在 <code>&lt;form&gt;</code> 内),点击会触发表单提交 + 刷新页面。修复:给取消按钮显式写 <code>type="button"</code>。<strong>Dialog 里所有非提交按钮都应该有 <code>type="button"</code></strong>。Lesson 0010 的 Button 组件已经默认 <code>type="button"</code>,但 Lesson 0009 手写的版本没有 —— 这是它和 shadcn Button 的差异之一。</p>
+</details>
+
+<details>
+  <summary><strong>Q3</strong> · ⌘K 命令面板的快捷键监听应该挂在 <code>document</code> 还是某个 <code>&lt;div&gt;</code>?为什么?</summary>
+  <p><code>document</code>。快捷键是 <strong>全局</strong> 行为 —— 用户在任何页面、任何输入框都可能按 ⌘K。挂在局部 div 上,焦点不在那个 div 时就监听不到。<strong>但</strong>要注意:用户在输入框里按 ⌘K 时(比如想用浏览器的全选),应该依然触发命令面板 —— 但如果用户输入小写 k,不应该被吞掉。所以监听 <code>(metaKey || ctrlKey) &amp;&amp; key === 'k'</code>,而不是 <code>keydown</code> 任意 k。</p>
+</details>
+
+<details>
+  <summary><strong>Q4</strong> · Tabs 组件用 <code>defaultValue</code> 还是 <code>value + onValueChange</code>?判断标准是什么?</strong></summary>
+  <p>看 tab 状态要不要进 URL。<br>
+  - <strong>只在本组件记忆</strong> → <code>defaultValue</code>,简单<br>
+  - <strong>可分享 / 可刷新保留 / 可后退</strong> → <code>value + onValueChange</code> + <code>useSearchParams</code><br>
+  Shelf 的"想读 / 在读 / 读完"切换值得进 URL(用户可能分享"我在读这 3 本"给朋友),所以用受控。</p>
+</details>
+
+<details>
+  <summary><strong>Q5</strong> · Sonner 和原 Toaster(老的 shadcn toast)的核心区别是什么?为什么 shadcn 默认换成了 Sonner?</summary>
+  <p>核心区别:<strong>Promise 集成</strong>(<code>toast.promise(saveFn, { loading, success, error })</code>)和<strong>更好的堆叠与动效</strong>(Sonner 来自独立库 emilkowal/sonner,在底部堆叠、自动消失、键盘可关闭)。老 Toaster 写起来更繁琐(<code>toast({ title, description })</code> 一个对象)、Promise 集成要自己写。Sonner 一行调用更符合现在 React 19 的"actions"风格。</p>
+</details>
+
+<h2>13. 完成清单</h2>
+
+<ul class="checklist">
+  <li><code>npx shadcn@latest add card input label textarea dialog select tabs sonner command skeleton</code></li>
+  <li>用 <code>Card</code> 重写 <code>BookCard</code>(包含 Badge / Avatar)</li>
+  <li>写 <code>AddBookDialog</code>:<code>Dialog</code> + 受控表单 + <code>Select</code> + <code>Textarea</code> + <code>toast.success</code></li>
+  <li>把 Dialog 接到 <code>LibraryPage</code> 的"新增书"按钮上</li>
+  <li>挂 <code>&lt;Toaster /&gt;</code> 到 <code>main.tsx</code></li>
+  <li>写 <code>ReadingPage</code> 用 <code>Tabs</code> 切三个状态(<code>value</code> + URL search params)</li>
+  <li>写 <code>CommandPalette</code>:⌘K 全局监听 + 搜索 books + 切换主题</li>
+  <li>在 <code>BookEditPage</code> 用 Skeleton 做加载占位(等 Lesson 0012 Suspense 联动)</li>
+  <li>读一遍 Dialog 源码,确认 Radix 的 focus trap / ESC 关闭正常工作</li>
+  <li>手动测键盘:Tab / Shift+Tab / ESC / Enter</li>
+</ul>
+
+<blockquote class="callout">
+  <p><strong>下一步</strong>:Lesson 0012 进入 React 19 的并发世界 —— <code>useTransition</code> + <code>useDeferredValue</code> + Suspense,从"全部同步渲染"过渡到"可以等待、不阻塞、可中断"的现代模型。Shelf 的搜索框 / 过滤会立刻受益。</p>
+</blockquote>
+
+<div class="footer">
+  <p>
+    ← <a href="./0010-shadcn-init.html">Lesson 0010 · shadcn/ui 原理</a>
+    ·
+    <a href="./0001-shelf-scaffold.html">课程目录</a>
+    ·
+    <a href="./0012-concurrent-react.html">Lesson 0012 · Suspense / useTransition / useDeferredValue →</a>
+  </p>
+  <p>引用:<a href="https://ui.shadcn.com/docs/components/card">shadcn Card</a> · <a href="https://ui.shadcn.com/docs/components/dialog">shadcn Dialog</a> · <a href="https://ui.shadcn.com/docs/components/command">shadcn Command</a> · <a href="https://sonner.emilkowal.ski/">Sonner</a></p>
+</div>
+
+<div class="next">
+  <h3>继续选项</h3>
+  <p>打开下一课:</p>
+  <pre><code>open <span class="hl">/Users/curveslink/workspace/tutorials/react/lessons/0012-concurrent-react.html</span></code></pre>
+  <p>或者告诉我:</p>
+  <ul>
+    <li><strong>"继续"</strong> —— 我写 Lesson 0012(并发 React:Suspense / useTransition / useDeferredValue)</li>
+    <li><strong>"我想看表单迁移到 Actions"</strong> —— 提前 Lesson 0013,把 AddBookDialog 重写成 React 19 Actions 形态</li>
+    <li><strong>"我想看 ⌘K 完整版"</strong> —— 加最近访问的书 / 模糊匹配 / 上下方向键导航</li>
+  </ul>
+</div>
+
+</article>
+</body>
+</html>

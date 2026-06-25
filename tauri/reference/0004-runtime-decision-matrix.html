@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>跨端选择矩阵</title><style>
+  :root {
+    color-scheme: light;
+    --ink: #172026;
+    --muted: #5a6670;
+    --line: #d9e0e6;
+    --paper: #fffdf8;
+    --band: #eef6f2;
+    --accent: #0f766e;
+    --code: #f4f7f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+  nav { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
+  h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: 0; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lede { margin: 0 0 28px; max-width: 760px; color: var(--muted); font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); margin: 16px 0 26px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  th { background: var(--band); font-size: 13px; text-transform: uppercase; color: #2a4b47; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  code { background: var(--code); padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .94em; }
+  .rule { margin-top: 28px; padding: 18px 20px; border-left: 4px solid var(--accent); background: var(--band); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) { main { padding: 32px 16px 56px; } h1 { font-size: 28px; } }
+  @media print { body { background: white; } main { padding: 24px; } nav { display: none; } a { color: black; text-decoration: none; } }
+</style></head>
+<body><main><nav><a href="../index.html">课程目录</a></nav><h1>跨端选择矩阵</h1><p class="lede">用需求推技术，不用技术推需求。</p>
+<table><thead><tr><th>需求信号</th><th>优先考虑</th><th>理由</th></tr></thead><tbody>
+<tr><td>团队 React/TS 强，目标 iOS/Android</td><td>React Native</td><td>最大化迁移组件和状态经验，靠近原生 UI。</td></tr>
+<tr><td>UI 高度统一，接受 Dart，移动多端优先</td><td>Flutter</td><td>自绘渲染让视觉一致性强，跨平台范围广。</td></tr>
+<tr><td>已有 Vite Web App，要轻量桌面壳和本地能力</td><td>Tauri</td><td>复用 Web UI，Rust 后端和 WebView 边界清晰。</td></tr>
+<tr><td>桌面 App 深依赖 Chromium/Node/Web 能力</td><td>Electron</td><td>成熟生态，Web 行为一致，但要治理体积和安全。</td></tr>
+<tr><td>平台交互非常原生，差异巨大</td><td>原生或混合</td><td>跨端层可能变成成本，不要为共享而共享。</td></tr>
+</tbody></table><div class="rule"><strong>最终问题：</strong>这个 App 最难的是 UI 一致性、原生体验、系统权限，还是发布维护？答案决定技术。</div></main></body></html>

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0018 · Fiber 架构 + Reconciliation + Scheduler/Lane</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+  .ascii { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12.5px; background: #1e1e1e; color: #e6e6e6; padding: 14px 16px; border-radius: 6px; overflow-x: auto; line-height: 1.45; white-space: pre; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0018 · React 内部</div>
+  <h1>Fiber 架构 + Reconciliation + Scheduler/Lane</h1>
+  <p class="sub">"为什么 setState 不会卡住输入框" 的完整答案。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:<a href="0012-concurrent-react.html">0012</a> useTransition、<a href="0015-memo-usememo-usecallback.html">0015</a> memo 三件套。React 19。</p>
+</blockquote>
+
+<h2>0. 一个反直觉的事实</h2>
+
+<p>点 "添加" 按钮 → 调 <code>setState</code> → React 调你的 render → diff → patch DOM。整个过程<strong>可能耗时 50ms</strong>(5000 个 BookCard 的场景)。</p>
+<p>但你点 "添加" 的瞬间,input 输入框<strong>不卡</strong>。</p>
+<p>为什么?</p>
+<p>答案不是"React 快" —— 50ms 在 16ms 帧预算下就是掉 3 帧。答案是"<strong>React 把工作切成了片</strong>,每片 5ms,做完就 <code>yield</code> 回浏览器,让浏览器处理输入事件,然后再继续下一片。"</p>
+<p>这背后的工程实现就是: <strong>Fiber + Scheduler + Lane</strong>。</p>
+
+<h2>1. React 15 时代的 Stack Reconciler</h2>
+
+<p>React 15 之前,reconciler 是<strong>同步、递归、不可中断</strong>的:</p>
+
+<pre><code><span class="cmt">// React 15 伪代码</span>
+<span class="kw">function</span> <span class="fn">reconcile</span>(element) {
+  <span class="kw">const</span> dom = <span class="fn">createDOM</span>(element);
+  element.children.<span class="fn">forEach</span>((child) =&gt; {
+    <span class="kw">const</span> childDOM = <span class="fn">reconcile</span>(child);  <span class="cmt">// 同步递归,无法中断</span>
+    dom.<span class="fn">appendChild</span>(childDOM);
+  });
+  <span class="kw">return</span> dom;
+}</code></pre>
+
+<p>后果:</p>
+<ul>
+  <li>一次大型更新会霸占主线程 100ms+,期间 input、scroll、click 全卡死。</li>
+  <li>动画掉帧、输入丢字。</li>
+  <li>没有优先级 —— 全部 update 一样对待。</li>
+</ul>
+<p>Stack 之所以叫 Stack,因为它在调用栈上工作,无法拆分,无法暂停。</p>
+
+<h2>2. Fiber:把渲染变成"链表 + 指针"</h2>
+
+<p>Fiber 是<strong>一个 JavaScript 对象</strong>,表示一个 React 元素的工作单元。它和"真实的 DOM 节点"是一一对应(或即将对应)的关系。</p>
+
+<pre><code><span class="cmt">// React 内部(简化版)</span>
+<span class="kw">type</span> Fiber = {
+  <span class="cmt">// 身份</span>
+  type: <span class="ty">Function</span> | <span class="ty">string</span>;        <span class="cmt">// 'div' | BookCard</span>
+  key: <span class="kw">string</span> | <span class="kw">null</span>;
+
+  <span class="cmt">// 树形结构(双向链表)</span>
+  <span class="hl">return: Fiber | null</span>;            <span class="cmt">// 父</span>
+  <span class="hl">child: Fiber | null</span>;             <span class="cmt">// 第一个子</span>
+  <span class="hl">sibling: Fiber | null</span>;           <span class="cmt">// 下一个兄弟</span>
+
+  <span class="cmt">// 工作单元数据</span>
+  pendingProps: <span class="kw">any</span>;
+  memoizedProps: <span class="kw">any</span>;
+  memoizedState: <span class="kw">any</span>;
+  updateQueue: <span class="kw">any</span>;
+
+  <span class="cmt">// 副作用</span>
+  flags: <span class="kw">number</span>;                 <span class="cmt">// Placement | Update | Deletion</span>
+  subtreeFlags: <span class="kw">number</span>;
+
+  <span class="cmt">// 关联</span>
+  <span class="hl">alternate: Fiber | null</span>;        <span class="cmt">// 双缓冲中的对偶</span>
+  stateNode: <span class="ty">HTMLElement</span> | <span class="kw">null</span>;
+};</code></pre>
+
+<p><strong>链表的意义</strong>:用 <code>child</code> / <code>sibling</code> / <code>return</code> 三个指针,React 可以随时保存当前位置,暂停,等会儿从同一个位置继续。递归变成了<strong>迭代</strong>。</p>
+
+<h3>一棵 Shelf 的 Fiber 树(简化)</h3>
+
+<div class="ascii">App (return=null, child=AppShell)
+└── AppShell (child=Layout, sibling=null)
+    └── Layout (child=Sidebar, sibling=Outlet)
+        ├── Sidebar (child=Nav, sibling=Outlet)
+        │   └── Nav
+        └── Outlet (=RouterOutlet)
+            └── LibraryPage
+                ├── Header
+                ├── BookSearch
+                └── BookList
+                    ├── BookCard (book 1)
+                    ├── BookCard (book 2)
+                    └── ... </div>
+
+<p>遍历顺序:<strong>DFS</strong>(深度优先)。先 <code>App</code> → <code>AppShell</code> → <code>Layout</code> → <code>Sidebar</code> → <code>Nav</code>(到底了,回溯)→ <code>Outlet</code> → <code>LibraryPage</code> → <code>Header</code> → <code>BookSearch</code>(到底,回溯)→ <code>BookList</code> → <code>BookCard</code> × 5000。</p>
+
+<p>每访问一个 Fiber,React 就跑一遍 <code>beginWork()</code>;访问到"叶子 + 处理完副作用"就跑 <code>completeWork()</code>。如果发现"这一片已经超过 5ms",就把指针位置存起来,等下一帧再继续。</p>
+
+<h2>3. 双缓冲:current 与 workInProgress</h2>
+
+<p>React 同时维护两棵 Fiber 树:</p>
+<ul>
+  <li><strong>current</strong>:屏幕上正在显示的树。</li>
+  <li><strong>workInProgress</strong>:正在构建的树(diff 后的下一个状态)。</li>
+</ul>
+<p>两个根 fiber 通过 <code>alternate</code> 互相指认。Work 完成时,React 原子性地把 <code>root.current = workInProgress</code>,然后用 commit 阶段一次性 patch 到 DOM。</p>
+
+<pre><code><span class="cmt">// React 内部(简化)</span>
+<span class="kw">function</span> <span class="fn">commitRoot</span>(root) {
+  <span class="hl">root.current = root.current.alternate</span>;  <span class="cmt">// 切换指针</span>
+  <span class="fn">flushPassiveEffects</span>();
+  <span class="fn">commitMutationEffects</span>(root.current);    <span class="cmt">// 改 DOM</span>
+  <span class="fn">commitLayoutEffects</span>(root.current);     <span class="cmt">// useLayoutEffect 回调</span>
+}</code></pre>
+
+<p><strong>用户视角</strong>:<code>setState</code> 触发的 render 完全在 <code>workInProgress</code> 上做。<strong>你看到的一直是 current</strong>。render 中断 / 丢弃都不会影响你看到的东西。这是 React 能"可中断渲染"而不闪屏的根本。</p>
+
+<blockquote class="callout tip">
+<p><strong>DevTools 里看</strong>:装 React DevTools,切到 "Profiler" 标签,点 "Start profiling" 后操作,你能看到每次 commit 切换的 current 树变化。Ranked 视图里 commit 之间的两次 "trace" 对应一棵 current → 一棵 workInProgress。</p>
+</blockquote>
+
+<h2>4. Reconciliation:Diff 算法</h2>
+
+<p>当 <code>beginWork</code> 拿到一个 fiber,会拿它的 <code>alternate</code>(旧 fiber)做对比:</p>
+
+<pre><code><span class="cmt">// beginWork 简化(React 内部)</span>
+<span class="kw">function</span> <span class="fn">beginWork</span>(current, workInProgress, renderLanes) {
+  <span class="kw">if</span> (current !== <span class="kw">null</span>) {
+    <span class="kw">if</span> (<span class="fn">oldProps !== newProps</span> || <span class="fn">hasLegacyContextChanged</span>()) {
+      <span class="cmt">// props 变了,需要重新 render</span>
+    } <span class="kw">else if</span> (<span class="fn">updateLanes &amp; renderLanes</span> === <span class="num">0</span>) {
+      <span class="cmt">// 没有匹配到当前渲染的 lane,跳过</span>
+      <span class="kw">return</span> <span class="fn">bailoutOnAlreadyFinishedWork</span>(current, workInProgress, renderLanes);
+    }
+  }
+  <span class="cmt">// 调函数组件:workInProgress.type(props)</span>
+  <span class="cmt">// 调 class 组件:instance.render()</span>
+  <span class="cmt">// 调 host 组件(div):无操作,直接 diff children</span>
+}</code></pre>
+
+<h3>Diff 三条规则(就是 O(n))</h3>
+
+<ol>
+  <li><strong>同层比较,不同类型直接销毁重建</strong>。<code>&lt;div&gt;</code> → <code>&lt;span&gt;</code> 整棵子树拆掉。</li>
+  <li><strong>同类型,key 相同 → 复用</strong>。<code>&lt;li key="a"&gt;</code> → <code>&lt;li key="a"&gt;</code> 走 props 对比。</li>
+  <li><strong>key 不同 → 视为新元素</strong>。<code>&lt;li key="a"&gt;</code> → <code>&lt;li key="b"&gt;</code> 旧 a 销毁,新 b 挂载。</li>
+</ol>
+
+<p>这就是 <strong>key</strong> 存在的全部原因 —— 让 React 知道"哪条数据对应哪个 DOM 节点",避免重建。Shelf 的 BookCard 必须有 <code>key={book.id}</code>:</p>
+
+<pre><code><span class="cmt">// ✅ 正确</span>
+{virtualItems.<span class="fn">map</span>((vi) =&gt; (
+  &lt;<span class="ty">BookCard</span> key={books[vi.index].id} book={books[vi.index]} /&gt;
+))}
+
+<span class="cmt">// ❌ 错:用 index 当 key,删除中间一本书后,所有 key 都错位</span>
+{virtualItems.<span class="fn">map</span>((vi) =&gt; (
+  &lt;<span class="ty">BookCard</span> key={vi.index} book={books[vi.index]} /&gt;
+))}</code></pre>
+
+<p>用 <code>index</code> 当 key 的后果:删除第 3 本,React 以为"第 3 本改了 props",结果:第 4 本的 state(比如 "展开笔记" 折叠态)被错误地"迁移"到了原第 3 本上。</p>
+
+<h2>5. Scheduler:把"时间"变成"维度"</h2>
+
+<p>Fiber 解决了"工作可拆",但<strong>什么时候拆、拆给谁</strong>?这归 Scheduler 管。</p>
+
+<p>React 16 之前用 <code>requestIdleCallback</code>。后来放弃,因为:</p>
+<ul>
+  <li>浏览器对 idle 回调频率限制不一致(Safari 1Hz,Chrome 50Hz)。</li>
+  <li>无法精确控制"让出后何时回来"。</li>
+</ul>
+<p>React 16+ 用 <code>MessageChannel</code> 自己造了一个调度器:</p>
+
+<pre><code><span class="cmt">// React Scheduler 内部(简化)</span>
+<span class="kw">const</span> channel = <span class="kw">new</span> <span class="ty">MessageChannel</span>();
+<span class="kw">const</span> port = channel.port2;
+
+<span class="fn">scheduleCallback</span>(priority, task) {
+  <span class="cmt">// 把 task 放进 timer / queue</span>
+  port.<span class="fn">postMessage</span>(<span class="kw">null</span>);  <span class="cmt">// 通知消费者有新任务</span>
+}
+
+port.onmessage = () =&gt; {
+  <span class="cmt">// 在这里跑 workLoop</span>
+  <span class="cmt">// 每跑 5ms 检查一次:时间到了吗?到了就 yield</span>
+  <span class="kw">while</span> (tasks.<span class="fn">peek</span>() !== <span class="kw">null</span>) {
+    <span class="kw">const</span> task = tasks.<span class="fn">peek</span>();
+    <span class="kw">if</span> (task.<span class="fn">isExpired</span>()) {
+      <span class="fn">workOnTask</span>(task);
+    } <span class="kw">else</span> {
+      <span class="fn">setupTimeoutForTask</span>(task); <span class="kw">return</span>;
+    }
+  }
+};</code></pre>
+
+<p>关键点:</p>
+<ul>
+  <li><code>MessageChannel</code> 跑在宏任务,不阻塞 paint / input。</li>
+  <li>每帧最多执行 5ms(<code>frameYieldMs</code>),让出后等下一帧。</li>
+  <li>用户输入(click / keypress)是高优先级,会插队,打断正在跑的 transition render。</li>
+</ul>
+
+<h2>6. Lane 模型:React 19 的优先级系统</h2>
+
+<p>React 16/17 用 <code>expirationTime</code>(单个数字 + 1 位标记)。<strong>React 18 改用 Lane(车道)</strong>。</p>
+<p>为什么改?因为 expirationTime 只能表示"一个优先级",Lane 可以<strong>位运算组合多个优先级</strong>。</p>
+
+<pre><code><span class="cmt">// React 19 内部(简化)</span>
+<span class="kw">export const</span> NoLane             = <span class="num">0b0000000000000000000000000000000</span>;
+<span class="kw">export const</span> SyncLane           = <span class="num">0b0000000000000000000000000000001</span>;
+<span class="kw">export const</span> InputContinuousLane = <span class="num">0b0000000000000000000000000000100</span>;
+<span class="kw">export const</span> DefaultLane        = <span class="num">0b0000000000000000000000000010000</span>;
+<span class="kw">export const</span> TransitionLane1    = <span class="num">0b0000000000000000000100000000000</span>;
+<span class="kw">export const</span> TransitionLane16   = <span class="num">0b0000000100000000000000000000000</span>;
+<span class="kw">export const</span> RetryLane1         = <span class="num">0b0001000000000000000000000000000</span>;</code></pre>
+
+<p>一条 update 自带一个 lane。React 把同一帧所有 update 的 lane <code>|</code>(位或)起来,作为本批渲染的目标。</p>
+
+<h3>Lane 在 Shelf 的实际表现</h3>
+
+<pre><code><span class="cmt">// Shelf:用户输入触发的更新(高优先级)</span>
+&lt;<span class="ty">input</span>
+  value={query}
+  onChange={(e) =&gt; <span class="hl">setQuery(e.target.value)</span>}  <span class="cmt">// SyncLane</span>
+/&gt;
+
+<span class="cmt">// 用户输入又触发了过滤(transition)</span>
+&lt;<span class="ty">input</span>
+  value={query}
+  onChange={(e) =&gt; {
+    <span class="fn">setQuery</span>(e.target.value);                  <span class="cmt">// SyncLane</span>
+    <span class="fn">startTransition</span>(() =&gt; {
+      <span class="fn">setFilteredBooks</span>(<span class="fn">filter</span>(books, e.target.value));  <span class="cmt">// TransitionLane</span>
+    });
+  }}
+/&gt;</code></pre>
+
+<p>行为:</p>
+<ol>
+  <li>用户输入 → SyncLane 入队 → 立即渲染(input 立刻显示新字符)。</li>
+  <li>同一帧的 TransitionLane 也入队,但 React 会把 transition 的渲染<strong>推迟到 SyncLane 完成之后</strong>。</li>
+  <li>Transition 渲染过程中用户又输入了 → <strong>打断</strong>,从最新 props 重来。不会渲染中间态。</li>
+</ol>
+<p>这就是 <a href="0012-concurrent-react.html">0012</a> 课讲 <code>useDeferredValue</code> 时的内部机制。</p>
+
+<h3>Lane 的位运算</h3>
+
+<pre><code><span class="cmt">// "这些 lane 里有没有任何一个需要渲染?"</span>
+<span class="kw">const</span> shouldRender = (workInProgress.lanes &amp; renderLanes) !== <span class="num">0</span>;
+
+<span class="cmt">// "把 InputContinuousLane 从 pending 移除"</span>
+pendingLanes &amp;= ~InputContinuousLane;
+
+<span class="cmt">// "取最低优先级的那条 lane"</span>
+<span class="kw">const</span> nextLane = lowestPriorityLane(pendingLanes);</code></pre>
+
+<p>Lane 的核心价值:可以用位运算极快地判断"这个 fiber 需不需要 re-render",避免了 set 数据结构。</p>
+
+<h2>7. use() API:React 19 统一异步资源</h2>
+
+<p>React 19 新增的 <code>use()</code> Hook,统一了 Promise + Context 的"读"操作:</p>
+
+<pre><code><span class="cmt">// Promise 读法</span>
+<span class="kw">function</span> <span class="fn">BookDetail</span>({ id }: { id: <span class="kw">string</span> }) {
+  <span class="hl">const</span> book = <span class="fn">use</span>(<span class="fn">fetchBook</span>(id));  <span class="cmt">// 暂停当前组件,直到 promise resolve</span>
+  <span class="kw">return</span> &lt;<span class="ty">div</span>&gt;{book.title}&lt;/<span class="ty">div</span>&gt;;
+}
+
+<span class="cmt">// 配 Suspense</span>
+&lt;<span class="ty">Suspense</span> fallback={&lt;<span class="ty">Skeleton</span> /&gt;}&gt;
+  &lt;<span class="ty">BookDetail</span> id={id} /&gt;
+&lt;/<span class="ty">Suspense</span>&gt;
+
+<span class="cmt">// Context 读法 —— 可以在 if 里调,突破了 useContext 的"必须在顶层"限制</span>
+<span class="kw">function</span> <span class="fn">ConditionalTheme</span>({ children }: { children: <span class="ty">ReactNode</span> }) {
+  <span class="kw">if</span> (someCondition) {
+    <span class="kw">const</span> theme = <span class="hl">use</span>(<span class="ty">ThemeContext</span>);  <span class="cmt">// ✅ useContext 不行,use() 可以</span>
+    <span class="kw">return</span> &lt;<span class="ty">div</span> style={theme}&gt;{children}&lt;/<span class="ty">div</span>&gt;;
+  }
+  <span class="kw">return</span> &lt;&gt;{children}&lt;/&gt;;
+}</code></pre>
+
+<p><strong>和 <code>await</code> 的区别</strong>:</p>
+<ul>
+  <li><code>await</code> 把函数变成 async,但 React 组件函数<strong>不是 async</strong>(async 函数返回 Promise,React 不会处理它的返回值)。</li>
+  <li><code>use(promise)</code> 在底层是 throw promise,让最近的 <code>Suspense</code> 捕获并显示 fallback。promise resolve 后,组件重新渲染,从同一行继续。</li>
+</ul>
+
+<blockquote class="callout warn">
+<p><strong>Shelf 用不上</strong>。Shelf 是 Vite SPA,数据全在 Zustand 里,没有 fetch。但 RSC / Next.js 15 / 未来 React Router 7 的 framework mode 会重度使用 <code>use()</code>。知道原理即可。</p>
+</blockquote>
+
+<h2>8. Offscreen API(实验性,React 19 仍未稳定)</h2>
+
+<p>Offscreen 是一个内部组件,用于"把组件渲染到内存里但不显示,等需要时直接显示"。类似 Vue 的 <code>&lt;keep-alive</code>&gt;。</p>
+
+<pre><code><span class="cmt">// React 内部(未公开 API,仅类型存在)</span>
+&lt;<span class="ty">Offscreen</span> mode={<span class="str">"visible"</span>}&gt;
+  &lt;<span class="ty">BookDetail</span> id={id} /&gt;
+&lt;/<span class="ty">Offscreen</span>&gt;</code></pre>
+
+<p>预期用途:多 Tab 后台保留状态、动画结束保留 DOM 以便快速回滚。目前 React 19 还未对外暴露完整 API(只有 <code>Activity</code> 实验组件在 Canary 通道)。</p>
+
+<h2>9. Shelf 真实 trace:一次 setState 发生了什么</h2>
+
+<p>用户在 BookSearch 输入 "react":</p>
+
+<ol>
+  <li><strong>React 事件系统</strong>捕获 onChange。优先级 = <code>InputContinuousLane</code>。</li>
+  <li><code>setQuery</code> 入队到 BookSearch fiber 的 <code>updateQueue</code>。</li>
+  <li><code>setFilteredBooks</code>(在 startTransition 内)入队,优先级 = <code>TransitionLane2</code>。</li>
+  <li>React <strong>调度一个微任务 + 一次 MessageChannel post</strong>。</li>
+  <li>SyncLane 部分先渲染:遍历 BookSearch fiber → 调用 render → 拿到新的 query value → BookSearch 输出新 props。</li>
+  <li>commit 阶段把 <code>&lt;input value={query}&gt;</code> patch 到 DOM(用户看到字符)。</li>
+  <li>Scheduler 看到 TransitionLane2 还在 pending,起一个 work loop,跑 5ms 后 <code>yield</code>。</li>
+  <li>浏览器有空闲,继续跑下一片。BookList 重渲染 → diff 5000 个 BookCard → update flags。</li>
+  <li>如果用户又输入了字符,新的 SyncLane 入队,打断 transition。React 丢弃 workInProgress,基于最新 props 重来。</li>
+  <li>transition 完成 → commit → BookList 真实 DOM 更新。</li>
+</ol>
+
+<p>用户视角:</p>
+<ul>
+  <li>输入框立即响应(SyncLane 先 commit)。</li>
+  <li>列表"慢慢过滤"(TransitionLane 在后台切片渲染)。</li>
+  <li>不会卡、不会白屏、不会渲染中间态。</li>
+</ul>
+
+<h2>10. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>为什么 React 不再是"递归遍历"了?改成链表有什么好处?</summary>
+    <p>递归调用栈无法中断(JS 单线程下)。链表让 React 可以保存 child / sibling / return 三个指针,随时暂停、把指针存起来、yield 回浏览器、等一会儿从同一位置继续。递归变成 work loop 里的迭代。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>双缓冲中,如果 workInProgress 渲染到一半被用户输入打断,会发生什么?</summary>
+    <p>React 丢弃整个 workInProgress 树,基于最新 props 重新构建一棵新的 workInProgress。current 树始终不变,用户看到的一直是 current。这正是 concurrent 渲染"不闪屏"的原因 —— 被打断的中间态从来不会 commit 到 DOM。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>React 为什么放弃 <code>requestIdleCallback</code> 改用 <code>MessageChannel</code>?</summary>
+    <p>浏览器实现差异大(频率、timeout 上限、Safari 兼容性差),无法精确控制"何时执行下一帧"。<code>MessageChannel</code> 是宏任务,在 paint 之后运行,行为可预测,且无频率限制。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>Lane 模型和 expirationTime 相比,核心优势是什么?</summary>
+    <p>位运算组合。expirationTime 只能记"一个时间",Lane 是一个 32 位整数,每位可独立代表一种优先级。React 一次能合并多条 update 的 lane(<code>|</code> 起来),判断"这个 fiber 要不要 re-render"用 <code>(lanes &amp; renderLanes) !== 0</code> O(1) 即可,避免 set 数据结构。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary><code>use(promise)</code> 为什么不能直接 <code>await</code>?</summary>
+    <p>React 组件函数返回的是 ReactElement,不是 Promise。如果组件是 async,React 拿到的就是一个 Promise 包装的 element,无法处理。React 用了"throw promise"的控制流反转 —— use() 内部判断 promise 状态,未 resolve 就 throw,被最近的 Suspense 捕获。这是 v18 引入、v19 用 use() 统一后的设计。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>11. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 知道 React 15 同步递归的痛点</li>
+  <li><input type="checkbox" disabled> 理解 Fiber 数据结构(child / sibling / return / alternate)</li>
+  <li><input type="checkbox" disabled> 理解 current / workInProgress 双缓冲</li>
+  <li><input type="checkbox" disabled> 掌握 Diff 三条规则(同层 / 同类型 / key)</li>
+  <li><input type="checkbox" disabled> 知道 Scheduler 用 MessageChannel + 5ms 时间片</li>
+  <li><input type="checkbox" disabled> 理解 Lane 位运算模型 + React 19 多优先级机制</li>
+  <li><input type="checkbox" disabled> 知道 <code>use()</code> 抛 promise 控制流反转的原理</li>
+  <li><input type="checkbox" disabled> 能 trace Shelf 一次输入框输入触发的完整流程</li>
+</ul>
+
+<div class="next">
+<h3>下一步</h3>
+<p>Fiber 解决了"工作可拆"和"可中断"。但<strong>决定"什么时候该工作"</strong>的,除了 Lane,还有"用户期待多少时间看到结果"。这就是 Scheduler 的 deadline 计算与 shouldYield 策略。</p>
+<p>三个分支:</p>
+<ul>
+  <li><code>"继续"</code> —— Lesson 0019(Scheduler 调度循环 + shouldYield 策略 + React 19 的 <code>useTransition</code> 内部时序、CPU 密集型任务的 batchedYield)</li>
+  <li><code>"我想看 Fiber 树"</code> —— 装 React DevTools,把 Shelf 的 LibraryPage 截一张 fiber 树图,逐个节点讲解</li>
+  <li><code>"我想看 RSC"</code> —— 跳出 SPA,看 React Server Components 如何在服务端走 fiber 双树、use() 怎么读服务端流</li>
+  <li><code>"我想换方向"</code> —— 转向 React Router v7 高级特性 / Zustand 持久化进阶 / Vitest + Testing Library / a11y</li>
+</ul>
+<p>有任何不清楚的随时问我,我会用 Shelf 的真实代码片段帮你解释。</p>
+</div>
+
+<div class="footer">
+<a href="0017-code-splitting-virtual-lists.html">← Lesson 0017 · 代码分割 + 虚拟列表</a>
+·
+<a href="0019-scheduler-priority.html">Lesson 0019 · Scheduler + 调度策略 →</a>
+</div>
+
+</article>
+</body>
+</html>

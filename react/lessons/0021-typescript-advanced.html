@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0021 · TypeScript 进阶 (React 类型体操)</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0021 · TypeScript 进阶</div>
+  <h1>React 类型体操</h1>
+  <p class="sub">判别联合、satisfies、多态组件、泛型、模板字面量 —— 让组件库不丢一个字面量信息。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:TypeScript 基础(generics / union / type narrowing)、React 19。本课全部在 Shelf 实际代码上演示。</p>
+</blockquote>
+
+<h2>0. 为什么这一课单独存在</h2>
+
+<p>Shelf 现在 30+ 个组件,全在 <code>components/</code>。如果你写过 shadcn/ui 的源码,你会注意到它处理组件属性的方式非常优雅 —— <code>Button</code> 有 6 种 variant、4 种 size,但类型依然能精准推导出"当前 variant 下哪些 prop 是合法的"。</p>
+<p>这不是魔法,是 <strong>判别联合 + ComponentProps + 模板字面量</strong> 的组合。本课讲这些工具怎么用、什么时候用、什么时候<strong>别用</strong>(类型体操过度会让代码可读性变差)。</p>
+
+<h2>1. 判别联合(Discriminated Unions)</h2>
+
+<p>看 shadcn 的 <code>Button</code> variant。它通过 <code>cva()</code> 生成 className 组合,但<strong>属性类型</strong>怎么做精准校验?</p>
+
+<pre><code><span class="cmt">// ❌ 一刀切:任何 variant 都接受任何 prop,运行时报错才发现</span>
+<span class="kw">type</span> ButtonProps = {
+  variant: <span class="str">"primary"</span> | <span class="str">"secondary"</span> | <span class="str">"icon"</span>;
+  icon?: <span class="ty">ReactNode</span>;
+  onClick?: () =&gt; <span class="kw">void</span>;
+};</code></pre>
+
+<p>问题:<code>variant: "icon"</code> 时忘了传 <code>icon</code>,TypeScript 不报。</p>
+
+<h3>用判别联合重写</h3>
+
+<pre><code><span class="cmt">// ✅ 判别联合:variant 的值决定整个 props 的形状</span>
+<span class="kw">type</span> ButtonProps =
+  | { variant: <span class="str">"primary"</span>; children: <span class="ty">ReactNode</span>; onClick?: () =&gt; <span class="kw">void</span>; }
+  | { variant: <span class="str">"secondary"</span>; children: <span class="ty">ReactNode</span>; onClick?: () =&gt; <span class="kw">void</span>; }
+  | { variant: <span class="str">"icon"</span>; <span class="hl">icon</span>: <span class="ty">ReactNode</span>; <span class="hl">"aria-label"</span>: <span class="kw">string</span>; };
+
+<span class="kw">function</span> <span class="fn">Button</span>(props: <span class="ty">ButtonProps</span>) {
+  <span class="cmt">// 写 if 时的类型收窄</span>
+  <span class="kw">if</span> (props.variant === <span class="str">"icon"</span>) {
+    <span class="cmt">// ✅ props.icon 必传,props.aria-label 必传,children 不存在</span>
+    <span class="kw">return</span> &lt;<span class="ty">button</span> aria-label={props.<span class="hl">"aria-label"</span>}&gt;{props.<span class="hl">icon</span>}&lt;/<span class="ty">button</span>&gt;;
+  }
+  <span class="cmt">// ✅ 这里 props.children 必传,icon 不存在</span>
+  <span class="kw">return</span> &lt;<span class="ty">button</span> onClick={props.onClick}&gt;{props.children}&lt;/<span class="ty">button</span>&gt;;
+}</code></pre>
+
+<p>写调用点时立刻报错:</p>
+
+<pre><code>&lt;<span class="ty">Button</span> variant=<span class="str">"icon"</span> icon={&lt;<span class="ty">Plus</span> /&gt;} /&gt;          <span class="cmt">// ❌ Property '"aria-label"' is missing</span>
+&lt;<span class="ty">Button</span> variant=<span class="str">"primary"</span> icon={&lt;<span class="ty">Plus</span> /&gt;} /&gt;    <span class="cmt">// ❌ 'icon' does not exist on primary</span>
+&lt;<span class="ty">Button</span> variant=<span class="str">"primary"</span>&gt;Add&lt;/<span class="ty">Button</span>&gt;        <span class="cmt">// ✅</span></code></pre>
+
+<blockquote class="callout tip">
+<p><strong>何时用判别联合</strong>:variant 的值显著影响其他 prop 的合法性。如果只是改样式、不改 prop 形状,继续用 cva + 单一 props 类型即可。Shelf 的 <code>BookStatusBadge</code>(done / reading / wishlist)就是典型判别联合场景。</p>
+</blockquote>
+
+<h2>2. satisfies:不丢字面量</h2>
+
+<p>TS 4.9 引入。解决的问题:你写配置时想让 TS 校验它"符合某个形状",但又不想丢失字面量类型(autocomplete / narrowing)。</p>
+
+<h3>用前 vs 用后</h3>
+
+<pre><code><span class="cmt">// ❌ 注解:丢失字面量,变成宽 string</span>
+<span class="kw">const</span> ROUTES: <span class="ty">Record</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt; = {
+  home: <span class="str">"/"</span>,
+  library: <span class="str">"/library"</span>,
+  stats: <span class="str">"/stats"</span>,
+};
+ROUTES.<span class="hl">libr</span>  <span class="cmt">// ❌ autocomplete 是 string,不是字面量 union</span>
+<span class="ty">ROUTES</span>[<span class="str">"library"</span>].<span class="fn">toUpperCase</span>()  <span class="cmt">// ✅ 但 .toUpperCase() 能用,因为是 string</span>
+
+<span class="cmt">// ✅ satisfies:校验形状,保留字面量</span>
+<span class="kw">const</span> ROUTES = {
+  home: <span class="str">"/"</span>,
+  library: <span class="str">"/library"</span>,
+  stats: <span class="str">"/stats"</span>,
+} <span class="kw">satisfies</span> <span class="ty">Record</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt;;
+
+ROUTES.<span class="hl">libr</span>  <span class="cmt">// ✅ autocomplete 是 "library"</span>
+ROUTES.library.<span class="fn">toUpperCase</span>()  <span class="cmt">// ❌ 字面量 "/library" 上没有 toUpperCase</span>
+ROUTES.library.<span class="fn">length</span>  <span class="cmt">// ✅ 字面量类型有 length 属性</span></code></pre>
+
+<p>关键区别:<strong>注解</strong>从外向内推,导致字面量"变宽";<strong>satisfies</strong>只校验不转换,字面量保留。</p>
+
+<h3>Shelf 实战:路由常量</h3>
+
+<pre><code><span class="cmt">// src/routes.ts</span>
+<span class="kw">export const</span> ROUTES = {
+  home: <span class="str">"/"</span>,
+  library: <span class="str">"/library"</span>,
+  bookDetail: <span class="str">"/books/:id"</span>,
+  stats: <span class="str">"/stats"</span>,
+  settings: <span class="str">"/settings"</span>,
+} <span class="kw">satisfies</span> <span class="ty">Record</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt;;
+
+<span class="cmt">// 用:</span>
+&lt;<span class="ty">Link</span> to={ROUTES.library}&gt;书架&lt;/<span class="ty">Link</span>&gt;;  <span class="cmt">// ✅ 编译期就知道是 "/library"</span>
+
+<span class="cmt">// 写错立刻报错:</span>
+&lt;<span class="ty">Link</span> to={ROUTES.<span class="hl">librarry</span>}&gt;书架&lt;/<span class="ty">Link</span>&gt;;  <span class="cmt">// ❌ Property 'librarry' does not exist</span></code></pre>
+
+<h3>Shelf 实战:cva variants</h3>
+
+<pre><code><span class="cmt">// 不用 satisfies:variant 推断会丢失 union,变成 string</span>
+<span class="kw">const</span> buttonVariants = <span class="fn">cva</span>(<span class="str">"base"</span>, {
+  variants: { variant: { primary: <span class="str">""</span>, secondary: <span class="str">""</span> } },
+});
+
+&lt;<span class="ty">Button</span> variant=<span class="str">"primary"</span> /&gt;   <span class="cmt">// ✅ 知道 variant 是 "primary" | "secondary"</span>
+
+<span class="cmt">// 用 satisfies 反例:会让 cva 推断成 string,失去 autocomplete</span>
+<span class="cmt">// ❌ 不要对 cva 的输出用 satisfies</span>
+<span class="kw">const</span> buttonVariants = <span class="fn">cva</span>(...) <span class="kw">satisfifies</span> <span class="kw">string</span>;  <span class="cmt">// cva 推断为字面量,satisfies 后变 string</span></code></pre>
+
+<blockquote class="callout tip">
+<p><strong>satisfies 的最佳使用场景</strong>:配置对象、enum-like 映射、theme 颜色表。<strong>不适合</strong>:已经是推导出来的字面量(用注解或啥都不写)。</p>
+</blockquote>
+
+<h2>3. 模板字面量类型(Template Literal Types)</h2>
+
+<p>TS 4.1 引入。在类型层面拼接字符串:</p>
+
+<pre><code><span class="cmt">// 路由路径类型安全</span>
+<span class="kw">type</span> Route = <span class="str">`/${string}`</span>;   <span class="cmt">// 任何以 / 开头的字符串</span>
+
+<span class="cmt">// Shelf:API 路径</span>
+<span class="kw">type</span> ApiPath =
+  | <span class="str">`/api/books`</span>
+  | <span class="str">`/api/books/${string}`</span>   <span class="cmt">// 任何书的 id</span>
+  | <span class="str">`/api/books/${string}/notes`</span>
+  | <span class="str">`/api/stats`</span>;
+
+<span class="kw">function</span> <span class="fn">api</span>(path: <span class="ty">ApiPath</span>) { ... }
+
+<span class="fn">api</span>(<span class="str">"/api/books"</span>);                    <span class="cmt">// ✅</span>
+<span class="fn">api</span>(<span class="str">`/api/books/<span class="hl">${bookId}</span>`</span>);          <span class="cmt">// ✅</span>
+<span class="fn">api</span>(<span class="str">"/api/users"</span>);                   <span class="cmt">// ❌ 不在 union 里</span></code></pre>
+
+<h3>CSS 类名拼接类型</h3>
+
+<pre><code><span class="cmt">// cva 内部就用了模板字面量</span>
+<span class="cmt">// 自己写一个简化版:</span>
+<span class="kw">type</span> Size = <span class="str">"sm"</span> | <span class="str">"md"</span> | <span class="str">"lg"</span>;
+<span class="kw">type</span> Variant = <span class="str">"primary"</span> | <span class="str">"secondary"</span>;
+<span class="kw">type</span> ClassName = <span class="str">`btn-<span class="hl">${Size}</span>-<span class="hl">${Variant}</span>`</span>;
+
+<span class="kw">const</span> cls: <span class="ty">ClassName</span> = <span class="str">"btn-md-primary"</span>;   <span class="cmt">// ✅</span>
+<span class="kw">const</span> cls: <span class="ty">ClassName</span> = <span class="str">"btn-xl-primary"</span>;   <span class="cmt">// ❌ xl 不在 Size 里</span></code></pre>
+
+<h3>Shelf 实战:事件总线类型</h3>
+
+<pre><code><span class="cmt">// src/lib/event-bus.ts</span>
+<span class="kw">type</span> EventName =
+  | <span class="str">"book:added"</span>
+  | <span class="str">"book:deleted"</span>
+  | <span class="str">"book:updated"</span>
+  | <span class="str">`tag:<span class="hl">${string}</span>:selected`</span>  <span class="cmt">// 动态 tag 名</span>;
+
+<span class="kw">type</span> EventPayload&lt;E <span class="kw">extends</span> EventName&gt; =
+  E <span class="kw">extends</span> <span class="str">"book:added"</span> ? { book: <span class="ty">Book</span> }
+  : E <span class="kw">extends</span> <span class="str">"book:deleted"</span> ? { id: <span class="kw">string</span> }
+  : E <span class="kw">extends</span> <span class="str">"book:updated"</span> ? { book: <span class="ty">Book</span> }
+  : E <span class="kw">extends</span> <span class="str">`tag:${string}:selected`</span> ? { tag: <span class="kw">string</span> }
+  : <span class="kw">never</span>;
+
+<span class="kw">function</span> <span class="fn">emit</span>&lt;E <span class="kw">extends</span> EventName&gt;(name: E, payload: <span class="ty">EventPayload</span>&lt;E&gt;) {
+  ...
+}
+
+<span class="fn">emit</span>(<span class="str">"book:added"</span>, { book });                      <span class="cmt">// ✅</span>
+<span class="fn">emit</span>(<span class="str">"tag:fiction:selected"</span>, { tag: <span class="str">"fiction"</span> }); <span class="cmt">// ✅</span>
+<span class="fn">emit</span>(<span class="str">"book:added"</span>, { id: <span class="str">"123"</span> });                <span class="cmt">// ❌ payload 类型不对</span></code></pre>
+
+<p>这个例子展示了模板字面量 + 条件类型联用 —— Shelf 的 tag 系统未来扩展会用上。</p>
+
+<h2>4. ComponentProps &lt;T&gt; + 提取原生属性</h2>
+
+<p>当你包装原生元素时,如何"继承所有原生属性,只覆盖一部分"?</p>
+
+<h3>基础继承</h3>
+
+<pre><code><span class="kw">import</span> { ComponentProps, ComponentPropsWithoutRef } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="cmt">// Shelf 的 Box —— 继承 div 所有原生属性</span>
+<span class="kw">type</span> BoxProps = <span class="ty">ComponentPropsWithoutRef</span>&lt;<span class="str">"div"</span>&gt; &amp; {
+  <span class="cmt">// 额外的 props</span>
+  elevation?: <span class="str">"flat"</span> | <span class="str">"raised"</span> | <span class="str">"overlay"</span>;
+};
+
+<span class="kw">function</span> <span class="fn">Box</span>({ elevation = <span class="str">"flat"</span>, className, ...rest }: <span class="ty">BoxProps</span>) {
+  <span class="kw">return</span> &lt;<span class="ty">div</span> className={<span class="fn">cn</span>(<span class="str">"rounded"</span>, elevationClasses[elevation], className)} {...rest} /&gt;;
+}
+
+<span class="cmt">// 调用时享受所有 div 原生属性</span>
+&lt;<span class="ty">Box</span> onClick={...} onMouseEnter={...} role=<span class="str">"region"</span> /&gt;;  <span class="cmt">// ✅ 全有类型</span></code></pre>
+
+<h3>with ComponentPropsWithRef(React 19 不再需要 forwardRef)</h3>
+
+<pre><code><span class="cmt">// React 19 起,ref 是 prop,不需要 forwardRef</span>
+<span class="kw">import</span> { ComponentProps, Ref } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">type</span> BoxProps&lt;T <span class="kw">extends</span> <span class="ty">ElementType</span> = <span class="str">"div"</span>&gt; = ComponentProps&lt;T&gt;;</code></pre>
+
+<h3>提取原生属性的工具类型</h3>
+
+<pre><code><span class="cmt">// 提取某个组件的"原生属性"子集</span>
+<span class="kw">type</span> AnchorProps = <span class="ty">ComponentProps</span>&lt;<span class="str">"a"</span>&gt;;  <span class="cmt">// { href, target, rel, ... }</span>
+
+<span class="cmt">// Shelf 的 NavLink:继承 Link 的所有属性</span>
+<span class="kw">import</span> { Link } <span class="kw">from</span> <span class="str">"react-router"</span>;
+<span class="kw">type</span> NavLinkProps = <span class="ty">ComponentProps</span>&lt;<span class="kw">typeof</span> Link&gt; &amp; {
+  isActive?: <span class="kw">boolean</span>;
+};
+
+<span class="kw">function</span> <span class="fn">NavLink</span>({ isActive, className, ...rest }: <span class="ty">NavLinkProps</span>) {
+  <span class="kw">return</span> (
+    &lt;<span class="ty">Link</span>
+      className={<span class="fn">cn</span>(<span class="str">"px-3 py-2"</span>, isActive &amp;&amp; <span class="str">"font-bold text-primary"</span>, className)}
+      {...rest}
+    /&gt;
+  );
+}</code></pre>
+
+<h2>5. 多态组件(Polymorphic Components)</h2>
+
+<p>目标:<code>&lt;Box as="a" href="..."&gt;</code> 渲染成 <code>&lt;a&gt;</code>;<code>&lt;Box as="div"&gt;</code> 渲染成 <code>&lt;div&gt;</code>。每个 <code>as</code> 值都带对应的原生属性。</p>
+
+<pre><code><span class="cmt">// src/components/Box.tsx</span>
+<span class="kw">import</span> { ComponentProps, ElementType, ReactNode } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="cmt">// 核心泛型:接受一个 ElementType,推断出它对应的 props</span>
+<span class="kw">type</span> BoxProps&lt;T <span class="kw">extends</span> <span class="ty">ElementType</span>&gt; = {
+  <span class="kw">as</span>?: T;
+  children?: <span class="ty">ReactNode</span>;
+  elevation?: <span class="str">"flat"</span> | <span class="str">"raised"</span> | <span class="str">"overlay"</span>;
+} &amp; <span class="ty">Omit</span>&lt;<span class="ty">ComponentProps</span>&lt;T&gt;, <span class="kw">keyof</span> {
+  <span class="kw">as</span>?: <span class="kw">any</span>;
+  children?: <span class="kw">any</span>;
+  elevation?: <span class="kw">any</span>;
+}&gt;;
+
+<span class="cmt">// 关键:用 ElementType 推断,ComponentProps 拿到对应属性</span>
+<span class="kw">export function</span> <span class="fn">Box</span>&lt;T <span class="kw">extends</span> <span class="ty">ElementType</span> = <span class="str">"div"</span>&gt;({
+  <span class="kw">as</span>,
+  children,
+  className,
+  elevation = <span class="str">"flat"</span>,
+  ...rest
+}: <span class="ty">BoxProps</span>&lt;T&gt;) {
+  <span class="kw">const</span> Component = (<span class="kw">as</span> ?? <span class="str">"div"</span>) <span class="kw">as</span> <span class="ty">ElementType</span>;
+  <span class="kw">return</span> (
+    &lt;<span class="ty">Component</span> className={<span class="fn">cn</span>(<span class="str">"rounded"</span>, elevationClasses[elevation], className)} {...rest}&gt;
+      {children}
+    &lt;/<span class="ty">Component</span>&gt;
+  );
+}</code></pre>
+
+<p>使用:</p>
+
+<pre><code><span class="cmt">// ✅ T 推断为 "div",只有 div 的属性可用</span>
+&lt;<span class="ty">Box</span> onClick={...} role=<span class="str">"region"</span>&gt;封面&lt;/<span class="ty">Box</span>&gt;;
+
+<span class="cmt">// ✅ T 推断为 "a",href / target / rel 全部就位</span>
+&lt;<span class="ty">Box</span> as=<span class="str">"a"</span> href=<span class="str">"/books/123"</span> target=<span class="str">"_blank"</span>&gt;查看&lt;/<span class="ty">Box</span>&gt;;
+
+<span class="cmt">// ✅ 接受自定义组件 —— react-router 的 Link</span>
+&lt;<span class="ty">Box</span> as={Link} to={<span class="str">"/stats"</span>}&gt;统计&lt;/<span class="ty">Box</span>&gt;;
+
+<span class="cmt">// ❌ 错:as="a" 但给的是 div 的属性</span>
+&lt;<span class="ty">Box</span> as=<span class="str">"a"</span> onClick={...}&gt;  <span class="cmt">// onClick 实际上是 anchor 允许的,但 readonly / formAction 这些没有</span></code></pre>
+
+<blockquote class="callout warn">
+<p><strong>代价</strong>:多态组件的类型推断复杂,跨包分发时容易丢类型(子包 <code>as</code> 的 prop 不会跟着泛型走)。在 Shelf 里推荐只做 Box / Text 两层多态,其他组件保持单一 root element。</p>
+</blockquote>
+
+<h2>6. 泛型组件(Generic Components)</h2>
+
+<p>用泛型让组件接受"未指定的类型参数"。最经典的场景是"列表组件 + 列表项类型":</p>
+
+<pre><code><span class="cmt">// Shelf 的 Select —— 接受任意枚举类型</span>
+<span class="kw">type</span> SelectProps&lt;T <span class="kw">extends</span> <span class="kw">string</span>&gt; = {
+  value: T;
+  options: <span class="ty">ReadonlyArray</span>&lt;{ value: T; label: <span class="kw">string</span> }&gt;;
+  onChange: (value: T) =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">function</span> <span class="fn">Select</span>&lt;T <span class="kw">extends</span> <span class="kw">string</span>&gt;({ value, options, onChange }: <span class="ty">SelectProps</span>&lt;T&gt;) {
+  <span class="kw">return</span> (
+    &lt;<span class="ty">select</span> value={value} onChange={(e) =&gt; <span class="fn">onChange</span>(e.target.value <span class="kw">as</span> T)}&gt;
+      {options.<span class="fn">map</span>((opt) =&gt; (
+        &lt;<span class="ty">option</span> key={opt.value} value={opt.value}&gt;{opt.label}&lt;/<span class="ty">option</span>&gt;
+      ))}
+    &lt;/<span class="ty">select</span>&gt;
+  );
+}
+
+<span class="cmt">// 调用:TS 推断 T 为 BookStatus</span>
+&lt;<span class="ty">Select</span>
+  value={status}
+  options={statusOptions}
+  onChange={<span class="fn">(s)</span> =&gt; <span class="fn">setStatus</span>(s)}   <span class="cmt">// s: BookStatus,不是 string</span>
+/&gt;;</code></pre>
+
+<h3>用泛型做"半受控"组件</h3>
+
+<pre><code><span class="cmt">// 受控 vs 非受控二选一</span>
+<span class="kw">type</span> InputProps&lt;T&gt; =
+  | { value: T; defaultValue?: <span class="kw">never</span>; onChange: (v: T) =&gt; <span class="kw">void</span>; }  <span class="cmt">// 受控</span>
+  | { value?: <span class="kw">never</span>; defaultValue: T; onChange?: <span class="kw">never</span>; };        <span class="cmt">// 非受控</span></code></pre>
+
+<h2>7. 条件类型 + infer:从已有类型推导</h2>
+
+<p>React 19 之前,<code>ReactElement</code> 的 props 提取:</p>
+
+<pre><code><span class="cmt">// 提取组件的 props</span>
+<span class="kw">import</span> { ComponentProps } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">type</span> MyLinkProps = <span class="ty">ComponentProps</span>&lt;<span class="kw">typeof</span> Link&gt;;
+
+<span class="cmt">// 提取 Promise 的 resolve 类型</span>
+<span class="kw">type</span> Awaited&lt;T&gt; = T <span class="kw">extends</span> <span class="ty">Promise</span>&lt;<span class="kw">infer</span> U&gt; ? U : T;
+<span class="kw">type</span> A = <span class="ty">Awaited</span>&lt;<span class="ty">Promise</span>&lt;<span class="kw">number</span>&gt;&gt;;  <span class="cmt">// number</span>
+
+<span class="cmt">// 提取函数返回值</span>
+<span class="kw">type</span> Return&lt;T <span class="kw">extends</span> (...args: <span class="kw">any</span>) =&gt; <span class="kw">any</span>&gt; = <span class="ty">ReturnType</span>&lt;T&gt;;
+<span class="kw">type</span> R = <span class="ty">Return</span>&lt;<span class="kw">typeof</span> <span class="ty">Math</span>.random&gt;;  <span class="cmt">// number</span>
+
+<span class="cmt">// 提取函数第一个参数</span>
+<span class="kw">type</span> FirstArg&lt;T <span class="kw">extends</span> (...args: <span class="kw">any</span>) =&gt; <span class="kw">any</span>&gt; = <span class="kw">Parameters</span>&lt;T&gt;[<span class="num">0</span>];</code></pre>
+
+<h3>Shelf 实战:把 store action 反推成 dispatch 类型</h3>
+
+<pre><code><span class="cmt">// 把 Zustand 的 set 函数推成可调用的 action</span>
+<span class="kw">type</span> StoreActions&lt;S&gt; = {
+  [K <span class="kw">in</span> <span class="kw">keyof</span> S <span class="kw">as</span> S[K] <span class="kw">extends</span> (...args: <span class="kw">any</span>) =&gt; <span class="kw">any</span> ? K : <span class="kw">never</span>]: S[K];
+};
+
+<span class="kw">type</span> BookStore = <span class="ty">StoreActions</span>&lt;<span class="kw">typeof</span> useBookStore.getState&gt;;
+<span class="cmt">// BookStore = { addBook: (b: Book) => void; deleteBook: (id: string) => void; ... }</span></code></pre>
+
+<h2>8. 反类型体操:什么时候该停手</h2>
+
+<p>类型体操容易上瘾。下面是 Shelf 内部约定:</p>
+
+<table>
+  <thead><tr><th>信号</th><th>说明</th><th>建议</th></tr></thead>
+  <tbody>
+    <tr><td>类型推断超过 3 层条件类型</td><td>读起来要"展开三步"才能理解</td><td>拆成中间类型别名</td></tr>
+    <tr><td>用 <code>any</code> 救场</td><td>类型推导不出来</td><td>把 <code>any</code> 换成 <code>unknown</code>,强制显式收窄</td></tr>
+    <tr><td>用 <code>@ts-expect-error</code> 超过 3 处</td><td>库的 type 不行</td><td>考虑包一层,或换库</td></tr>
+    <tr><td>eslint 报 <code>@typescript-eslint/no-explicit-any</code></td><td>类型丢失</td><td>显式收窄 + 标 union</td></tr>
+    <tr><td>团队 PR review 看不懂</td><td>类型太花</td><td>重写为更朴素但可读的实现</td></tr>
+  </tbody>
+</table>
+
+<blockquote class="callout tip">
+<p><strong>Dan Abramov 的原话</strong>:"类型是为开发者服务的,不是反过来。如果一个类型系统要你多花 30 分钟搞清楚它'是否合法',那个类型就是错的。"</p>
+</blockquote>
+
+<h2>9. 实战清单:为 Shelf 加固 4 个组件</h2>
+
+<h3>案例 1:StatusBadge 判别联合</h3>
+
+<pre><code><span class="cmt">// src/features/books/StatusBadge.tsx</span>
+<span class="kw">type</span> StatusBadgeProps =
+  | { status: <span class="str">"reading"</span>; progress: <span class="kw">number</span>; className?: <span class="kw">string</span> }
+  | { status: <span class="str">"done"</span>; finishedAt: <span class="ty">Date</span>; className?: <span class="kw">string</span> }
+  | { status: <span class="str">"wishlist"</span>; className?: <span class="kw">string</span> };
+
+<span class="kw">export function</span> <span class="fn">StatusBadge</span>(props: <span class="ty">StatusBadgeProps</span>) {
+  <span class="kw">if</span> (props.status === <span class="str">"reading"</span>) {
+    <span class="kw">return</span> (
+      &lt;<span class="ty">Badge</span> className={props.className}&gt;
+        读中 {props.progress}%
+      &lt;/<span class="ty">Badge</span>&gt;
+    );
+  }
+  <span class="kw">if</span> (props.status === <span class="str">"done"</span>) {
+    <span class="kw">return</span> (
+      &lt;<span class="ty">Badge</span> className={props.className}&gt;
+        已读 {props.finishedAt.<span class="fn">toLocaleDateString</span>()}
+      &lt;/<span class="ty">Badge</span>&gt;
+    );
+  }
+  <span class="kw">return</span> (
+    &lt;<span class="ty">Badge</span> variant=<span class="str">"outline"</span> className={props.className}&gt;
+      想读
+    &lt;/<span class="ty">Badge</span>&gt;
+  );
+}
+
+<span class="cmt">// ❌ 错:reading 没给 progress</span>
+&lt;<span class="ty">StatusBadge</span> status=<span class="str">"reading"</span> /&gt;;
+
+<span class="cmt">// ✅ 编译报错</span></code></pre>
+
+<h3>案例 2:Navigation 路由表 satisfies</h3>
+
+<pre><code><span class="kw">export const</span> NAV_ITEMS = [
+  { path: <span class="str">"/"</span>, label: <span class="str">"首页"</span>, icon: <span class="ty">Home</span> },
+  { path: <span class="str">"/library"</span>, label: <span class="str">"书架"</span>, icon: <span class="ty">Library</span> },
+  { path: <span class="str">"/stats"</span>, label: <span class="str">"统计"</span>, icon: <span class="ty">BarChart</span> },
+] <span class="kw">satisfies</span> <span class="ty">ReadonlyArray</span>&lt;{
+  path: <span class="kw">string</span>;
+  label: <span class="kw">string</span>;
+  icon: <span class="ty">React.ComponentType</span>;
+}&gt;;
+
+<span class="cmt">// 写错 path 立刻报错(因为 satisfies 校验,path 仍保留字面量)</span>
+&lt;<span class="ty">NavLink</span> to={NAV_ITEMS[<span class="num">1</span>].path}&gt;{NAV_ITEMS[<span class="num">1</span>].label}&lt;/<span class="ty">NavLink</span>&gt;;</code></pre>
+
+<h3>案例 3:Select 泛型</h3>
+
+<pre><code><span class="cmt">// 让 Shelf 的 TagSelect、StatusSelect 复用同一组件</span>
+&lt;<span class="ty">Select</span>
+  value={book.tag}
+  options={tagOptions}
+  onChange={(t) =&gt; <span class="fn">setTag</span>(t)}
+  placeholder=<span class="str">"选择标签"</span>
+/&gt;;
+
+<span class="cmt">// t 是 Tag 类型,不是 string</span></code></pre>
+
+<h3>案例 4:Box 多态</h3>
+
+<pre><code><span class="cmt">// Shelf:卡片内部有时候是 div,有时候是 Link</span>
+&lt;<span class="ty">Box</span> <span class="hl">as={Link}</span> to={<span class="str">`/books/<span class="hl">${book.id}</span>`</span> className=<span class="str">"block"</span>&gt;
+  &lt;<span class="ty">BookCard</span> book={book} /&gt;
+&lt;/<span class="ty">Box</span>&gt;</code></pre>
+
+<h2>10. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>判别联合和普通 union 的核心区别是什么?什么时候必须用判别联合?</summary>
+    <p>普通 union(<code>A | B</code>)只是"两者之一",访问属性时只能取<strong>共有属性</strong>;判别联合(<code>{ kind: "a" } | { kind: "b" }</code>)有一个共同字段(判别字面量),TS 可以基于这个字段自动收窄到对应分支,获得<strong>专属属性访问权</strong>。当 variant 的值决定其他 prop 的合法性时,必须用判别联合。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary><code>satisfies</code> 和类型注解(<code>: T</code>)的关键差异?为什么 satisfies 在写配置对象时更好?</summary>
+    <p>类型注解从外向内推断,会"放大"字面量到宽类型(string 变具体字面量 union 后又变回 string);satisfies 只校验形状不转换,字面量保留。配置对象(路由、nav items、theme 颜色)需要字面量做 autocomplete 和拼写检查,satisfies 兼顾"校验"和"保留"两件事。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>多态组件的 <code>as</code> 属性是给"运行时"用的,还是给"编译时"用的?它有什么代价?</summary>
+    <p>两者都是。运行时:React 渲染时换成对应组件;编译时:TS 用 <code>ElementType</code> 泛型推断,自动给不同 <code>as</code> 配对的原生属性。代价:类型签名复杂(<code>Omit</code>、<code>ComponentProps</code>、泛型嵌套),团队成员需要熟悉 TS 高级类型;跨包分发时类型可能丢失;过度使用会让组件 API 难懂。Shelf 限制在 Box / Text 两层。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>Shelf 的 StatusBadge 用判别联合改写后,有什么具体收益?</summary>
+    <p>三层收益:(1) 编译期保证 wishlist 不会传 progress,reading 不会漏 progress,done 不会漏 finishedAt;(2) if 内的 props 自动收窄,不需要 <code>as</code> 断言;(3) 写调用点(JSX)时 IDE 能精准提示"当前 status 下需要哪些 prop",比读文档快。代价:类型定义变长,新增 status 要改 3 处 —— 但比运行时报错划算。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>什么时候<strong>不该</strong>用模板字面量类型?</summary>
+    <p>(1) 路径模式很复杂,有嵌套 / 可选段 → 用运行时正则 + 单独类型;(2) 性能敏感(TS 类型检查会变慢);(3) 团队不熟,增加认知负担。Shelf 实际只在路由常量、事件名这种"字面量拼接就能表达"的场景用。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>11. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 知道判别联合什么时候用、收益是什么</li>
+  <li><input type="checkbox" disabled> 知道 satisfies 和注解的差异,能在配置对象上用对</li>
+  <li><input type="checkbox" disabled> 能用模板字面量做路由 / 事件名 / class 拼接</li>
+  <li><input type="checkbox" disabled> 知道 ComponentProps / ComponentPropsWithoutRef 怎么继承原生属性</li>
+  <li><input type="checkbox" disabled> 能写多态组件 + 理解它的代价</li>
+  <li><input type="checkbox" disabled> 能用泛型组件做 Select / 受控非受控输入</li>
+  <li><input type="checkbox" disabled> 知道类型体操的边界 —— 什么时候该停手</li>
+  <li><input type="checkbox" disabled> 能在 Shelf 加固 StatusBadge / NAV_ITEMS / Box / Select</li>
+</ul>
+
+<div class="next">
+<h3>下一步</h3>
+<p>类型系统是"对内"的。下一步讲"对外"的契约 —— 自定义 Hook 怎么写才健壮、易测、易组合。什么样的 API 形状让调用者用得舒服,什么样的内部组织让 Hook 不会"看着简单改起来崩"。</p>
+<p>三个分支:</p>
+<ul>
+  <li><code>"继续"</code> —— Lesson 0022(自定义 Hook 设计模式:返回 tuple vs object、暴露 setter vs actions、Hook 组合、factory 模式、useDebugValue、testing、Shelf 实战 useBookSearch / useDebouncedQuery / useBookStats)</li>
+  <li><code>"我想看 motion"</code> —— Framer Motion / motion 实战,Shelf 的 Dialog/Toast/页面切换动画</li>
+  <li><code>"我想看 Router 高级"</code> —— defer / useNavigation / fetcher,Shelf 数据加载体验升级</li>
+  <li><code>"我想看 a11y"</code> —— WCAG 速通 + 焦点管理 + 屏幕阅读器测试</li>
+  <li><code>"我想看 react-error-boundary + Sentry"</code> —— 路由级 ErrorBoundary + 生产监控</li>
+</ul>
+<p>有任何不清楚的随时问我。</p>
+</div>
+
+<div class="footer">
+<a href="0020-commit-phase.html">← Lesson 0020 · Commit 阶段</a>
+·
+<a href="0022-custom-hook-patterns.html">Lesson 0022 · 自定义 Hook 设计模式 →</a>
+</div>
+
+</article>
+</body>
+</html>

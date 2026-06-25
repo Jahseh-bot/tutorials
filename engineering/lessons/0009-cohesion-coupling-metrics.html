@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 9 课：高内聚低耦合的量化 — 从口号到指标</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 9 课 · Phase 2 模块化与边界设计</div>
+  <h1>高内聚低耦合的量化<br>从口号到指标</h1>
+  <div class="subtitle">让"内聚耦合"可衡量、可改进</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>"高内聚低耦合"是工程界最被滥用的话之一——因为没人能说出"多高算高、多低算低"。本课给你<em>三个量化指标</em>，让模块设计从"感觉"变成"数据"。</p>
+
+<h2>一、三个核心指标</h2>
+
+<div class="callout">
+<div class="callout-label">扇出（Fan-out）</div>
+<p><em>这个模块依赖多少个其他模块</em>。数字越大，越可能成为"改动爆点"——任何一个被依赖模块改了，这个模块都得跟着改。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">扇入（Fan-in）</div>
+<p><em>多少个模块依赖我</em>。数字越大，我越"重要"——改我时要更小心，但同时可以驱动大范围的变化。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">不稳定性（Instability）</div>
+<p>公式：<code>I = 扇出 / (扇入 + 扇出)</code>。范围 0-1。<em>I = 0 表示完全稳定</em>（没人能影响我），<em>I = 1 表示完全不稳定</em>（完全靠别人）。</p>
+</div>
+
+<p>Robert Martin 在《Clean Architecture》中提出这三个指标。它们合起来判断一个模块的"健康度"。</p>
+
+<h2>二、4 个模块不健康信号</h2>
+
+<p>有了指标，可以识别 4 个经典病态：</p>
+
+<h3>病态 1 · 上帝模块（God Module）</h3>
+<p>扇入 <em>和</em> 扇出都很高。意味着"很多人用我、我也依赖很多人"。<br>改一次影响一大片。修复：<em>拆分</em>，按"内聚目的"切开。</p>
+
+<h3>病态 2 · 循环依赖（Circular）</h3>
+<p>A 依赖 B，B 依赖 A。互相咬合，单独替换不可能。<br>修复：在 A 和 B 之间抽出一个"共享"模块，让 A→C←B。</p>
+
+<h3>病态 3 · 孤岛模块（Isolated）</h3>
+<p>扇入 = 0 且扇出 = 0。没人用、它也不依赖谁。<br>通常意味着"为了架构好看抽出来的，实际没人调用"。修复：<em>删掉</em>。</p>
+
+<h3>病态 4 · 链式依赖（Chain）</h3>
+<p>A → B → C → D → E。深度超过 4 层就出问题——E 改了，要看 D → C → B → A。<br>修复：合并相邻模块，或在中间层加抽象。</p>
+
+<h2>三、工具与命令</h2>
+
+<p>这些指标可以自动化测量。几个工具：</p>
+<pre><code># madge：可视化依赖图
+npx madge --image dep-graph.svg src/
+
+# dependency-cruiser：规则化检查
+npx depcruise --validate .dependency-cruiser.cjs src
+
+# ESLint 插件：import 限制
+eslint-plugin-import</code></pre>
+
+<h2>四、指标不是教条</h2>
+
+<p>小心三个陷阱：</p>
+<ul>
+  <li><em>过度追求低扇出</em>：会导致过度抽象，每个文件都变成 5 行的薄模块。</li>
+  <li><em>过度追求高扇入</em>：会导致"公共 utils 黑洞"，所有人无脑塞东西进去。</li>
+  <li><em>过度追求 I = 0</em>：稳定的模块 = 改起来很慢的模块，有时不一定是好事。</li>
+</ul>
+<p>指标是<em>诊断工具</em>，不是<em>优化目标</em>。先看指标，再判断问题。</p>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：不稳定性 I = 1 意味着？</div>
+<label class="quiz-opt">A. 完全稳定</label>
+<label class="quiz-opt">B. 完全不稳定（高度依赖别人）</label>
+<label class="quiz-opt">C. 模块未使用</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。I = 扇出/(扇入+扇出)。I=1 表示扇入=0、扇出>0，即"完全靠别人，自己不被依赖"。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：循环依赖的修复方法是？</div>
+<label class="quiz-opt">A. 删一个</label>
+<label class="quiz-opt">B. 在中间抽共享模块，让 A→C←B</label>
+<label class="quiz-opt">C. 重命名</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。抽出一个共享模块 C，让原本 A→B 和 B→A 变成 A→C 和 B→C，打破循环。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>在项目里跑 <code>npx madge --circular src/</code>，记录循环依赖数量。</li>
+  <li>挑出扇出最高的 3 个文件（<code>--depends</code> 选项）。</li>
+  <li>对每个文件问：它是不是一个"上帝模块"？如果是，记下"应该按什么目的拆分"。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">这是架构师的"健康检查"工具。每月跑一次，能看到腐烂趋势。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Robert Martin《Clean Architecture》第 14 章 "Component Coupling"</strong>——三个指标的原始来源。</p>
+<p>工具：<a href="https://github.com/pahen/madge">madge GitHub</a> 文档，看 "Circular dependencies" 章节。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 10 课 · 组件分层策略 — 容器/展示、原子设计、Feature-based</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 1 课 · oxc 全景图</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --paper: #fbf8f3;
+    --accent: #8b1a1a;
+    --rule: #d6cfc2;
+    --code-bg: #efece4;
+    --note-bg: #f4ecd8;
+    --muted: #6b6b6b;
+  }
+  html, body { background: var(--paper); color: var(--ink); }
+  body {
+    font-family: "Iowan Old Style", "Source Serif Pro", Georgia, "Songti SC", serif;
+    max-width: 38rem;
+    margin: 3rem auto;
+    padding: 0 1.5rem;
+    line-height: 1.65;
+    font-size: 17px;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin-top: 2.2rem; border-bottom: 1px solid var(--rule); padding-bottom: 0.2rem; }
+  h3 { font-size: 1rem; margin-top: 1.5rem; color: var(--accent); }
+  p, li { text-rendering: optimizeLegibility; }
+  .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 2rem; }
+  .lede { font-size: 1.05rem; color: #333; }
+  pre, code { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 0.86rem; }
+  pre { background: var(--code-bg); padding: 0.9rem 1.1rem; overflow-x: auto; border-left: 3px solid var(--accent); line-height: 1.5; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 2px; }
+  pre code { background: none; padding: 0; }
+  blockquote {
+    background: var(--note-bg);
+    border-left: 3px solid var(--accent);
+    margin: 1.2rem 0;
+    padding: 0.8rem 1.1rem;
+    font-size: 0.95rem;
+  }
+  blockquote p { margin: 0.4rem 0; }
+  table { border-collapse: collapse; margin: 1.2rem 0; width: 100%; font-size: 0.9rem; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: normal; font-style: italic; }
+  .diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    padding: 1.2rem;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    white-space: pre;
+    overflow-x: auto;
+    margin: 1.2rem 0;
+  }
+  .task { background: #fff; border: 1px solid var(--accent); padding: 1rem 1.2rem; margin: 1.5rem 0; }
+  .task::before { content: "▶ 任务"; display: block; color: var(--accent); font-weight: bold; font-size: 0.85rem; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+  footer { color: var(--muted); font-size: 0.8rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+
+<p class="meta">第 1 课 · 5 分钟</p>
+
+<h1>oxc 全景图</h1>
+<p class="lede">oxc 不只是一个 linter。它是一组 Rust 写的 JS/TS 底层工具,被 linter、formatter、bundler、bundler-on-bundler 反复使用。理解它,先看一张图。</p>
+
+<h2>一句话定义</h2>
+<p>oxc = <strong>用 Rust 实现的高性能 JavaScript/TypeScript 工具集</strong>,提供 parser、AST、semantic、transformer、minifier、resolver 六个核心能力。oxlint、oxfmt、Rolldown 都是它的消费方。</p>
+
+<h2>一张图</h2>
+
+<div class="diagram">源码 (TS/JS/JSX)
+     │
+     ▼
+┌────────────────┐
+│  oxc-parser    │  ← 把字符串切成 AST 节点
+└────────────────┘
+     │  AST + comments
+     ▼
+┌────────────────┐
+│  oxc-semantic  │  ← 算作用域、符号表、死代码
+└────────────────┘
+     │  AST + 作用域信息
+     ├──────────────────────┬─────────────────┬──────────────┐
+     ▼                      ▼                 ▼              ▼
+┌────────────┐        ┌──────────────┐   ┌──────────┐   ┌──────────┐
+│ oxc-linter │        │ oxc-transformer│  │ oxc-    │   │ oxc-    │
+│ (oxlint)   │        │              │   │ minifier │   │ resolver │
+└────────────┘        └──────────────┘   └──────────┘   └──────────┘
+     │                      │                 │
+     ▼                      ▼                 ▼
+  diagnostics           oxc-codegen     oxc-codegen
+  (lint 报告)            (生成 JS)        (压缩 JS)</div>
+
+<p>六件事,顺序不一定全跑,但<strong>每一件事都有独立的 crate</strong>。你只想要 lint,就跑前两行;你要 bundle,就跑到 codegen。</p>
+
+<h2>oxc 工具 = 旧工具的替代品</h2>
+
+<table>
+<thead><tr><th>oxc 工具</th><th>你熟悉的东西</th><th>速度提升</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td><code>oxlint</code></td><td>ESLint</td><td>50–100×</td><td>生产可用</td></tr>
+<tr><td><code>oxfmt</code></td><td>Prettier</td><td>30× (3× Biome)</td><td>生产可用</td></tr>
+<tr><td><code>oxc-parser</code></td><td>@babel/parser / swc</td><td>3× swc</td><td>生产可用</td></tr>
+<tr><td><code>oxc-transformer</code></td><td>@babel/core / tsc</td><td>未公开</td><td>Rolldown 内使用</td></tr>
+<tr><td><code>oxc-minifier</code></td><td>Terser / esbuild minify</td><td>未公开</td><td>Alpha</td></tr>
+<tr><td><code>oxc-resolver</code></td><td>enhanced-resolve</td><td>28×</td><td>独立 crate,被 swc-node / knip / Nova 引用</td></tr>
+<tr><td><code>Rolldown</code></td><td>esbuild / Rollup</td><td>~ esbuild 持平 / 远快于 Rollup</td><td>Vite 8+ 默认</td></tr>
+</tbody>
+</table>
+
+<h2>核心抽象:AST</h2>
+<p>所有 oxc 工具的<strong>唯一核心数据</strong>是 AST。oxc 的 AST 故意和 <a href="https://github.com/estree/estree">estree</a> 不一样:</p>
+
+<ul>
+<li><code>IdentifierReference</code> — 引用一个名字(读)</li>
+<li><code>BindingIdentifier</code> — 声明一个名字(写)</li>
+<li><code>IdentifierName</code> — 属性名 / 标签名(不引用)</li>
+</ul>
+
+<p>estree 把这三种都叫 <code>Identifier</code>,但 ECMAScript 规范里它们语义不同——oxc 这点区分让 lint 规则好写,代码更安全。</p>
+
+<h2>为什么快</h2>
+<blockquote>
+<p><strong>Arena 分配</strong>:一个文件一个 arena,所有 AST 节点一次性分配,parser 结束一次性释放。借用代替 Rc/Arc,10–50% 提速。</p>
+<p><strong>职责拆分</strong>:parser 只切 token + 组节点,作用域和符号在 <code>oxc-semantic</code> 里算。parser 跑得更快。</p>
+<p><strong>文件级并行</strong>:lint 多个文件时多核并跑,但单个文件单线程(无锁)。</p>
+</blockquote>
+
+<h2>何时用 oxc,何时留在老工具</h2>
+
+<p>经验法则,先看这一张表:</p>
+
+<table>
+<thead><tr><th>场景</th><th>推荐</th><th>理由</th></tr></thead>
+<tbody>
+<tr><td>新项目 lint</td><td>直接 oxlint</td><td>50× 速度,ESLint 兼容,无需配置文件</td></tr>
+<tr><td>存量项目迁 lint</td><td>oxlint + JS plugin</td><td>oxlint 已覆盖 200+ 规则,缺的用 JS plugin 补</td></tr>
+<tr><td>新项目格式化</td><td>oxfmt</td><td>Prettier 兼容,快得多</td></tr>
+<tr><td>新项目打包</td><td>Vite 8+ (Rolldown) 或纯 Rolldown</td><td>oxc 撑腰,Rollup 兼容 API</td></tr>
+<tr><td>需要 tsc 类型检查</td><td>保留 tsc,oxc 不替代</td><td>oxc 不做类型检查,只移除类型注解</td></tr>
+<tr><td>需要 Babel 插件生态</td><td>swc/esbuild 优先</td><td>oxc-transformer 还在 Rolldown 内使用阶段</td></tr>
+<tr><td>需要 Monaco/IDE 集成</td><td>oxc_language_server</td><td>LSP 完整</td></tr>
+</tbody>
+</table>
+
+<div class="task">
+<p><strong>打开终端,做这件事:</strong></p>
+<pre><code>cd &lt;你的某个项目&gt;
+npx oxlint@latest --quiet
+# 记下耗时。再跑:
+npx eslint . --quiet
+# 对比。如果项目是几百文件,你会看到 5–20× 差距。</code></pre>
+<p>如果你只想 lint 不想 format,oxlint 就够了。后面课程会教怎么写 <code>.oxlintrc.json</code> 替代 <code>.eslintrc</code>。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxc 是<strong>一组 Rust 工具</strong>,不是单一应用。oxlint / oxfmt / Rolldown 是它的三个最终用户。</li>
+<li>数据流是<strong>源码 → AST → (semantic) → transformer/minifier/linter → codegen → 输出</strong>。AST 是枢纽。</li>
+<li>选型时记住:<strong>lint/format 直接换,bundle 走 Rolldown/Vite 8+,类型检查仍用 tsc</strong>。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p>本节所有架构图与数据来自 <a href="https://github.com/oxc-project/oxc/blob/main/ARCHITECTURE.md">oxc/ARCHITECTURE.md</a>。读这一份就够把"全景图"补全。</p>
+
+<h2>下一步预告</h2>
+<p>第 2 课:打开 <code>crates/oxc_parser/src/lib.rs</code>,用 20 分钟走过 parser 入口,理解一段 JS 怎么变成 AST。</p>
+
+<footer>
+有问题随时问我——尤其是 Rust 代码看不懂、或者你的项目里某个具体场景不知道该用 oxc 还是保留老工具。<br>
+本课涉及的所有术语,见 <a href="../GLOSSARY.md">GLOSSARY.md</a>。
+</footer>
+
+</body>
+</html>

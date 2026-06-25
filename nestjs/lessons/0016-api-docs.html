@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0016 — API 文档（Swagger / OpenAPI）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0016 · Phase 6 · Quality & Ops</div>
+  <h1>API 文档：Swagger / OpenAPI、Versioning、契约测试</h1>
+  <p class="subtitle">让"前端 / 客户端 / 第三方"按一份不可争议的契约合作</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>@nestjs/swagger 入门</li>
+    <li>DTO 装饰器：@ApiProperty</li>
+    <li>Controller 装饰器：@ApiOperation、@ApiResponse</li>
+    <li>认证、错误响应、分页</li>
+    <li>API Versioning：URI / Header / Media Type</li>
+    <li>用 OpenAPI Spec 做契约测试</li>
+  </ol>
+</div>
+
+<h2>1. 入门</h2>
+
+<pre><code>// main.ts
+const config = new DocumentBuilder()
+  .setTitle('My API')
+  .setDescription('Backend for ...')
+  .setVersion('1.0')
+  .addBearerAuth()
+  .build();
+const document = SwaggerModule.createDocument(app, config);
+SwaggerModule.setup('docs', app, document);   // 暴露在 /docs</code></pre>
+
+<p>访问 <code>http://localhost:3000/docs</code> 即可看交互式 API 文档。</p>
+
+<h2>2. DTO 上的装饰器</h2>
+
+<p><code>@ApiProperty</code> 把 DTO 转成 OpenAPI schema：</p>
+
+<pre><code>export class CreateUserDto {
+  @ApiProperty({ example: 'user@example.com', description: '用户邮箱' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ minLength: 8, example: 'P@ssw0rd!' })
+  @IsString() @MinLength(8)
+  password: string;
+
+  @ApiProperty({ type: [String], required: false })
+  @IsOptional() @IsArray()
+  tags?: string[];
+}</code></pre>
+
+<h2>3. Controller 上的装饰器</h2>
+
+<pre><code>@ApiTags('Users')
+@Controller('users')
+export class UsersController {
+  @Post()
+  @ApiOperation({ summary: 'Create a new user' })
+  @ApiResponse({ status: 201, type: UserResponseDto })
+  @ApiResponse({ status: 409, description: 'Email already exists' })
+  create(@Body() dto: CreateUserDto): Promise&lt;UserResponseDto&gt; { /* ... */ }
+}</code></pre>
+
+<p class="sidenote">强烈建议用 <code>ResponseDto</code> 区分输入 DTO 和输出 DTO。否则会暴露 <code>passwordHash</code>、<code>createdAt</code>、ORM 内部字段等不该给前端的字段。</p>
+
+<h2>4. 认证</h2>
+
+<pre><code>.addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
+
+// controller
+@UseGuards(AuthGuard('jwt'))
+@ApiBearerAuth('access-token')
+@Get('me')
+me() { /* ... */ }</code></pre>
+
+<h2>5. 统一错误响应</h2>
+
+<p>把 [[0004]] 设计的 <code>ErrorResponse</code> 注册为 schema：</p>
+
+<pre><code>export class ErrorResponseDto {
+  @ApiProperty() statusCode: number;
+  @ApiProperty({ example: 'EMAIL_ALREADY_EXISTS' }) error: string;
+  @ApiProperty() message: string;
+  @ApiProperty({ required: false }) details?: unknown;
+  @ApiProperty({ required: false }) traceId?: string;
+}
+
+// controller
+@ApiResponse({ status: 409, type: ErrorResponseDto, description: 'Email conflict' })</code></pre>
+
+<h2>6. API Versioning</h2>
+
+<p>三种主流策略：</p>
+
+<table>
+  <thead><tr><th>策略</th><th>URL 示例</th><th>推荐度</th></tr></thead>
+  <tbody>
+    <tr><td>URI</td><td><code>/api/v1/users</code>、<code>/api/v2/users</code></td><td>✅ 简单、可见</td></tr>
+    <tr><td>Header</td><td><code>X-API-Version: 2</code></td><td>URL 干净</td></tr>
+    <tr><td>Media Type</td><td><code>Accept: application/vnd.myapi.v2+json</code></td><td>REST 教科书级，实践复杂</td></tr>
+  </tbody>
+</table>
+
+<pre><code>// main.ts
+app.enableVersioning({
+  type: VersioningType.URI,
+  defaultVersion: '1',
+  prefix: 'api/v',
+});
+
+// controller 单独覆盖
+@Controller('users')
+@Version('2')
+export class UsersV2Controller { /* ... */ }</code></pre>
+
+<p>生产标准：v1 维护旧契约、v2 部署新特性；超过 6 个月没人用的 v1 下线（设 <code>Sunset</code> header 通知）。</p>
+
+<h2>7. 契约测试（Pact）</h2>
+
+<p>API 文档是给人看的。契约测试是给机器看的 —— 验证"<strong>实际响应</strong>与<strong>Spec 声明</strong>"一致：</p>
+
+<pre><code>// 用 schemathesis / openapi-validator
+npm install --save-dev schemathesis
+
+// e2e.test.ts
+import schema from './openapi.json';
+import { test } from 'schemathesis';
+
+test('http://localhost:3000', schema).run();</code></pre>
+
+<p>工具会针对 OpenAPI spec 自动 fuzz 你的 API，找不一致 / 500 错误 / 越权。CI 里跑一遍就放心了。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. Swagger 默认 UI 暴露在哪个路径？给一个英文短语（含斜杠）。</p>
+  <p><strong>Q2</strong>. 推荐用 URI 还是 Header 做 API 版本？给一个英文词。</p>
+  <p><strong>Q3</strong>. 输入 DTO 和输出 DTO 为什么要分开？给一个英文词（关键词）。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>/docs</li>
+      <li>URI</li>
+      <li>Security（或者"privacy"）</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：给项目接入 @nestjs/swagger，把所有 Controller + DTO 用 <code>@ApiProperty</code> 装饰。在 /docs 验证响应结构正确。</p>
+  <p><strong>动手 2</strong>：把项目改用 URI versioning（<code>/api/v1/...</code>），给 Orders 加一个 v2 controller（哪怕是空的），验证两个版本能并存。</p>
+  <p><strong>动手 3</strong>：用 schemathesis 跑契约测试，捕获至少 1 个真实接口与 spec 不一致的 case，修掉。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/openapi/introduction">官方 · OpenAPI</a></li>
+  <li><a href="https://spec.openapis.org/oas/v3.1.0">OpenAPI Specification</a></li>
+  <li><a href="https://github.com/schemathesis/schemathesis">Schemathesis</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0017-testing.html"><strong>0017</strong> · 测试</a>，把 Unit / Integration / E2E、Testcontainers、Mocking 讲透。</p>
+<p class="nav">
+  <a href="0015-microservices.html">← 0015 · Microservices</a>
+  <a href="0017-testing.html">0017 · Testing →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

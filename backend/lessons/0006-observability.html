@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0006 · 可观测性</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 64px 32px 96px; }
+  .lesson-tag {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-soft);
+    padding: 4px 10px; border-radius: 2px; margin-bottom: 24px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 600; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .subtitle { font-style: italic; color: var(--ink-soft); font-size: 1.15rem; margin: 0 0 56px; line-height: 1.5; }
+  h2 {
+    font-size: 1.5rem; font-weight: 600; margin: 56px 0 20px; padding-top: 24px;
+    border-top: 1px solid var(--rule); letter-spacing: -0.005em;
+  }
+  h2 .num { color: var(--accent); font-family: -apple-system, sans-serif; font-size: 0.85rem; vertical-align: super; margin-right: 8px; letter-spacing: 0.1em; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 32px 0 12px; }
+  p { margin: 0 0 16px; }
+  p.lead { font-size: 1.1rem; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { background: var(--bg-soft); }
+  code { font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace; font-size: 0.88em; background: var(--bg-soft); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--bg-soft); border-left: 3px solid var(--accent-soft);
+    padding: 16px 18px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    font-size: 0.83rem; line-height: 1.6; margin: 20px 0; border-radius: 2px;
+  }
+  pre .c { color: #998; font-style: italic; }
+  pre .k { color: #8b3a3a; font-weight: 600; }
+  blockquote {
+    margin: 24px 0; padding: 12px 20px;
+    border-left: 3px solid var(--accent); background: var(--bg-soft);
+    font-style: italic; color: var(--ink-soft);
+  }
+  .callout {
+    margin: 32px 0; padding: 20px 24px; background: var(--bg-soft);
+    border-radius: 4px; border-left: 4px solid var(--accent);
+  }
+  .callout-title {
+    font-family: -apple-system, sans-serif; font-size: 0.8rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  ul, ol { padding-left: 22px; margin: 12px 0 16px; }
+  li { margin-bottom: 6px; }
+  .nav {
+    display: flex; justify-content: space-between; margin-top: 64px;
+    padding-top: 24px; border-top: 1px solid var(--rule);
+    font-family: -apple-system, sans-serif; font-size: 0.85rem;
+  }
+  .nav a { border: none; }
+  .nav .next { text-align: right; }
+  .footer { font-family: -apple-system, sans-serif; font-size: 0.82rem; color: var(--ink-soft); text-align: center; margin-top: 64px; }
+  .footer-meta { font-size: 0.75rem; margin-top: 8px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="lesson-tag">Lesson 0006 · L5 下</span>
+<h1>可观测性</h1>
+<p class="subtitle">线上出问题，你需要在 5 分钟内知道发生了什么。</p>
+
+<h2><span class="num">§1</span>可观测性的三大支柱</h2>
+<p class="lead">不要把所有信息都塞进日志。可观测性有三种独立信号，各有用途：</p>
+<ul>
+  <li><strong>Logs（日志）</strong>：离散事件，"这一刻发生了什么"。</li>
+  <li><strong>Metrics（指标）</strong>：聚合的数字，"过去 5 分钟有多少请求、错误率多高"。</li>
+  <li><strong>Traces（链路追踪）</strong>：单次请求的完整旅程，"这个慢请求在哪一步耗时最长"。</li>
+</ul>
+<p>三者结合才能快速定位：指标告诉你"出问题"，日志告诉你"是什么问题"，链路告诉你"在哪出问题"。</p>
+
+<h2><span class="num">§2</span>结构化日志：pino 不是 console.log</h2>
+<p>新手日志最常见的反模式：</p>
+<pre>console.log(<span class="c">'User logged in'</span>)
+console.log(<span class="c">'Error:'</span>, err)
+console.log(<span class="c">'User'</span>, userId, <span class="c">'bought'</span>, productId)</pre>
+<p>这种日志<strong>无法被日志系统解析</strong>。生产环境你要的是结构化 JSON：</p>
+<pre><span class="k">import</span> pino <span class="k">from</span> <span class="c">'pino'</span>
+<span class="k">const</span> logger = pino({ level: process.env.LOG_LEVEL || <span class="c">'info'</span> })
+
+logger.info({ userId, productId, amount }, <span class="c">'order placed'</span>)
+<span class="c">// {"level":30,"time":1719312000,"userId":"u_123","productId":"p_456","amount":99.00,"msg":"order placed"}</span></pre>
+<p>每一个字段都是 key-value，可以被 ELK / Loki / Datadog 直接索引、聚合、搜索。</p>
+
+<h2><span class="num">§3</span>请求上下文：traceId 的价值</h2>
+<p>线上问题最难的不是发现，而是定位："这个错误是哪个用户的哪个请求触发的？"</p>
+<p>解决方案：给每个请求生成唯一 ID（traceId），所有日志都带上这个 ID。NestJS 用中间件实现：</p>
+<pre><span class="k">@Injectable</span>()
+<span class="k">export class</span> RequestContextMiddleware <span class="k">implements</span> NestMiddleware {
+  <span class="k">use</span>(req: Request, res: Response, next: NextFunction) {
+    <span class="k">const</span> traceId = req.headers[<span class="c">'x-trace-id'</span>] || randomUUID()
+    req.id = traceId
+    res.setHeader(<span class="c">'x-trace-id'</span>, traceId)  <span class="c">// 回传给客户端</span>
+    next()
+  }
+}
+
+<span class="c">// logger 带上 traceId</span>
+logger.info({ traceId: req.id, ... }, <span class="c">'some event'</span>)</pre>
+<p>用户报错时把 traceId 发给你，你直接搜日志就能复现整个调用链。</p>
+
+<h2><span class="num">§4</span>指标：Prometheus 的 RED 方法</h2>
+<p>每个 HTTP 服务至少监控三个指标（RED 方法由 Tom Wilkie 提出）：</p>
+<ul>
+  <li><strong>Rate</strong>：每秒请求数（QPS）</li>
+  <li><strong>Errors</strong>：错误率（5xx 比例）</li>
+  <li><strong>Duration</strong>：响应时间分布（p50 / p95 / p99）</li>
+</ul>
+<pre><span class="c">// prom-client 暴露 /metrics</span>
+<span class="k">import</span> { collectDefaultMetrics, Counter, Histogram } <span class="k">from</span> <span class="c">'prom-client'</span>
+
+<span class="k">const</span> httpDuration = <span class="k">new</span> Histogram({
+  name: <span class="c">'http_request_duration_seconds'</span>,
+  help: <span class="c">'HTTP request duration'</span>,
+  labelNames: [<span class="c">'method'</span>, <span class="c">'route'</span>, <span class="c">'status_code'</span>],
+  buckets: [0.01, 0.05, 0.1, 0.5, 1, 5]
+})
+
+<span class="c">// 在 controller / interceptor 里埋点</span>
+<span class="k">const</span> end = httpDuration.startTimer()
+<span class="k">await</span> next()
+end({ method: req.method, route: req.route.path, status_code: res.statusCode })</pre>
+<p>Prometheus 抓取 <code>/metrics</code> 端点，Grafana 画图。当 p99 突然飙升，你立刻知道——不用等用户报障。</p>
+
+<h2><span class="num">§5</span>健康检查：给 K8s 一个答案</h2>
+<p>K8s 想知道两件事：</p>
+<ul>
+  <li><strong>Liveness（活着吗）</strong>：进程是否还响应。失败 → 重启 Pod。</li>
+  <li><strong>Readiness（准备好接客了吗）</strong>：依赖是否就绪（DB 连得上吗？缓存正常吗？）。失败 → 摘流量，不重启。</li>
+</ul>
+<pre><span class="k">@Controller</span>(<span class="c">'health'</span>)
+<span class="k">export class</span> HealthController {
+  <span class="k">constructor</span>(<span class="k">private readonly</span> prisma: PrismaService) {}
+
+  <span class="k">@Get</span>(<span class="c">'live'</span>) live() { <span class="k">return</span> { status: <span class="c">'ok'</span> } }
+
+  <span class="k">@Get</span>(<span class="c">'ready'</span>) <span class="k">async</span> ready() {
+    <span class="k">await this</span>.prisma.$queryRaw<span class="c">`SELECT 1`</span>
+    <span class="k">return</span> { status: <span class="c">'ok'</span> }
+  }
+}</pre>
+<p>Liveness 只检查进程本身，绝不能包含外部依赖。否则数据库抖一下，K8s 把所有 Pod 都重启，雪崩。</p>
+
+<h2><span class="num">§6</span>5 分钟定位线上问题</h2>
+<p>出问题时按这个顺序查：</p>
+<ol>
+  <li>看 Grafana 仪表盘：是 Rate 跌了？Errors 涨了？Duration 慢了？</li>
+  <li>看错误日志：traceId 搜索，定位是哪个接口、哪个用户</li>
+  <li>看链路追踪：这个请求走了哪些服务、哪一步耗时最长</li>
+  <li>回滚 or 修复</li>
+</ol>
+<p>如果这三层都做好了，第 1 步 30 秒，第 2 步 2 分钟，第 3 步 2 分钟。你就在 5 分钟内搞定了。</p>
+<blockquote>没有可观测性的服务上线后等于盲人开车。可观测性不是 nice-to-have，是上线的前提。</blockquote>
+
+<h2><span class="num">§7</span>本课交付的胜利</h2>
+<div class="callout">
+  <div class="callout-title">你今天获得的具体能力</div>
+  <p>你能配置 pino 结构化日志、注入 traceId 中间件、用 prom-client 暴露关键指标、实现 liveness/readiness 双健康检查。线上出问题你能 5 分钟内定位。</p>
+</div>
+
+<h3>自检练习</h3>
+<ol>
+  <li>在 shop-api 集成 pino + nestjs-pino</li>
+  <li>实现 RequestContextMiddleware 给每个请求加 traceId</li>
+  <li>集成 prom-client，暴露 <code>/metrics</code> 端点</li>
+  <li>实现 <code>/health/live</code> 和 <code>/health/ready</code> 两个端点</li>
+  <li>故意制造一个慢请求，看 <code>/metrics</code> 是否捕获</li>
+</ol>
+
+<div class="callout">
+  <div class="callout-title">主要参考</div>
+  <p>本课以 <a href="https://github.com/goldbergyoni/nodebestpractices#-1-tracking">Node.js Best Practices §1 错误处理</a> 与 <a href="https://prometheus.io/docs/practices/histograms/">Prometheus Histograms</a> 为依据。Google SRE Book 的 <em>Monitoring Distributed Systems</em> 章是理论锚点。</p>
+</div>
+
+<div class="nav">
+  <a href="0005-auth-security.html">← 0005 认证与安全</a>
+  <a href="0007-cache-queue.html" class="next">0007 缓存与队列 →</a>
+</div>
+
+<div class="footer">
+  <div>Lesson 0006 · L5 下 · Observability</div>
+  <div class="footer-meta">Mission: 从前端工程师成长为合格的全栈工程师</div>
+</div>
+
+</div>
+</body>
+</html>

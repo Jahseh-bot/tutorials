@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课：战略式编程 — 10% 投资省 90% 未来的事</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 3 课 · Phase 1 地基</div>
+  <h1>战略式编程<br>"以后再优化"的谎言</h1>
+  <div class="subtitle">什么时候值得"慢一点"？</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 10 分钟</div>
+</header>
+
+<p>几乎每个有几年经验的程序员都说过这句话：</p>
+<blockquote>"<em>先这样实现吧，以后再优化。</em>"
+</blockquote>
+
+<p>真相是：99% 的"以后再优化"从未发生。"以后"意味着没排期，"没排期"意味着不紧急，"不紧急"意味着永远不做。</p>
+
+<p>而<em>做了的人</em>和<em>没做的人</em>，在 6 个月后会变成两个完全不同的工程师——一个在持续交付新功能且速度越来越快，一个在反复修补历史代码且速度越来越慢。</p>
+
+<p class="pull">架构师和高级开发的核心区别：<br><em>愿意为系统演进投资时间</em>。</p>
+
+<h2>一、两种编程模式</h2>
+
+<p>Ousterhout 把开发者的日常工作模式分成了两种：</p>
+
+<div class="callout">
+<div class="callout-label">战术式编程（Tactical Programming）</div>
+<p>一切以"尽快完成任务"为导向。<em>每个改动都只解决眼前问题</em>，不做任何"为未来"的投资。最常见的结果是：1 周后写的代码，2 周后就成了别人的技术债。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">战略式编程（Strategic Programming）</div>
+<p>把 10%-20% 的时间投资在"让系统更整洁"上。这部分时间不是浪费——它<em>让未来每个任务的成本下降</em>。从单次看是"慢"，从累计看是"快"。</p>
+</div>
+
+<p>两者的累积产出曲线：</p>
+<ul>
+  <li><strong>战术式</strong>：前 3 个月极快，3 个月后开始被技术债反噬，6 个月后基本只能"再加一层"，12 个月后寸步难行。</li>
+  <li><strong>战略式</strong>：前 1-2 周感觉"慢"，第 2 个月起进入飞轮——每次新功能都比上次容易。12 个月后产能在战术式团队 3-5 倍以上。</li>
+</ul>
+
+<h2>二、什么时候该"慢一点"？</h2>
+
+<p>战略式编程 ≠ 过度设计。关键是判断<strong>投资的回报率</strong>：</p>
+
+<table style="width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.95rem">
+<thead><tr style="background:#f3ede1"><th style="text-align:left;padding:.6rem .8rem">场景</th><th style="text-align:left;padding:.6rem .8rem">该不该投资？</th></tr></thead>
+<tbody>
+<tr><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">新写的代码会被未来 3+ 个地方复用</td><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf"><strong>该</strong>：抽离为通用模块</td></tr>
+<tr><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">"这地方有点丑但只是改一次"——确实只用一次</td><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">不该：保留现状，别过度抽象</td></tr>
+<tr><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">"这个文件已经 800 行太长了"</td><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf"><strong>该</strong>：拆分前先想清楚边界（用第 2 课的 5 问）</td></tr>
+<tr><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">"业务方说以后可能要支持 XX"</td><td style="padding:.6rem .8rem;border-bottom:1px solid #d4cdbf">不该：等真要做时再做。YAGNI 原则。</td></tr>
+<tr><td style="padding:.6rem .8rem">改一个 bug 要动 3 个地方</td><td style="padding:.6rem .8rem"><strong>该</strong>：根因未解决，先解决根因</td></tr>
+</tbody>
+</table>
+
+<h2>三、投资的"形式"——不只是重构</h2>
+
+<p>战略式投资远不止"重构代码"这一种形式。常见的几种：</p>
+
+<ul>
+  <li><strong>改一个函数而不是加一个函数</strong>：在现有结构里修，而不是旁边再加一个变体。</li>
+  <li><strong>花 30 分钟把"现在要用的 API"设计好</strong>：调用方会少 80% 的复杂度。</li>
+  <li><strong>写 3 行注释解释"为什么这样写"</strong>：未来你或别人 5 倍速度理解。</li>
+  <li><strong>删掉死代码、删掉半成品、删掉"以后可能用"的代码</strong>：<em>少即是多</em>。</li>
+  <li><strong>把"今天踩的坑"写成 5 行单元测试</strong>：防下次再踩。</li>
+</ul>
+
+<p>注意：所有这些动作<em>都可以在单个 PR 里完成</em>，不需要专门排期。它们是开发过程的一部分，不是"额外任务"。</p>
+
+<h2>四、什么时候不该"慢一点"</h2>
+
+<p>战略式编程的最大敌人是<strong>过度设计</strong>。三句话判断：</p>
+
+<ol>
+  <li>这是"为了真实需求"还是"为了想象的未来需求"？</li>
+  <li>这个抽象层减少了多少代码？还是只增加了文件数？</li>
+  <li>如果同事 1 年后看到这段代码，能立刻理解我为什么这么写吗？</li>
+</ol>
+
+<p>任何一个答案是"否"——停下。简单的代码永远比聪明的代码更长寿。</p>
+
+<h2>五、记忆检查</h2>
+
+<div class="quiz">
+<div class="quiz-q">问题 1：战术式编程 6 个月后最常见的结局是？</div>
+<label class="quiz-opt">A. 越来越快</label>
+<label class="quiz-opt">B. 越来越慢</label>
+<label class="quiz-opt">C. 跟开始一样</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。技术债复利累积，每一次新功能都受历史代码拖累。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：业务方说"以后可能要支持 XX"时应该？</div>
+<label class="quiz-opt">A. 提前做可扩展设计</label>
+<label class="quiz-opt">B. 等真要做时再做</label>
+<label class="quiz-opt">C. 直接做</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。YAGNI（You Aren't Gonna Need It）。"以后"是一个陷阱——真到要做时，业务需求往往已经变了，提前做的扩展点都用不上。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：战略式编程和过度设计的区别是？</div>
+<label class="quiz-opt">A. 一个为真实需求投资，一个为想象需求投资</label>
+<label class="quiz-opt">B. 一个是工作日做的一个周末做的</label>
+<label class="quiz-opt">C. 一个是重构一个是新写</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 A</strong>。战略式 = 为真实需求投入额外时间；过度设计 = 为"可能"的需求增加抽象层。</p>
+</details>
+</div>
+
+<h2>六、今日行动（10 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 10 分钟可执行</div>
+<ol>
+  <li>回想你最近一周写过的代码，挑出 1 个"感觉有点丑但当时赶进度没处理"的地方。</li>
+  <li>问自己：如果现在有 30 分钟空闲时间，我会"投资"在这段代码上吗？</li>
+  <li>如果答案是"会"——把"修这段代码"加到你下个迭代的卡片里，<em>不晚于 3 天</em>。</li>
+  <li>如果答案是"不会"——问自己：是不是这段代码确实"只此一次"？</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">关键不是"投不投资"，是"诚实判断"。你刚才那 30 秒的判断，比你看 10 篇文章更值。</p>
+</div>
+
+<h2>七、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《A Philosophy of Software Design》</strong> 第 3 章 "Working code isn't enough"。这一章 8 页把"为什么短期主义是慢性自杀"讲透了。</p>
+<p>配套思考：Kent Beck 的 "I'm not a great programmer; I'm just a good programmer with great habits"。反直觉但很真实。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 4 课 · 复杂度下沉 — 好 API 与坏 API 的真正区别</em><br>
+同样实现一个功能，为什么有的库用着爽有的想骂人？这个区别叫"复杂度下沉"。学完你能判断自己的组件是深还是浅。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

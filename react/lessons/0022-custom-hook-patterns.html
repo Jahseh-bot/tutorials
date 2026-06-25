@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0022 · 自定义 Hook 设计模式</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+  .compare > div { padding: 12px 14px; border-radius: 6px; font-size: 14.5px; }
+  .compare .bad { background: #fbeaea; border-left: 3px solid var(--danger); }
+  .compare .good { background: #eaf5ee; border-left: 3px solid var(--ok); }
+  .compare .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0022 · Hook 设计</div>
+  <h1>自定义 Hook 设计模式</h1>
+  <p class="sub">返回值、暴露面、组合、测试 —— 资深分水岭。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:<a href="0002-hooks-advanced.html">0002</a> Hooks 进阶、<a href="0003-hooks-deep.html">0003</a> 内部原理、<a href="0007-zustand-advanced.html">0007</a> Zustand 进阶。本课不讲怎么写 Hook,讲<strong>怎么写好</strong>。</p>
+</blockquote>
+
+<h2>0. 一个反问:为什么单独讲"设计模式"</h2>
+
+<p>React 19 起,<code>useState</code> / <code>useEffect</code> / <code>useReducer</code> 已是基本功。senior 和初级的真正差距在于:</p>
+<ol>
+  <li>Hook 的<strong>API 形状</strong> —— 返回 tuple 还是 object?暴露 setter 还是 action?</li>
+  <li>Hook 的<strong>复用策略</strong> —— 写一个包打天下,还是小原子 + 组合?</li>
+  <li>Hook 的<strong>内部组织</strong> —— 状态怎么拆、副作用怎么关、ref 怎么用?</li>
+  <li>Hook 的<strong>可测试性</strong> —— 能不能脱离组件测试?测试时如何 mock?</li>
+</ol>
+<p>本课讲这四件事。</p>
+
+<h2>1. 返回值:Tuple vs Object</h2>
+
+<p>React 自带 Hook 的惯例:<code>useState</code> 返回 tuple,<code>useTransition</code> 返回 tuple。但第三方生态,比如 <code>usehooks-ts</code>,几乎全用 object。</p>
+
+<h3>Tuple 风格</h3>
+
+<pre><code><span class="kw">const</span> [query, setQuery, debouncedQuery] = <span class="fn">useDebouncedValue</span>(<span class="str">""</span>, <span class="num">300</span>);</code></pre>
+
+<p>优点:</p>
+<ul>
+  <li>可以重命名(<code>setQuery</code> 改 <code>handleQuery</code>)</li>
+  <li>位置清晰,阅读时一眼看到"第几个返回是什么"</li>
+</ul>
+<p>缺点:</p>
+<ul>
+  <li>不能跳过中间值(<code>const [, , debouncedQuery] = ...</code> 丑)</li>
+  <li>返回超过 3 项时,调用点变成 <code>[a, b, c, d, e] = ...</code> 难读</li>
+  <li>无法不读实现就猜出"第几项是啥",必须看类型定义</li>
+</ul>
+
+<h3>Object 风格</h3>
+
+<pre><code><span class="kw">const</span> { query, setQuery, debouncedQuery } = <span class="fn">useDebouncedValue</span>(<span class="str">""</span>, <span class="num">300</span>);</code></pre>
+
+<p>优点:</p>
+<ul>
+  <li>跳过中间项简单(<code>const { debouncedQuery } = ...</code>)</li>
+  <li>返回值多时仍然可读</li>
+  <li>调用点自带"是什么"的语义</li>
+</ul>
+<p>缺点:</p>
+<ul>
+  <li>重命名要解构时改(<code>query: searchQuery</code>)</li>
+  <li>React 惯例(Hooks 规则文档)没明确推荐</li>
+</ul>
+
+<h3>Shelf 内部约定</h3>
+
+<table>
+  <thead><tr><th>返回项数</th><th>风格</th><th>例子</th></tr></thead>
+  <tbody>
+    <tr><td>2 项</td><td>Tuple</td><td><code>useState</code>、<code>useTransition</code></td></tr>
+    <tr><td>3 项以下,且与 React 内置 Hook 语义对应</td><td>Tuple</td><td><code>useDebouncedValue</code>(value, setter, debounced)</td></tr>
+    <tr><td>3 项以上</td><td>Object</td><td><code>useBookSearch</code>(query, results, loading, error, refresh)</td></tr>
+    <tr><td>action-style(只暴露操作,不暴露内部 state)</td><td>Object</td><td><code>useToast</code>({ show, dismiss, success, error })</td></tr>
+  </tbody>
+</table>
+
+<p><strong>核心原则</strong>:看 React 标准库的形状。React 自带 Hook 几乎全是 tuple,所以"和 React 行为对应"的 Hook 也用 tuple(如 <code>useDebouncedValue</code> 模仿 <code>useState</code> 形状)。</p>
+
+<h2>2. 暴露面:setter vs action</h2>
+
+<p>写自定义 Hook 时,内部 state 暴露给外部的方式决定了"调用者能做什么"。</p>
+
+<h3>方案 A:暴露 setter</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">useBookSearch</span>(books: <span class="ty">Book</span>[]) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> [results, setResults] = <span class="fn">useState</span>(books);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="fn">setResults</span>(<span class="fn">filter</span>(books, query));
+  }, [books, query]);
+
+  <span class="cmt">// ❌ 暴露所有内部 state + setter</span>
+  <span class="kw">return</span> { query, setQuery, results, setResults };
+}
+
+<span class="cmt">// 调用者:</span>
+<span class="kw">const</span> { query, setQuery, results, setResults } = <span class="fn">useBookSearch</span>(books);
+&lt;<span class="ty">input</span> value={query} onChange={(e) =&gt; <span class="fn">setQuery</span>(e.target.value)} /&gt;
+&lt;<span class="ty">span</span>&gt;{results.length} 本&lt;/<span class="ty">span</span>&gt;
+<span class="fn">setResults</span>(<span class="fn">filter</span>(books, <span class="str">"override"</span>));  <span class="cmt">// ❌ 调用者可以绕过 query 改 results,内部一致性破坏</span></code></pre>
+
+<h3>方案 B:暴露 action(推荐)</h3>
+
+<pre><code><span class="kw">function</span> <span class="fn">useBookSearch</span>(books: <span class="ty">Book</span>[]) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> [results, setResults] = <span class="fn">useState</span>(books);
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="fn">setResults</span>(<span class="fn">filter</span>(books, query));
+  }, [books, query]);
+
+  <span class="cmt">// ✅ 暴露 action,而不是 setter。内部 state 私有</span>
+  <span class="cmt">// 外部只能"输入查询",不能直接改 results</span>
+  <span class="kw">return</span> {
+    query,
+    results,
+    <span class="hl">search</span>: (q: <span class="kw">string</span>) =&gt; <span class="fn">setQuery</span>(q),
+    <span class="hl">clear</span>: () =&gt; <span class="fn">setQuery</span>(<span class="str">""</span>),
+  };
+}
+
+<span class="cmt">// 调用者:</span>
+<span class="kw">const</span> { query, results, search, clear } = <span class="fn">useBookSearch</span>(books);
+&lt;<span class="ty">input</span> value={query} onChange={(e) =&gt; <span class="fn">search</span>(e.target.value)} /&gt;
+&lt;<span class="ty">span</span>&gt;{results.length} 本&lt;/<span class="ty">span</span>&gt;
+&lt;<span class="ty">button</span> onClick={clear}&gt;清空&lt;/<span class="ty">button</span>&gt;</code></pre>
+
+<p>关键差别:<strong>action 名是动词,描述意图</strong>(<code>search</code>、<code>clear</code>、<code>refresh</code>、<code>submit</code>);setter 是名词,描述实现(<code>setQuery</code>)。action 可以是复合操作:</p>
+
+<pre><code><span class="cmt">// 复合 action:同时做多件事</span>
+<span class="kw">const</span> actions = {
+  addBook: (b: <span class="ty">Book</span>) =&gt; {
+    <span class="fn">setBooks</span>((prev) =&gt; [...prev, b]);
+    <span class="fn">toast</span>.<span class="fn">success</span>(<span class="str">`已添加《<span class="hl">${b.title}</span>》`</span>);
+    <span class="fn">track</span>(<span class="str">"book_added"</span>, { id: b.id });
+  },
+  deleteBook: (id: <span class="kw">string</span>) =&gt; {
+    <span class="fn">setBooks</span>((prev) =&gt; prev.<span class="fn">filter</span>((b) =&gt; b.id !== id));
+    <span class="fn">toast</span>.<span class="fn">info</span>(<span class="str">"已删除"</span>);
+  },
+};
+
+<span class="cmt">// 外部只调 action,业务逻辑封装在 Hook 内部</span></code></pre>
+
+<blockquote class="callout tip">
+<p><strong>约定</strong>:setter 只暴露在"调用方要主动控制内部 state"的场景(如 <code>useState</code> 本身)。一旦包成业务 Hook,内部 state 应当<strong>不可达</strong>,只暴露 action。</p>
+</blockquote>
+
+<h2>3. 原子 Hook + 组合 vs 大 Hook</h2>
+
+<p>两种风格:</p>
+
+<h3>风格 A:大而全</h3>
+
+<pre><code><span class="cmt">// 一个 Hook 解决所有问题</span>
+<span class="kw">function</span> <span class="fn">useLibrary</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBookStore</span>(...);
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> debouncedQuery = <span class="fn">useDebouncedValue</span>(query, <span class="num">300</span>);
+  <span class="kw">const</span> filtered = <span class="fn">useMemo</span>(() =&gt; <span class="fn">filter</span>(books, debouncedQuery), [books, debouncedQuery]);
+  <span class="kw">const</span> sorted = <span class="fn">useMemo</span>(() =&gt; <span class="fn">sort</span>(filtered, sortKey), [filtered, sortKey]);
+  <span class="kw">const</span> virtualizer = <span class="fn">useVirtualizer</span>(...);
+  ...
+  <span class="kw">return</span> { books, query, setQuery, filtered, sorted, virtualizer, ... };
+}</code></pre>
+
+<p>问题:</p>
+<ul>
+  <li>不可复用 —— 想用 <code>useDebouncedValue</code> 的人拿不到,被吞进 <code>useLibrary</code>。</li>
+  <li>测试难 —— 要测 <code>useDebouncedValue</code> 必须先把 <code>useLibrary</code> 跑起来。</li>
+  <li>耦合死 —— 改 debounce 时间要改 Hook 内部,调用方动不了。</li>
+</ul>
+
+<h3>风格 B:原子 + 组合(Shelf 选这个)</h3>
+
+<pre><code><span class="cmt">// 1. 原子 Hook:每个只做一件事,放 src/hooks/</span>
+<span class="cmt">// src/hooks/useDebouncedValue.ts</span>
+<span class="kw">export function</span> <span class="fn">useDebouncedValue</span>&lt;T&gt;(value: T, delay: <span class="kw">number</span> = <span class="num">300</span>): T {
+  <span class="kw">const</span> [debounced, setDebounced] = <span class="fn">useState</span>(value);
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">const</span> t = <span class="fn">setTimeout</span>(() =&gt; <span class="fn">setDebounced</span>(value), delay);
+    <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(t);
+  }, [value, delay]);
+  <span class="kw">return</span> debounced;
+}
+
+<span class="cmt">// src/hooks/useLocalStorage.ts</span>
+<span class="kw">export function</span> <span class="fn">useLocalStorage</span>&lt;T&gt;(key: <span class="kw">string</span>, initial: T) { ... }
+
+<span class="cmt">// src/hooks/useMediaQuery.ts</span>
+<span class="kw">export function</span> <span class="fn">useMediaQuery</span>(query: <span class="kw">string</span>): <span class="kw">boolean</span> { ... }
+
+<span class="cmt">// src/hooks/useDebouncedCallback.ts</span>
+<span class="kw">export function</span> <span class="fn">useDebouncedCallback</span>&lt;Args <span class="kw">extends</span> <span class="kw">unknown</span>[]&gt;(
+  fn: (...args: Args) =&gt; <span class="kw">void</span>,
+  delay: <span class="kw">number</span>,
+) { ... }
+
+<span class="cmt">// 2. 业务 Hook:组合原子 Hook,做 Shelf 领域的事</span>
+<span class="cmt">// src/features/books/useBookSearch.ts</span>
+<span class="kw">export function</span> <span class="fn">useBookSearch</span>(books: <span class="ty">Book</span>[]) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> debouncedQuery = <span class="fn">useDebouncedValue</span>(query, <span class="num">300</span>);  <span class="cmt">// 组合</span>
+  <span class="kw">const</span> results = <span class="fn">useMemo</span>(
+    () =&gt; <span class="fn">filter</span>(books, debouncedQuery),
+    [books, debouncedQuery]
+  );
+  <span class="kw">return</span> { query, results, search: setQuery, clear: () =&gt; <span class="fn">setQuery</span>(<span class="str">""</span>) };
+}</code></pre>
+
+<p>收益:</p>
+<ul>
+  <li><code>useDebouncedValue</code> 单独测试,3 行 jest-mock 跑完。</li>
+  <li>改 debounce 时间一行的事,不动业务 Hook。</li>
+  <li>BookSearch 之外的组件也能用 <code>useDebouncedValue</code>(如 BookDetailPage 内的笔记编辑器)。</li>
+</ul>
+
+<h2>4. 内部组织:useRef + useEffect 的标准模板</h2>
+
+<p>一个"既需要最新值,又不想放进 dep 数组"的常见模式:</p>
+
+<pre><code><span class="kw">function</span> <span class="fn">useDebouncedCallback</span>&lt;Args <span class="kw">extends</span> <span class="kw">unknown</span>[]&gt;(
+  fn: (...args: Args) =&gt; <span class="kw">void</span>,
+  delay: <span class="kw">number</span>,
+) {
+  <span class="cmt">// ref 存最新 fn,触发 effect 时能拿到</span>
+  <span class="kw">const</span> fnRef = <span class="fn">useRef</span>(fn);
+  <span class="fn">useIsomorphicLayoutEffect</span>(() =&gt; {
+    fnRef.current = fn;
+  });
+
+  <span class="cmt">// ref 存 timer id,cleanup 时清</span>
+  <span class="kw">const</span> timerRef = <span class="fn">useRef</span>&lt;<span class="ty">ReturnType</span>&lt;<span class="kw">typeof</span> <span class="ty">setTimeout</span>&gt; | <span class="kw">null</span>&gt;(<span class="kw">null</span>);
+
+  <span class="kw">const</span> debounced = <span class="fn">useCallback</span>(
+    (...args: Args) =&gt; {
+      <span class="kw">if</span> (timerRef.current !== <span class="kw">null</span>) <span class="fn">clearTimeout</span>(timerRef.current);
+      timerRef.current = <span class="fn">setTimeout</span>(() =&gt; {
+        fnRef.current(...args);
+        timerRef.current = <span class="kw">null</span>;
+      }, delay);
+    },
+    [delay]
+  );
+
+  <span class="cmt">// 卸载时清掉 timer,避免内存泄漏</span>
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">return</span> () =&gt; {
+      <span class="kw">if</span> (timerRef.current !== <span class="kw">null</span>) <span class="fn">clearTimeout</span>(timerRef.current);
+    };
+  }, []);
+
+  <span class="kw">return</span> debounced;
+}</code></pre>
+
+<p>三个 ref 模板的清晰分工:</p>
+<ul>
+  <li><code>fnRef</code>:存"最新值",给副作用用</li>
+  <li><code>timerRef</code>:存"长生命周期的资源 id",给 cleanup 用</li>
+  <li><code>useEffect(() =&gt; () =&gt; cleanup, [])</code>:卸载兜底</li>
+</ul>
+
+<blockquote class="callout tip">
+<p><strong>useIsomorphicLayoutEffect</strong>:Shelf 内部的一个工具 Hook,SSR 兼容 —— 服务端用 <code>useEffect</code>,客户端用 <code>useLayoutEffect</code>。Shelf 是纯 SPA 不需要,但业务库要兼容 SSR 时必备。</p>
+<pre><code><span class="kw">import</span> { useEffect, useLayoutEffect } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">const</span> useIsomorphicLayoutEffect =
+  <span class="kw">typeof</span> <span class="ty">window</span> !== <span class="str">"undefined"</span> ? useLayoutEffect : useEffect;</code></pre>
+</blockquote>
+
+<h2>5. useDebugValue:让自定义 Hook 在 DevTools 里好看</h2>
+
+<p>React DevTools 会在组件树里显示你的 Hook 调用的<strong>返回值</strong>(默认是对象的话显示对象,函数的话显示函数体)。如果你想显示"业务语义",用 <code>useDebugValue</code>:</p>
+
+<pre><code><span class="kw">import</span> { useDebugValue, useState } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">function</span> <span class="fn">useBookSearch</span>(books: <span class="ty">Book</span>[]) {
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  ...
+  <span class="hl">useDebugValue</span>(query ? <span class="str">`query: "<span class="hl">${query}</span>"`</span> : <span class="str">"idle"</span>);
+  <span class="kw">return</span> { query, ... };
+}
+
+<span class="cmt">// DevTools 里会显示:useBookSearch → "query: 'react'"</span>
+<span class="cmt">// 不加 useDebugValue:→ { query: 'react', results: [...], ... }</span></code></pre>
+
+<p>Shelf 在 <code>useBookSearch</code> / <code>useBookStats</code> / <code>useShelfTheme</code> 上都加了。开发体验差异很大。</p>
+
+<h3>进阶:format function(避免每次 render 都格式化)</h3>
+
+<pre><code><span class="cmt">// DebugValue 的第二个参数:formatter(只在 DevTools 打开时执行)</span>
+<span class="fn">useDebugValue</span>(date, (d) =&gt; d.<span class="fn">toISOString</span>());</code></pre>
+
+<p>formatter 是惰性的,DevTools 没打开就不跑,零性能开销。</p>
+
+<h2>6. 测试 Hook:renderHook + act</h2>
+
+<p>Vitest + <code>@testing-library/react</code> 提供 <code>renderHook</code>:</p>
+
+<pre><code><span class="cmt">// src/hooks/useDebouncedValue.test.ts</span>
+<span class="kw">import</span> { renderHook, act } <span class="kw">from</span> <span class="str">"@testing-library/react"</span>;
+<span class="kw">import</span> { useDebouncedValue } <span class="kw">from</span> <span class="str">"./useDebouncedValue"</span>;
+<span class="kw">import</span> { vi } <span class="kw">from</span> <span class="str">"vitest"</span>;
+
+<span class="fn">describe</span>(<span class="str">"useDebouncedValue"</span>, () =&gt; {
+  <span class="fn">beforeEach</span>(() =&gt; <span class="fn">vi</span>.<span class="fn">useFakeTimers</span>());
+
+  <span class="fn">it</span>(<span class="str">"returns initial value immediately"</span>, () =&gt; {
+    <span class="kw">const</span> { result } = <span class="fn">renderHook</span>(() =&gt; <span class="fn">useDebouncedValue</span>(<span class="str">"a"</span>, <span class="num">300</span>));
+    <span class="fn">expect</span>(result.current).<span class="fn">toBe</span>(<span class="str">"a"</span>);
+  });
+
+  <span class="fn">it</span>(<span class="str">"updates after delay"</span>, () =&gt; {
+    <span class="kw">const</span> { result, rerender } = <span class="fn">renderHook</span>(
+      ({ value }) =&gt; <span class="fn">useDebouncedValue</span>(value, <span class="num">300</span>),
+      { initialProps: { value: <span class="str">"a"</span> } }
+    );
+    <span class="fn">rerender</span>({ value: <span class="str">"b"</span> });
+    <span class="fn">expect</span>(result.current).<span class="fn">toBe</span>(<span class="str">"a"</span>);  <span class="cmt">// 还没到 delay</span>
+    <span class="fn">act</span>(() =&gt; { <span class="fn">vi</span>.<span class="fn">advanceTimersByTime</span>(<span class="num">300</span>); });
+    <span class="fn">expect</span>(result.current).<span class="fn">toBe</span>(<span class="str">"b"</span>);
+  });
+});</code></pre>
+
+<p>关键工具:</p>
+<ul>
+  <li><code>renderHook</code>:挂载一个测试组件,内部调用 Hook</li>
+  <li><code>result.current</code>:Hook 当前返回值</li>
+  <li><code>rerender</code>:用新 props 重新挂载(测响应式)</li>
+  <li><code>act</code>:把状态更新包起来,等所有 effect 跑完</li>
+  <li><code>vi.useFakeTimers</code>:把 setTimeout 变成可控</li>
+</ul>
+
+<h2>7. Shelf 业务 Hook 实战</h2>
+
+<h3>useBookSearch:封装 search + debounce + filter</h3>
+
+<pre><code><span class="cmt">// src/features/books/useBookSearch.ts</span>
+<span class="kw">import</span> { useState, useMemo, useDebugValue } <span class="kw">from</span> <span class="str">"react"</span>;
+<span class="kw">import</span> { useDebouncedValue } <span class="kw">from</span> <span class="str">"@/hooks/useDebouncedValue"</span>;
+<span class="kw">import</span> { useShallow } <span class="kw">from</span> <span class="str">"zustand/react/shallow"</span>;
+<span class="kw">import</span> { useBookStore } <span class="kw">from</span> <span class="str">"./store"</span>;
+
+<span class="kw">export function</span> <span class="fn">useBookSearch</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBookStore</span>(<span class="fn">useShallow</span>((s) =&gt; s.books));
+  <span class="kw">const</span> [query, setQuery] = <span class="fn">useState</span>(<span class="str">""</span>);
+  <span class="kw">const</span> debouncedQuery = <span class="fn">useDebouncedValue</span>(query, <span class="num">200</span>);
+
+  <span class="kw">const</span> results = <span class="fn">useMemo</span>(
+    () =&gt; <span class="fn">filterBooks</span>(books, debouncedQuery),
+    [books, debouncedQuery]
+  );
+
+  <span class="fn">useDebugValue</span>(<span class="str">`query="<span class="hl">${query}</span>" results=<span class="hl">${results.length}</span>`</span>);
+
+  <span class="cmt">// 暴露 action,不暴露 setter</span>
+  <span class="kw">return</span> {
+    query,
+    results,
+    search: <span class="fn">setQuery</span>,
+    clear: () =&gt; <span class="fn">setQuery</span>(<span class="str">""</span>),
+  };
+}</code></pre>
+
+<h3>useBookStats:聚合计算</h3>
+
+<pre><code><span class="cmt">// src/features/books/useBookStats.ts</span>
+<span class="kw">export function</span> <span class="fn">useBookStats</span>() {
+  <span class="kw">const</span> books = <span class="fn">useBookStore</span>(<span class="fn">useShallow</span>((s) =&gt; s.books));
+
+  <span class="kw">return</span> <span class="fn">useMemo</span>(() =&gt; {
+    <span class="kw">const</span> reading = books.<span class="fn">filter</span>((b) =&gt; b.status === <span class="str">"reading"</span>);
+    <span class="kw">const</span> done = books.<span class="fn">filter</span>((b) =&gt; b.status === <span class="str">"done"</span>);
+    <span class="kw">const</span> wishlist = books.<span class="fn">filter</span>((b) =&gt; b.status === <span class="str">"wishlist"</span>);
+
+    <span class="kw">const</span> totalPages = done.<span class="fn">reduce</span>((sum, b) =&gt; sum + b.pages, <span class="num">0</span>);
+    <span class="kw">const</span> avgRating = done.length &gt; <span class="num">0</span>
+      ? done.<span class="fn">reduce</span>((sum, b) =&gt; sum + (b.rating ?? <span class="num">0</span>), <span class="num">0</span>) / done.length
+      : <span class="num">0</span>;
+
+    <span class="cmt">// 按月统计读完的书</span>
+    <span class="kw">const</span> monthly = <span class="fn">groupByMonth</span>(done);
+
+    <span class="kw">return</span> { reading: reading.length, done: done.length, wishlist: wishlist.length, totalPages, avgRating, monthly };
+  }, [books]);
+}</code></pre>
+
+<h3>useShelfTheme:主题 + 持久化 + 系统跟随</h3>
+
+<pre><code><span class="cmt">// src/features/theme/useShelfTheme.ts</span>
+<span class="kw">type</span> Theme = <span class="str">"light"</span> | <span class="str">"dark"</span> | <span class="str">"system"</span>;
+
+<span class="kw">export function</span> <span class="fn">useShelfTheme</span>() {
+  <span class="kw">const</span> [theme, setTheme] = <span class="fn">useLocalStorage</span>&lt;<span class="ty">Theme</span>&gt;(<span class="str">"shelf:theme"</span>, <span class="str">"system"</span>);
+  <span class="kw">const</span> systemPrefersDark = <span class="fn">useMediaQuery</span>(<span class="str">"(prefers-color-scheme: dark)"</span>);
+
+  <span class="kw">const</span> resolved = theme === <span class="str">"system"</span> ? (systemPrefersDark ? <span class="str">"dark"</span> : <span class="str">"light"</span>) : theme;
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="ty">document</span>.documentElement.classList.<span class="fn">toggle</span>(<span class="str">"dark"</span>, resolved === <span class="str">"dark"</span>);
+  }, [resolved]);
+
+  <span class="fn">useDebugValue</span>(<span class="str">`theme=<span class="hl">${theme}</span> resolved=<span class="hl">${resolved}</span>`</span>);
+
+  <span class="kw">return</span> {
+    theme,                  <span class="cmt">// 用户选的</span>
+    resolved,               <span class="cmt">// 实际生效的</span>
+    setTheme,               <span class="cmt">// 设值</span>
+    toggle: () =&gt; <span class="fn">setTheme</span>(resolved === <span class="str">"dark"</span> ? <span class="str">"light"</span> : <span class="str">"dark"</span>),
+  };
+}</code></pre>
+
+<h3>useKeyboardShortcut:全局快捷键</h3>
+
+<pre><code><span class="cmt">// src/hooks/useKeyboardShortcut.ts</span>
+<span class="kw">export function</span> <span class="fn">useKeyboardShortcut</span>(
+  key: <span class="kw">string</span>,
+  callback: () =&gt; <span class="kw">void</span>,
+  options: { meta?: <span class="kw">boolean</span>; shift?: <span class="kw">boolean</span>; enabled?: <span class="kw">boolean</span> } = {}
+) {
+  <span class="kw">const</span> { meta = <span class="kw">false</span>, shift = <span class="kw">false</span>, enabled = <span class="kw">true</span> } = options;
+  <span class="kw">const</span> cbRef = <span class="fn">useRef</span>(callback);
+  <span class="fn">useIsomorphicLayoutEffect</span>(() =&gt; { cbRef.current = callback; });
+
+  <span class="fn">useEffect</span>(() =&gt; {
+    <span class="kw">if</span> (!enabled) <span class="kw">return</span>;
+    <span class="kw">const</span> handler = (e: <span class="ty">KeyboardEvent</span>) =&gt; {
+      <span class="kw">if</span> (e.key !== key) <span class="kw">return</span>;
+      <span class="kw">if</span> (meta &amp;&amp; !(e.metaKey || e.ctrlKey)) <span class="kw">return</span>;
+      <span class="kw">if</span> (shift &amp;&amp; !e.shiftKey) <span class="kw">return</span>;
+      e.<span class="fn">preventDefault</span>();
+      cbRef.current();
+    };
+    <span class="ty">window</span>.<span class="fn">addEventListener</span>(<span class="str">"keydown"</span>, handler);
+    <span class="kw">return</span> () =&gt; <span class="ty">window</span>.<span class="fn">removeEventListener</span>(<span class="str">"keydown"</span>, handler);
+  }, [key, meta, shift, enabled]);
+}
+
+<span class="cmt">// Shelf:在 AppShell 顶层注册 ⌘K 打开命令面板</span>
+<span class="fn">useKeyboardShortcut</span>(<span class="str">"k"</span>, () =&gt; <span class="fn">setCommandOpen</span>(<span class="kw">true</span>), { meta: <span class="kw">true</span> });</code></pre>
+
+<h2>8. 反模式:6 个常见 Hook 设计错误</h2>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 1:返回匿名 setter</div>
+    <pre><code><span class="kw">return</span> { query, setQuery, results };</code></pre>
+    <p>调用方能改内部 state,一致性破坏。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code><span class="kw">return</span> { query, results, search, clear };</code></pre>
+    <p>暴露意图明确的 action。</p>
+  </div>
+</div>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 2:setState 在 render 中触发</div>
+    <pre><code><span class="kw">function</span> <span class="fn">useFoo</span>(x) {
+  <span class="kw">const</span> [y, setY] = <span class="fn">useState</span>(x);
+  <span class="kw">if</span> (x !== y) <span class="fn">setY</span>(x);  <span class="cmt">// ❌ 渲染期触发</span>
+  <span class="kw">return</span> y;
+}</code></pre>
+    <p>无限循环 / 警告 / React 报错。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code><span class="fn">useEffect</span>(() =&gt; {
+  <span class="fn">setY</span>(x);
+}, [x]);</code></pre>
+    <p>派生 state,useMemo 或 useEffect 同步。</p>
+  </div>
+</div>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 3:不处理 cleanup</div>
+    <pre><code><span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">const</span> ws = <span class="kw">new</span> <span class="ty">WebSocket</span>(url);
+  <span class="cmt">// ❌ 没 return cleanup</span>
+}, [url]);</code></pre>
+    <p>组件卸载后 ws 仍存活,内存泄漏。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code><span class="fn">useEffect</span>(() =&gt; {
+  <span class="kw">const</span> ws = <span class="kw">new</span> <span class="ty">WebSocket</span>(url);
+  <span class="kw">return</span> () =&gt; ws.<span class="fn">close</span>();
+}, [url]);</code></pre>
+  </div>
+</div>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 4:条件调用 Hook</div>
+    <pre><code><span class="kw">if</span> (enabled) {
+  <span class="fn">useFoo</span>();  <span class="cmt">// ❌ 违反 Hooks 规则</span>
+}</code></pre>
+    <p>React 不知道 hook 数量,会错位。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code><span class="fn">useFoo</span>({ enabled });  <span class="cmt">// 把 enabled 传进 Hook 内部 if</span></code></pre>
+  </div>
+</div>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 5:在循环里调用 Hook</div>
+    <pre><code>items.<span class="fn">map</span>((item) =&gt; {
+  <span class="kw">const</span> x = <span class="fn">useBar</span>(item);  <span class="cmt">// ❌</span>
+  <span class="kw">return</span> &lt;<span class="ty">Item</span> data={item} x={x} /&gt;;
+});</code></pre>
+    <p>同样违反 Hooks 规则。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code>items.<span class="fn">map</span>((item) =&gt; (
+  &lt;<span class="ty">ItemWithBar</span> key={item.id} item={item} /&gt;
+));
+<span class="cmt">// 把 useBar 放在 ItemWithBar 内部</span></code></pre>
+  </div>
+</div>
+
+<div class="compare">
+  <div class="bad">
+    <div class="label">❌ 错误 6:对外暴露 setState(隐藏了内部)</div>
+    <pre><code><span class="cmt">// 调用方看不出内部还有没有别的 state</span>
+<span class="kw">return</span> [state, setState, ...];</code></pre>
+    <p>用久了你也不知道能不能改。</p>
+  </div>
+  <div class="good">
+    <div class="label">✅ 正确</div>
+    <pre><code><span class="cmt">// 明确暴露</span>
+<span class="kw">return</span> { state, actions };</code></pre>
+  </div>
+</div>
+
+<h2>9. 闭包陷阱:3 个"用 ref 救场"的标准模式</h2>
+
+<h3>模式 A:最新 callback 进 ref</h3>
+
+<pre><code><span class="kw">const</span> cbRef = <span class="fn">useRef</span>(cb);
+<span class="fn">useLayoutEffect</span>(() =&gt; { cbRef.current = cb; });
+<span class="cmt">// effect 里调 cbRef.current(),永远最新</span></code></pre>
+
+<h3>模式 B:用 useEffectEvent(React 19,0019 课讲过)</h3>
+
+<pre><code><span class="kw">const</span> onEvent = <span class="fn">useEffectEvent</span>((x) =&gt; <span class="fn">doSomething</span>(x, otherDep));
+<span class="fn">useEffect</span>(() =&gt; {
+  <span class="fn">onEvent</span>(value);
+}, [value]);  <span class="cmt">// otherDep 变化不重跑 effect</span></code></pre>
+
+<h3>模式 C:把变化的值塞 ref 存</h3>
+
+<pre><code><span class="kw">const</span> valueRef = <span class="fn">useRef</span>(value);
+valueRef.current = value;  <span class="cmt">// render 中同步赋值,简单粗暴</span>
+<span class="cmt">// 在 setTimeout / WebSocket 回调里用 valueRef.current</span></code></pre>
+
+<blockquote class="callout warn">
+<p>模式 C 看似简单,但<strong>每次 render 都会跑赋值</strong>(不像 useEffect 是 commit 后跑)。多数情况安全,但在 SSR 场景下 ref 还没初始化,会爆。Shelf 用得不多,优先 A / B。</p>
+</blockquote>
+
+<h2>10. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>tuple 还是 object 怎么选?Shelf 的标准是什么?</summary>
+    <p>2 项用 tuple(和 React 内置 Hook 一致),3 项以上用 object;如果 Hook 是 action-style(只暴露操作),无论几项都用 object。核心原则:和 React 标准库形状对齐,降低调用者的认知负担。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>为什么业务 Hook 内部 state 应当私有,不暴露 setter?</summary>
+    <p>暴露 setter 等于让调用方破坏内部一致性(search 改了 query,results 才会变;直接改 results 会绕过 search 逻辑)。暴露 action(smart setter)强制业务意图,内部状态变化路径唯一。代价:Hook 接口变窄,有些极端情况用不了 —— 但 99% 场景不需要。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>useDebugValue 对性能有影响吗?什么时候该用?</summary>
+    <p>几乎无。第二个参数 formatter 是惰性的,DevTools 没打开就不执行。Value 直接传会在每次 render 都格式化(字符串拼接),DevTools 打开时才有开销。Shelf 约定:在所有业务 Hook 上加,DevTools 调试效率提升 50%。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>原子 Hook + 组合 vs 大 Hook,各有什么场景?</summary>
+    <p>原子 + 组合(推荐):Hook 数量多、可复用、易测、接口稳定。Shelf 内部 <code>useDebouncedValue</code> / <code>useLocalStorage</code> / <code>useMediaQuery</code> 都是原子的。大 Hook:只在"业务高度集中,内部 hook 没人会单独用"的场景(比如一个"复杂表单 Hook"内部封装了 5 个原子 hook,业务唯一)。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>renderHook 测试 Hook 时,vitest 的 fakeTimers 有什么坑?</summary>
+    <p>fakeTimers 替换 setTimeout / setInterval / Date.now / requestAnimationFrame,跑完测试后必须 <code>vi.useRealTimers()</code>(<code>afterEach</code> 里)。否则后续测试卡在 setTimeout。Shelf 测试 setup 文件里统一处理,避免忘。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>11. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 知道 tuple vs object 的选择标准</li>
+  <li><input type="checkbox" disabled> 知道暴露 setter vs action 的取舍,能写出"业务 Hook 内部 state 私有"</li>
+  <li><input type="checkbox" disabled> 掌握原子 Hook + 组合的工程组织</li>
+  <li><input type="checkbox" disabled> 知道 ref + cleanup 的标准模板</li>
+  <li><input type="checkbox" disabled> 能在自定义 Hook 上加 useDebugValue</li>
+  <li><input type="checkbox" disabled> 能用 renderHook + act + fakeTimers 测 Hook</li>
+  <li><input type="checkbox" disabled> 知道 6 个常见 Hook 反模式</li>
+  <li><input type="checkbox" disabled> 能在 Shelf 实现 useBookSearch / useBookStats / useShelfTheme / useKeyboardShortcut</li>
+</ul>
+
+<div class="next">
+<h3>收尾</h3>
+<p>到 0022,Shelf 项目的 React + Zustand + Tailwind + shadcn/ui + 自定义 Hook 设计全部覆盖。</p>
+<p>接下来可选方向:</p>
+<ul>
+  <li><code>"我想看 motion"</code> —— Framer Motion / motion 实战,Shelf 的 Dialog/Toast/页面切换动画</li>
+  <li><code>"我想看 Router 高级"</code> —— defer / useNavigation / fetcher</li>
+  <li><code>"我想看 a11y"</code> —— WCAG + 焦点管理 + 屏幕阅读器</li>
+  <li><code>"我想看测试"</code> —— Vitest + RTL 完整测试套件,覆盖 BookCard / AddBookDialog / useBookSearch / useDebouncedValue</li>
+  <li><code>"我想看 react-error-boundary + Sentry"</code> —— 路由级 ErrorBoundary + 生产监控</li>
+  <li><code>"我想看 PWA"</code> —— vite-plugin-pwa + Workbox,Shelf 离线可用</li>
+  <li><code>"我想换主题"</code> —— 你说</li>
+</ul>
+<p>有任何不清楚的随时问我。</p>
+</div>
+
+<div class="footer">
+<a href="0021-typescript-advanced.html">← Lesson 0021 · TypeScript 进阶</a>
+·
+<a href="index.html">回到目录 →</a>
+</div>
+
+</article>
+</body>
+</html>

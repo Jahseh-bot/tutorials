@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 37 课：技术写作与表达 — 文档/ADR/博客/演讲</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 37 课 · Phase 5 决策与领导力</div>
+  <h1>技术写作与表达<br>文档 / ADR / 博客 / 演讲</h1>
+  <div class="subtitle">"会写"比"会做"在架构师路上更稀缺</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>架构师的核心能力之一是<em>"把复杂的事说清楚"</em>。技术写作 = <em>影响力的放大器</em>。本课讲 4 种最常见的技术写作场景。</p>
+
+<h2>一、4 种技术写作场景</h2>
+
+<div class="callout">
+<div class="callout-label">1 · 内部文档（设计/RFC/ADR）</div>
+<p>让团队对齐。读者：自己团队 / 跨团队。特点：<em>决策导向</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">2 · 注释和代码文档</div>
+<p>让代码可读。读者：未来的你和同事。特点：<em>简洁精准</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">3 · 技术博客</div>
+<p>让外界认识你。读者：行业。特点：<em>故事化</em>。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">4 · 技术演讲 / 分享</div>
+<p>让一群人快速理解。读者：现场/直播。特点：<em>结构化</em>。</p>
+</div>
+
+<h2>二、内部文档写作 5 原则</h2>
+
+<ol>
+  <li><strong>先写结论</strong>：把"我建议做什么"放第一段。</li>
+  <li><strong>背景讲清</strong>：读者不在场，不知道历史。</li>
+  <li><strong>列出备选</strong>：让读者知道"为什么不是其他方案"。</li>
+  <li><strong>说风险</strong>：不藏缺点，藏了反而失信。</li>
+  <li><strong>短</strong>：能 1 页写完别 5 页。</li>
+</ol>
+
+<h2>三、注释的 3 个反模式</h2>
+
+<div class="callout">
+<div class="callout-label">反模式 1 · 解释 what（代码已说明）</div>
+<p><code>// 循环遍历数组</code><br>
+<em>坏</em>——代码本身就是这意思。应该解释 why。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 2 · 解释 why 但没说清</div>
+<p><code>// 这里有 bug，需要这个 if</code><br>
+<em>坏</em>——什么 bug？为什么有这个 if？应该解释清楚来由和约束。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">反模式 3 · 长注释 / TODO 不清理</div>
+<p>5 年前的 TODO 还在。<em>坏</em>——要么做，要么删，不要留腐烂注释。</p>
+</div>
+
+<p>好的注释示例：</p>
+<pre><code>// 不能用 ===，因为 leftPad 函数允许 null 输入
+// 历史上有个 IE 兼容 bug（见 #1234）
+// 性能权衡：O(n) 但节省 2 次字符串复制</code></pre>
+
+<h2>四、技术博客写作框架</h2>
+
+<p>一个能让博客"有人看"的框架：</p>
+
+<ol>
+  <li><strong>钩子</strong>：3 句话抓住读者（"我曾经以为...，直到..."）</li>
+  <li><strong>问题</strong>：你遇到了什么具体问题？</li>
+  <li><strong>方案</strong>：你怎么解决的？</li>
+  <li><strong>结果</strong>：数据 / 截图 / 前后对比</li>
+  <li><strong>反思</strong>：什么没做好？什么可以更好？</li>
+</ol>
+
+<p>最容易爆的博客 = <em>"我踩过的坑"</em> 类。读者爱看真实故事。</p>
+
+<h2>五、技术演讲 4 个要点</h2>
+
+<ol>
+  <li><strong>15 分钟讲一件事</strong>：贪多嚼不烂</li>
+  <li><strong>故事化</strong>："我们当时遇到这个问题 → 试了 X 失败 → 最终 Y 解决"</li>
+  <li><strong>代码截图 / 图表</strong>：人脑对图形的记忆是文字的 6 倍</li>
+  <li><strong>留 1 个 takeaway</strong>："听完之后，观众能记住的 1 句话是什么？"</li>
+</ol>
+
+<h2>六、写作的 3 个误区</h2>
+
+<div class="callout">
+<div class="callout-label">误区 1 · "我写不好是因为文笔不好"</div>
+<p>技术写作 <em>不靠文笔，靠结构</em>。模板 + 框架 = 80 分。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误区 2 · "等我想清楚了再写"</div>
+<p>反过来——<em>写是为了想清楚</em>。写不出来 = 没想清楚。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">误区 3 · "写了没人看"</div>
+<p>写内部文档：<em>读者是未来的你和队友</em>，不是外人。价值不是阅读量，是"6 个月后看还看得懂"。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：技术写作最反直觉的一点是？</div>
+<label class="quiz-opt">A. 越长越好</label>
+<label class="quiz-opt">B. "写是为了想清楚"，不是等想清楚再写</label>
+<label class="quiz-opt">C. 文笔很重要</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。很多人觉得"我还没想清楚，先不写"。事实相反——写不出来 = 没想清楚。写的过程就是思考的过程。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：内部文档最重要的第一段是？</div>
+<label class="quiz-opt">A. 背景故事</label>
+<label class="quiz-opt">B. 结论 / 建议</label>
+<label class="quiz-opt">C. 名词解释</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。读者最关心"我应该做什么"。把结论放第一段，让读者决定要不要看下文。CEO 式的"金字塔写作法"。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟可执行</div>
+<ol>
+  <li>写 1 段 200 字的"我最近做的 1 个技术决策"，包含结论+背景+方案+风险。</li>
+  <li>用金字塔结构：先 1 句结论，再展开。</li>
+  <li>挑你最近写的 1 个注释——能用"why"代替"what"吗？</li>
+  <li>如果时间够：把刚才那段发到团队群，看反馈。</li>
+</ol>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《The Pyramid Principle》</strong> Barbara Minto（<em>金字塔原理</em>）—— 咨询/写作的圣经。</p>
+<p>实战：<em>《Docs for Developers》</em>（<a href="https://docsfordevelopers.com">docsfordevelopers.com</a>）—— 技术写作专书。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 38 课 · 架构师面试与晋升 — P7 能力图谱</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

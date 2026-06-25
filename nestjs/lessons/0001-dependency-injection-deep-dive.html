@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0001 — 依赖注入深入：IoC 容器、Provider 类型、Scope 与循环依赖</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ink: #111;
+    --muted: #555;
+    --rule: #d8d8d8;
+    --accent: #b04848;
+    --code-bg: #faf7f2;
+    --code-ink: #2a2a2a;
+    --side-note: #777;
+    --max: 720px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fdfcf9; }
+  body {
+    color: var(--ink);
+    font-family: "ETBembo", "Source Serif Pro", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 56px 24px 120px; }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 40px; }
+  .eyebrow { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--side-note); margin-bottom: 6px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 12px; font-weight: 600; }
+  .subtitle { color: var(--muted); font-style: italic; font-size: 17px; }
+  h2 { font-size: 22px; margin-top: 48px; margin-bottom: 14px; font-weight: 600; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin-top: 28px; margin-bottom: 8px; font-weight: 600; }
+  p { margin: 12px 0; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(176, 72, 72, 0.3); }
+  a:hover { border-bottom-color: var(--accent); }
+  code { font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; font-size: 14.5px; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+  pre { background: var(--code-bg); border-left: 3px solid var(--accent); padding: 14px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-size: 13.5px; line-height: 1.5; }
+  pre code { background: transparent; padding: 0; font-size: 13.5px; }
+  blockquote { border-left: 3px solid var(--rule); margin: 20px 0; padding: 4px 16px; color: var(--muted); font-style: italic; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  .sidenote { font-size: 14px; color: var(--side-note); margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--rule); }
+  .toc { background: #fff; border: 1px solid var(--rule); padding: 16px 20px; border-radius: 4px; margin: 20px 0 32px; font-size: 14.5px; }
+  .toc ol { margin: 8px 0 0; padding-left: 22px; }
+  .exercise { background: #fbf5ed; border: 1px dashed #d4b88a; padding: 18px 20px; border-radius: 4px; margin: 24px 0; }
+  .exercise::before { content: "练习"; display: block; font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #a87a3a; margin-bottom: 8px; }
+  .quiz { background: #f4f0e6; border: 1px solid #d8cfb4; padding: 18px 20px; border-radius: 4px; margin: 24px 0; }
+  .quiz::before { content: "随堂测验"; display: block; font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #6b5a2a; margin-bottom: 8px; }
+  .quiz p { margin: 6px 0; }
+  .key { font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #2a7a2a; }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
+  footer { color: var(--side-note); font-size: 13px; margin-top: 56px; border-top: 1px solid var(--rule); padding-top: 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 16px 0; }
+  th, td { border: 1px solid var(--rule); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; }
+  .nav { display: flex; justify-content: space-between; font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 13px; color: var(--side-note); margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .nav a { border: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Lesson 0001 · NestJS Deep Dive</div>
+  <h1>依赖注入深入：IoC 容器、Provider 类型、Scope 与循环依赖</h1>
+  <p class="subtitle">从“会用 @Injectable”到“能设计不踩坑的模块边界”</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>为什么这一课：从基础到生产的第一道坎</li>
+    <li>IoC 容器是怎么工作的（30 秒版）</li>
+    <li>Custom Provider：四种注入方式</li>
+    <li>Scope：DEFAULT / REQUEST / TRANSIENT</li>
+    <li>循环依赖：成因、解法、什么时候该重构</li>
+    <li>Dynamic Module 与模块设计模式</li>
+    <li>随堂测验与练习</li>
+  </ol>
+</div>
+
+<h2>1. 为什么这一课</h2>
+
+<p>你已经会用 <code>@Module</code>、<code>@Injectable</code>、<code>@Controller</code> 写出一个 CRUD 接口。但生产中真正让人半夜被叫醒的，几乎都和“依赖”有关：</p>
+
+<ul>
+  <li>单测里明明 mock 了 service，token 却一直拿不到 —— 多半是 <code>useValue</code> 的 token 用错了</li>
+  <li>某个请求的 logger 看不到正确的 requestId —— 多半是 Provider scope 没搞对</li>
+  <li>两个 Service 互相 import，Nest 启动直接报错 —— 循环依赖</li>
+  <li>想换一套实现（比如本地用 InMemory、线上用 Redis），却发现到处写 <code>new</code> —— 没用 Custom Provider</li>
+</ul>
+
+<p>这课的目标不是“再多学几个 API”，而是把 NestJS 的 <strong>DI 机制</strong> 拆开看一遍。看完之后，模块边界、Provider 设计、bug 排查应该都有底了。</p>
+
+<blockquote>前置：你已经写过至少一个 NestJS Controller + Service，知道 <code>@Module</code> 的 <code>providers</code> / <code>controllers</code> 怎么用。如果还不熟，先看官方 <a href="https://docs.nestjs.com/first-steps">First steps</a>。</blockquote>
+
+<h2>2. IoC 容器是怎么工作的（30 秒版）</h2>
+
+<p>当你写：</p>
+
+<pre><code>@Injectable()
+export class OrdersService {
+  constructor(private readonly payment: PaymentService) {}
+}</code></pre>
+
+<p>NestJS 启动时做三件事：</p>
+
+<ol>
+  <li><strong>扫描元数据</strong>：因为 <code>tsconfig.json</code> 开了 <code>emitDecoratorMetadata</code>，<code>@Injectable()</code> 把 <code>PaymentService</code> 这个类型记到类的 metadata 里。</li>
+  <li><strong>建图</strong>：Nest 看到 <code>OrdersService</code> 依赖 <code>PaymentService</code>，于是 <code>PaymentService</code> 先被实例化。</li>
+  <li><strong>实例化与缓存</strong>：默认 Scope 是 <code>DEFAULT</code>（单例），容器把实例缓存起来，下次直接拿。</li>
+</ol>
+
+<p class="sidenote">这就是为什么构造函数参数顺序无关、类名改了也不影响 —— Nest 是按 <strong>类型</strong>（即 class 引用）解析依赖的。</p>
+
+<p>记住这一句，调试时省一半时间：</p>
+
+<blockquote>“NestJS 在启动时一次性把所有 Provider 实例化好（DEFAULT scope 下），请求进来时只是从容器里拿现成的。”</blockquote>
+
+<h2>3. Custom Provider：四种注入方式</h2>
+
+<p>最常见的写法是直接把类放进 <code>providers: [OrdersService]</code>。但生产中常常需要注入：</p>
+
+<ul>
+  <li>配置对象、token 字符串、第三方库的实例</li>
+  <li>带条件的工厂（根据环境变量决定用哪个实现）</li>
+  <li>已有实例的“别名”</li>
+</ul>
+
+<p>这时要用 <strong>Custom Provider</strong>。语法：</p>
+
+<pre><code>@Module({
+  providers: [
+    // 1. 类的简写（最常用）
+    OrdersService,
+
+    // 2. useValue：注入一个常量或已有实例
+    {
+      provide: 'CONFIG',
+      useValue: { maxRetries: 3, timeoutMs: 5000 },
+    },
+
+    // 3. useFactory：工厂函数，可以拿别的 Provider
+    {
+      provide: 'LOGGER',
+      useFactory: (config: ConfigService) =&gt; createLogger(config),
+      inject: [ConfigService],
+    },
+
+    // 4. useClass：动态选一个类
+    {
+      provide: 'CACHE',
+      useClass: process.env.NODE_ENV === 'test'
+        ? InMemoryCache
+        : RedisCache,
+    },
+  ],
+})
+export class AppModule {}</code></pre>
+
+<p>注入时记得用对应的 token：</p>
+
+<pre><code>constructor(
+  @Inject('LOGGER') private readonly logger: Logger,
+  @Inject('CACHE')  private readonly cache: Cache,
+) {}</code></pre>
+
+<h3>实战建议</h3>
+
+<table>
+  <thead><tr><th>场景</th><th>推荐 Provider 形式</th></tr></thead>
+  <tbody>
+    <tr><td>业务 Service / Repository</td><td>直接放类（简写）</td></tr>
+    <tr><td>配置对象、字符串 token</td><td><code>useValue</code></td></tr>
+    <tr><td>需要拿到别的 Provider 才能构造</td><td><code>useFactory</code> + <code>inject</code></td></tr>
+    <tr><td>测试 / 换实现</td><td><code>useClass</code>，测试时用 <code>overrideProvider</code></td></tr>
+    <tr><td>接口有多个实现需要按 token 取</td><td>配合 <code>@Inject(TOKEN)</code></td></tr>
+  </tbody>
+</table>
+
+<div class="sidenote">生产中一个常踩的坑：<strong>单测时用 <code>useValue</code> 覆盖 Service，但 token 用了类名</strong>。<code>useValue</code> 必须配 <code>provide</code> 一个字符串或 symbol token，不要图省事写成 <code>{ provide: SomeService, useValue: mock }</code> —— 那等价于把 <code>SomeService</code> 换成 mock，但其它直接用 <code>SomeService</code> 作 token 的地方也会被污染。正确做法是定义一个独立的 <code>export const ORDER_SERVICE = Symbol('ORDER_SERVICE')</code>。</div>
+
+<h2>4. Scope：DEFAULT / REQUEST / TRANSIENT</h2>
+
+<p>Scope 决定 Provider 实例的生命周期：</p>
+
+<table>
+  <thead><tr><th>Scope</th><th>实例数</th><th>适用场景</th><th>代价</th></tr></thead>
+  <tbody>
+    <tr><td><code>DEFAULT</code></td><td>应用级单例</td><td>绝大多数情况</td><td>无</td></tr>
+    <tr><td><code>REQUEST</code></td><td>每个 HTTP 请求一个</td><td>需要在请求内共享状态</td><td>Nest 要给每个请求建子容器，性能开销大</td></tr>
+    <tr><td><code>TRANSIENT</code></td><td>每次注入都新建</td><td>无状态、纯函数式 helper</td><td>无法共享内部状态</td></tr>
+  </tbody>
+</table>
+
+<p>声明方式：</p>
+
+<pre><code>@Injectable({ scope: Scope.REQUEST })
+export class RequestContextService { /* ... */ }</code></pre>
+
+<p><strong>生产中 95% 的 Service 都用 DEFAULT</strong>。REQUEST scope 只有当你确实需要在 Service 中通过 <code>REQUEST</code> 对象访问原始请求时才用 —— 而且更推荐用 <code>ClsModule</code>（<a href="https://docs.nestjs.com/recipes/async-local-storage">AsyncLocalStorage</a>）来代替它，性能更好。</p>
+
+<div class="sidenote">常见反模式：把 <code>REQUEST</code> 注入到 Service 里做“用户上下文传递”。这会让 Service 不可单测，且每请求都建实例。除非真的需要原始请求对象，否则用 <code>@CurrentUser()</code> 自定义装饰器 + <code>Reflector</code> 从 <code>request.user</code> 拿更干净。</div>
+
+<h2>5. 循环依赖：成因、解法、什么时候该重构</h2>
+
+<p>两个 Provider 互相依赖，启动时报：</p>
+
+<pre><code>Nest can't resolve dependencies of the AService (?).
+Please make sure that the argument BService at index [0] is available in the AModule context.</code></pre>
+
+<h3>成因</h3>
+
+<p>A 依赖 B，B 又依赖 A。Nest 实例化 A 时要去拿 B，B 又回头去找 A —— 死结。</p>
+
+<h3>解法 1：<code>forwardRef</code></h3>
+
+<pre><code>// a.service.ts
+@Injectable()
+export class AService {
+  constructor(
+    @Inject(forwardRef(() =&gt; BService))
+    private readonly b: BService,
+  ) {}
+}
+
+// b.service.ts
+@Injectable()
+export class BService {
+  constructor(
+    @Inject(forwardRef(() =&gt; AService))
+    private readonly a: AService,
+  ) {}
+}</code></pre>
+
+<p>模块层面也要：</p>
+
+<pre><code>@Module({
+  imports: [forwardRef(() =&gt; BModule)],
+})
+export class AModule {}</code></pre>
+
+<h3>解法 2（推荐）：提取第三方 / 用事件解耦</h3>
+
+<p>更常见的情况是 A、B <em>看上去</em> 互相依赖，其实只需要共用一小块逻辑。把这一块抽成 <code>CommonService</code>，A、B 都依赖它。</p>
+
+<p>或者用 <code>EventEmitter2</code> —— A 触发事件，B 监听。A 不再“知道” B 存在。</p>
+
+<h3>什么时候该重构而不是 forwardRef</h3>
+
+<blockquote><strong>原则</strong>：能用“提取第三方”解的，就别用 <code>forwardRef</code>。<code>forwardRef</code> 是逃生舱口，不是默认工具。出现循环依赖时，先问自己 —— 是不是模块边界画错了？</blockquote>
+
+<h2>6. Dynamic Module 与模块设计模式</h2>
+
+<p>你有没有想过：为什么 <code>TypeOrmModule.forRoot(...)</code> 是方法，而 <code>OrdersModule</code> 直接是类？</p>
+
+<p>这就是 <a href="https://docs.nestjs.com/modules#dynamic-modules">Dynamic Module</a> —— 用 <code>forRoot</code> / <code>forFeature</code> 返回一个 <code>DynamicModule</code> 对象，让模块在运行时接收配置。</p>
+
+<pre><code>@Module({})
+export class CacheModule {
+  static forRoot(options: CacheOptions): DynamicModule {
+    return {
+      module: CacheModule,
+      global: true,
+      providers: [
+        { provide: 'CACHE_OPTIONS', useValue: options },
+        CacheService,
+      ],
+      exports: [CacheService],
+    };
+  }
+}</code></pre>
+
+<p>这模式让一个模块既能全局单例配置（<code>forRoot</code>），又能在不同 feature module 里复用（<code>forFeature</code>）。<strong>自己写可复用库时强烈推荐这个模式</strong>。</p>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题 · 检验存储强度）</p>
+  <p><strong>Q1</strong>. DEFAULT scope 下，OrdersService 在一次应用启动中会被实例化 <em>几次</em>？请给一个数字。</p>
+  <p><strong>Q2</strong>. 当两个 Service 形成循环依赖时，<code>forwardRef</code> 之外的另一种解法叫什么？给两个词的英文名。</p>
+  <p><strong>Q3</strong>. Dynamic Module 的 <code>forRoot</code> 返回值是哪个 interface？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>1 次（单例）</li>
+      <li>Extract a third service / Use events</li>
+      <li>DynamicModule</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1 · 改写 ConfigService</strong>：你项目里如果有 <code>ConfigService</code>，把它依赖的“拿环境变量”这一层抽成 Custom Provider（<code>useFactory</code> + <code>inject</code> [dotenv]），让测试里能一行 <code>overrideProvider</code> 替换。</p>
+  <p><strong>动手 2 · 制造并解决循环依赖</strong>：在你项目里造一个明显的 A→B→A 循环，<em>先</em> 用 <code>forwardRef</code> 解掉，<em>再</em> 用“提取第三方 Service”重构掉。比较两次的代码量、可读性、单测难度。</p>
+  <p><strong>动手 3 · 写一个最小的 Dynamic Module</strong>：实现一个 <code>PinoLoggerModule.forRoot({ level: 'debug' })</code>，导出 <code>PinoLoggerService</code>，并在两个不同模块里 <code>forFeature</code> 验证它真的能复用。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+
+<ul>
+  <li><a href="https://docs.nestjs.com/providers">官方 · Providers</a>（Custom Provider 的权威定义）</li>
+  <li><a href="https://docs.nestjs.com/fundamentals/injection-scopes">官方 · Injection scopes</a>（三种 scope 的边界）</li>
+  <li><a href="https://docs.nestjs.com/fundamentals/circular-dependency">官方 · Circular dependency</a>（<code>forwardRef</code> 的细节）</li>
+  <li><a href="https://docs.nestjs.com/modules#dynamic-modules">官方 · Dynamic modules</a></li>
+</ul>
+
+<footer>
+  <p>如果哪里讲得不够清楚，或者有工作场景的具体问题想加进来，随时问我。<strong>下一课预告</strong>：<em>Pipe、Guard、Interceptor 的执行顺序与设计取舍</em> —— 把请求生命周期那幅图彻底讲透。</p>
+  <p class="nav">
+    <span>← 这是第一课</span>
+    <a href="../reference/glossary.html">术语表 · Glossary →</a>
+  </p>
+</footer>
+
+</div>
+</body>
+</html>

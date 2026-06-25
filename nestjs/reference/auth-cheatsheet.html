@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>认证与授权速查</title>
+<style>
+  body { font-family: "ETBembo", Georgia, serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; font-size: 16px; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  pre { background: #faf7f2; border-left: 3px solid #b04848; padding: 12px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  code { font-family: "JetBrains Mono", monospace; background: #faf7f2; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  pre code { background: transparent; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid #d8d8d8; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #faf7f2; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+  blockquote { border-left: 3px solid #d8d8d8; padding: 4px 16px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>认证与授权速查</h1>
+<p>对应 <a href="../lessons/0010-jwt-auth.html">0010</a> · <a href="../lessons/0011-authorization.html">0011</a> · <a href="../lessons/0012-oauth2.html">0012</a>。</p>
+
+<h2>JWT 生产模式</h2>
+<table>
+<tr><th></th><th>Access</th><th>Refresh</th></tr>
+<tr><td>TTL</td><td>15-60m</td><td>7-30d</td></tr>
+<tr><td>存储</td><td>内存</td><td>httpOnly cookie</td></tr>
+<tr><td>用途</td><td>请求认证</td><td>换 access</td></tr>
+</table>
+
+<pre><code>// 签发
+const accessToken = await this.jwt.signAsync(payload, { secret: ACCESS_SECRET, expiresIn: '15m' });
+const refreshToken = await this.jwt.signAsync({ sub }, { secret: REFRESH_SECRET, expiresIn: '30d', jwtid: uuid() });
+
+// 旋转（rotation）
+if (stored.usedAt) {
+  // 失窃！撤销该用户所有 refresh
+  await refreshTokenRepo.update({ userId }, { revokedAt: new Date() });
+  throw new UnauthorizedException('Token reuse');
+}
+stored.usedAt = new Date();</code></pre>
+
+<h2>RBAC 反射器</h2>
+<pre><code>export const ROLES_KEY = 'roles';
+export const Roles = (...roles: Role[]) =&gt; SetMetadata(ROLES_KEY, roles);
+
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.Admin)
+@Delete(':id') delete() { /* ... */ }
+
+// RolesGuard
+const required = this.reflector.getAllAndOverride(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);</code></pre>
+
+<h2>CASL 能力模型</h2>
+<pre><code>const { can, cannot, build } = new AbilityBuilder(AppAbility);
+
+if (user.isAdmin) can(Action.Manage, 'all');
+else {
+  can(Action.Read, 'all');
+  can(Action.Update, Order, { userId: user.id });
+}
+
+return build({ detectSubjectType: item =&gt; item.constructor.name });
+
+// Service 里
+ForbiddenError.from(ability).throwUnlessCan(Action.Delete, order);</code></pre>
+
+<h2>OAuth2 Authorization Code + PKCE</h2>
+<pre><code>// 1. 生成 state + code_verifier
+const state = randomBytes(32).toString('hex');
+const verifier = randomBytes(32).toString('hex');
+const challenge = createHash('sha256').update(verifier).digest('base64url');
+
+// 2. 重定向
+const url = new URL('https://provider/oauth/authorize');
+url.searchParams.set('state', state);
+url.searchParams.set('code_challenge', challenge);
+url.searchParams.set('code_challenge_method', 'S256');
+
+// 3. 回调校验 state
+if (req.query.state !== req.cookies.oauth_state) throw new BadRequestException();
+
+// 4. 用 code + verifier 换 token
+POST https://provider/oauth/token
+  code + code_verifier + client_id + redirect_uri + grant_type=authorization_code</code></pre>
+
+<h2>状态码</h2>
+<table>
+<tr><th>场景</th><th>HTTP</th></tr>
+<tr><td>未认证 / token 无效</td><td>401</td></tr>
+<tr><td>已认证但无权限</td><td>403</td></tr>
+</table>
+
+<div class="nav">
+  <a href="../lessons/0010-jwt-auth.html">← 0010</a> · <a href="../lessons/0012-oauth2.html">0012 →</a>
+</div>
+
+</body>
+</html>

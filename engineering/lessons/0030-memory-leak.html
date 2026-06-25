@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 30 课：内存泄漏排查 — 闭包/监听器/定时器</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .pull{font-size:1.2rem;line-height:1.5;text-align:center;margin:2rem 0}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 30 课 · Phase 4 质量与稳定性</div>
+  <h1>内存泄漏排查<br>闭包/监听器/定时器</h1>
+  <div class="subtitle">页面越用越卡的真相</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 7 分钟 · 行动 ≈ 20 分钟</div>
+</header>
+
+<p>用户反馈："页面打开 30 分钟后越来越卡"。<em>这不是错觉——是内存泄漏</em>。本课讲<em>系统化排查方法</em>。</p>
+
+<h2>一、内存泄漏的本质</h2>
+
+<p>JavaScript 有 GC（垃圾回收），但 GC <em>只能回收没有引用的对象</em>。如果一个对象还被引用着，<em>永远不会被回收</em>。</p>
+<blockquote>
+<strong>内存泄漏 = 不再使用的对象，因被引用而无法被 GC 回收</strong>。
+</blockquote>
+
+<h2>二、5 大常见泄漏源</h2>
+
+<div class="callout">
+<div class="callout-label">泄漏源 1 · 事件监听器</div>
+<p><code>addEventListener</code> 没 <code>removeEventListener</code>。<br>
+每打开/关闭一次弹窗，泄漏一份监听器。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">泄漏源 2 · 定时器</div>
+<p><code>setInterval</code> / <code>setTimeout</code> 没 <code>clearInterval</code>。<br>
+页面切到后台，setInterval 仍在跑，每次回调里闭包引用组件状态。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">泄漏源 3 · 闭包</div>
+<p>useEffect 里 setState 引用了大对象，没清理。<br>
+例：effect 引用了一个 1MB 的配置对象，组件卸载时配置对象还在 effect 闭包里。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">泄漏源 4 · 全局变量</div>
+<p><code>window.someData = bigData</code>。<br>
+永远不释放直到页面关闭。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">泄漏源 5 · 第三方 SDK</div>
+<p>ECharts 图表、地图、Video.js 等<em>需要手动 destroy</em>。<br>
+不 destroy = 内部 DOM 引用、Canvas 引用全部泄漏。</p>
+</div>
+
+<h2>三、排查工具链</h2>
+
+<p>Chrome DevTools Memory 面板是主力：</p>
+
+<div class="callout">
+<div class="callout-label">工具 1 · Heap Snapshot</div>
+<p>堆快照。对比 2 个时刻的快照，看哪些对象只增不减。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">工具 2 · Allocation Timeline</div>
+<p>录制一段时间的分配，看哪些对象被频繁分配。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">工具 3 · Performance → Memory</div>
+<p>长时间运行看 JS Heap Size 曲线。<em>持续上升 = 有泄漏</em>。平稳锯齿 = 正常（GC 在工作）。</p>
+</div>
+
+<p>排查步骤：</p>
+<ol>
+  <li>在可疑页面<em>反复操作</em>（开/关弹窗、跳转）</li>
+  <li>每操作一次拍 1 个 Heap Snapshot</li>
+  <li>对比快照，找"持续增长"的对象</li>
+  <li>查看该对象的<em>Retainers（引用链）</em>，定位泄漏源</li>
+</ol>
+
+<h2>四、3 个常见模式</h2>
+
+<h3>模式 1 · useEffect 漏 cleanup</h3>
+<pre><code>useEffect(() =&gt; {
+  const handler = () =&gt; { ... };
+  window.addEventListener('resize', handler);
+  // 漏了 cleanup
+}, []);
+
+// 正确
+useEffect(() =&gt; {
+  const handler = () =&gt; { ... };
+  window.addEventListener('resize', handler);
+  return () =&gt; window.removeEventListener('resize', handler);
+}, []);</code></pre>
+
+<h3>模式 2 · 第三方 SDK 漏 destroy</h3>
+<pre><code>useEffect(() =&gt; {
+  const chart = echarts.init(ref.current);
+  chart.setOption({...});
+  return () =&gt; chart.dispose();  // 关键
+}, []);</code></pre>
+
+<h3>模式 3 · 全局缓存无限增长</h3>
+<pre><code>// 错误：cache 无界
+const cache = new Map();
+export function getUser(id) {
+  if (!cache.has(id)) cache.set(id, fetchUser(id));
+  return cache.get(id);
+}
+
+// 正确：LRU 限制
+const cache = new LRU(100);  // 最多 100 条</code></pre>
+
+<h2>五、预防胜于排查</h2>
+
+<p>5 条预防原则：</p>
+<ol>
+  <li>useEffect 永远<em>写 cleanup</em>（即使看似不需要）</li>
+  <li>第三方 SDK 永远<em>写 destroy</em></li>
+  <li>全局变量 / window 属性<em>评估必要性</em></li>
+  <li>缓存用<em>WeakMap / LRU</em>，不无限增长</li>
+  <li>CI 跑<em>内存测试</em>（Puppeteer 跑 N 次操作，断言 heap size）</li>
+</ol>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：内存泄漏的本质是？</div>
+<label class="quiz-opt">A. JS 引擎 bug</label>
+<label class="quiz-opt">B. 不再使用的对象仍被引用，无法被 GC</label>
+<label class="quiz-opt">C. 网络问题</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。GC 只能回收"没引用的对象"。被引用的对象 = 永远不回收。内存泄漏 = 引用未清理。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：useEffect 漏 cleanup 最常见的症状是？</div>
+<label class="quiz-opt">A. 页面加载慢</label>
+<label class="quiz-opt">B. 组件卸载后监听器/订阅仍在运行</label>
+<label class="quiz-opt">C. 编译错误</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。useEffect 漏 cleanup = 组件已经卸载，但监听器、订阅、定时器还在。多次进出页面后积累大量泄漏。</p>
+</details>
+</div>
+
+<h2>今日行动（20 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 20 分钟 可执行</div>
+<ol>
+  <li>打开你项目最复杂的一个页面。</li>
+  <li>DevTools → Performance → Memory，录制 1 分钟，反复操作（开/关弹窗）。</li>
+  <li>看 JS Heap Size 曲线：<em>持续上升 = 有泄漏</em>。</li>
+  <li>如果是泄漏：拍 2 个 Heap Snapshot 对比，找"只增不减"的对象。</li>
+</ol>
+<p style="margin-top:.8rem;color:#d4cdbf">下节课我们学"可观测性三支柱"。</p>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>Chrome DevTools 官方文档 "Fix memory problems"</strong>（<a href="https://developer.chrome.com/docs/devtools/memory-problems/">developer.chrome.com</a>）—— 排查方法权威指南。</p>
+<p>实战：<em>《JavaScript 内存泄漏：原因、检测和修复》</em> Google Developers 文章。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 31 课 · 可观测性三支柱 — Logs / Metrics / Traces</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

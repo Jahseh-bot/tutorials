@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0018 — 可观测性 + 部署</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0018 · Phase 6 · Quality & Ops</div>
+  <h1>可观测性 + 部署：日志、指标、追踪、健康检查、Docker、Graceful Shutdown</h1>
+  <p class="subtitle">把"上线"做成"可逆" —— 任何环节出问题都能 5 分钟内找到原因</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>三大支柱：Logging / Metrics / Tracing</li>
+    <li>结构化日志：Pino + traceId 串联</li>
+    <li>Prometheus 指标与 RED 方法</li>
+    <li>Health Check：/health/live 与 /health/ready</li>
+    <li>Docker 多阶段构建</li>
+    <li>Graceful Shutdown：SIGTERM 与 K8s 配合</li>
+  </ol>
+</div>
+
+<h2>1. 三大支柱</h2>
+
+<table>
+  <thead><tr><th></th><th>回答的问题</th><th>工具</th></tr></thead>
+  <tbody>
+    <tr><td>Logging</td><td>"发生了什么" —— 离散事件</td><td>Pino / Winston → ELK / Loki</td></tr>
+    <tr><td>Metrics</td><td>"现在多忙 / 多慢" —— 数值时间序列</td><td>Prometheus + Grafana</td></tr>
+    <tr><td>Tracing</td><td>"请求走了哪些服务" —— 调用链</td><td>OpenTelemetry → Jaeger / Tempo</td></tr>
+  </tbody>
+</table>
+
+<p>三者必须同时有。少一个，事故复盘要么"看不出趋势"、要么"定位不到现场"、要么"查不到链路"。</p>
+
+<h2>2. 结构化日志 Pino</h2>
+
+<pre><code>// main.ts
+import { Logger } from 'nestjs-pino';
+app.useLogger(app.get(Logger));
+
+// 全局
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+app.useLogger(app.get(Logger));</code></pre>
+
+<p>Logger 用法：</p>
+
+<pre><code>constructor(private readonly logger: PinoLogger) {}
+
+this.logger.log({ orderId, userId, amount }, 'order created');
+this.logger.warn({ userId, attempt: 3 }, 'login retried');
+this.logger.error({ err, traceId }, 'payment failed');
+</code></pre>
+
+<p>输出是 JSON（生产）或 pretty（开发）：</p>
+
+<pre><code>{"level":30,"time":1700000000,"orderId":"o1","userId":"u1","amount":100,"msg":"order created","traceId":"abc"}</code></pre>
+
+<p class="sidenote">生产<strong>必须</strong>用 JSON：便于 ELK / Loki 解析。开发用 <code>pino-pretty</code>。</p>
+
+<h2>3. TraceId 串联</h2>
+
+<p>每个 HTTP 请求一个 traceId（在 [[0004]] 提到的 Middleware 生成），通过 AsyncLocalStorage 贯穿全链路：</p>
+
+<pre><code>// trace.middleware.ts
+@Injectable()
+export class TraceMiddleware implements NestMiddleware {
+  use(req: Request, res: Response, next: NextFunction) {
+    const traceId = req.headers['x-request-id'] ?? randomUUID();
+    res.setHeader('x-request-id', traceId);
+    cls.set('traceId', traceId);
+    next();
+  }
+}
+
+// service 里
+this.logger.log({ ... }, 'order created');  // Pino 自动带 traceId</code></pre>
+
+<p>ClsModule（nestjs-cls）包装 AsyncLocalStorage。详见 <a href="https://docs.nestjs.com/recipes/async-local-storage">官方文档</a>。</p>
+
+<h2>4. Prometheus 指标与 RED</h2>
+
+<p>RED 是最常用的服务指标三件套：</p>
+
+<table>
+  <thead><tr><th>指标</th><th>含义</th><th>Prometheus 形式</th></tr></thead>
+  <tbody>
+    <tr><td>Rate</td><td>每秒请求数</td><td><code>http_requests_total</code></td></tr>
+    <tr><td>Errors</td><td>每秒错误数</td><td><code>http_requests_total{status=~"5.."}</code></td></tr>
+    <tr><td>Duration</td><td>请求耗时分布</td><td><code>http_request_duration_seconds</code> histogram</td></tr>
+  </tbody>
+</table>
+
+<p>用 <code>@willsoto/nestjs-prometheus</code>：</p>
+
+<pre><code>PrometheusModule.register({ defaultMetrics: { enabled: true }, path: '/metrics' });
+
+// controller
+@Get('orders')
+@PrometheusCounter({ name: 'orders_query_total', help: '...' })
+find() { /* ... */ }</code></pre>
+
+<p>告警建议：</p>
+<ul>
+  <li>p99 延迟 &gt; 1s 持续 1min</li>
+  <li>5xx 错误率 &gt; 1%</li>
+  <li>QPS 同比下降 50%</li>
+</ul>
+
+<h2>5. Health Check</h2>
+
+<p>两个端点用途不同：</p>
+
+<table>
+  <thead><tr><th>端点</th><th>含义</th><th>K8s 用法</th></tr></thead>
+  <tbody>
+    <tr><td><code>/health/live</code></td><td>进程活着</td><td>livenessProbe —— 失败 = 重启 Pod</td></tr>
+    <tr><td><code>/health/ready</code></td><td>能服务请求（DB / Redis 可达）</td><td>readinessProbe —— 失败 = 摘流量</td></tr>
+  </tbody>
+</table>
+
+<pre><code>// health.controller.ts
+@Controller('health')
+export class HealthController {
+  constructor(
+    private readonly db: TypeOrmHealthIndicator,
+    private readonly redis: MicroserviceHealthIndicator,
+  ) {}
+
+  @Get('live') @HealthCheck()
+  live() { return this.health.check([]); }
+
+  @Get('ready') @HealthCheck()
+  ready() {
+    return this.health.check([
+      () =&gt; this.db.pingCheck('database', { timeout: 1000 }),
+      () =&gt; this.redis.pingCheck('redis', { transport: Transport.REDIS, timeout: 1000 }),
+    ]);
+  }
+}</code></pre>
+
+<h2>6. Docker 多阶段构建</h2>
+
+<pre><code># stage 1: build
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build &amp;&amp; npm prune --production
+
+# stage 2: runtime
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+USER node
+EXPOSE 3000
+CMD ["node", "dist/main.js"]</code></pre>
+
+<p>关键点：</p>
+<ul>
+  <li>多阶段：构建产物 + 生产依赖进镜像，开发依赖<strong>不进</strong></li>
+  <li><code>USER node</code>：不要用 root 跑应用</li>
+  <li><code>npm ci</code> 而不是 <code>npm install</code>：可重复、严格</li>
+</ul>
+
+<h2>7. Graceful Shutdown</h2>
+
+<p>K8s 滚动更新时会给旧 Pod 发 SIGTERM。NestJS 默认会立即关闭 —— 正在处理的请求会被截断。</p>
+
+<pre><code>// main.ts
+app.enableShutdownHooks();  // 监听 SIGTERM, SIGINT
+
+// 给请求一个宽限期
+app.use((req, res, next) =&gt; {
+  res.setHeader('Connection', 'close');  // 不再 keep-alive
+  next();
+});
+
+// K8s 配合
+// spec.template.spec.terminationGracePeriodSeconds: 30
+// spec.template.spec.containers[0].ports[0].name: 'http'  // 加 preStop hook
+preStop:
+  exec:
+    command: ["sh", "-c", "sleep 10"]  // 给 LB 摘流时间</code></pre>
+
+<blockquote><strong>生产必备</strong>：<code>enableShutdownHooks</code> + <code>terminationGracePeriodSeconds: 30</code> + preStop sleep 5-10s。少了任意一个，部署时就会有 5xx 错误。</blockquote>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. "每秒多少请求、错多少、慢多少" 是哪个方法论？给一个英文缩写（三个字母）。</p>
+  <p><strong>Q2</strong>. K8s 里 "失败就重启 Pod" 是哪个 Probe？给一个英文词。</p>
+  <p><strong>Q3</strong>. Docker 多阶段构建里第二阶段（runtime）以什么用户运行？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>RED</li>
+      <li>livenessProbe</li>
+      <li>node</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：把项目日志换成 Pino，配置 <code>nestjs-pino</code>，加 traceId middleware。访问一个接口，验证日志含 traceId。</p>
+  <p><strong>动手 2</strong>：接入 Prometheus，暴露 <code>/metrics</code>。配 Grafana 看板，看 RED 三指标。</p>
+  <p><strong>动手 3</strong>：写一个 <code>Dockerfile</code> 多阶段构建，<code>docker build -t myapp .</code> 后跑起来。再用 <code>docker kill -s SIGTERM</code> 验证 graceful shutdown。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/techniques/logger">官方 · Logger</a></li>
+  <li><a href="https://docs.nestjs.com/recipes/async-local-storage">官方 · AsyncLocalStorage</a></li>
+  <li><a href="https://prometheus.io/docs/practices/histograms/">Prometheus · Histograms</a></li>
+  <li><a href="https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/">K8s · Lifecycle Hooks</a></li>
+</ul>
+
+<footer>
+<p>🎉 整个 NestJS 生产工程师课程路线图完成！接下来：</p>
+<ol>
+  <li>回 <a href="../CURRICULUM.html">课程总览</a>，用能力检查清单自检</li>
+  <li>每周末做 1-2 课，按 CURRICULUM.md 的节奏</li>
+  <li>把生产项目里遇到的具体场景带过来 —— 实战问题是最有价值的练习</li>
+</ol>
+<p class="nav">
+  <a href="0017-testing.html">← 0017 · Testing</a>
+  <a href="../CURRICULUM.html">CURRICULUM 概览 →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 0019 · Scheduler 调度循环 + 优先级策略</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #d4502b;
+    --accent-soft: #fef0e8;
+    --code-bg: #1e1e1e;
+    --code-fg: #e6e6e6;
+    --rule: #e5e5e0;
+    --ok: #2d7a4f;
+    --warn: #b05c00;
+    --danger: #b03030;
+    --max: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Inter", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  article { max-width: var(--max); margin: 0 auto; padding: 48px 24px 96px; }
+  header.lesson-head { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 36px; }
+  .crumbs { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 8px 0 12px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 14px; background: #efece6;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg);
+    padding: 16px 18px; border-radius: 8px;
+    overflow-x: auto; line-height: 1.55; font-size: 13.5px;
+    margin: 16px 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c586c0; }
+  .str { color: #ce9178; }
+  .cmt { color: #6a9955; font-style: italic; }
+  .num { color: #b5cea8; }
+  .fn  { color: #dcdcaa; }
+  .ty  { color: #4ec9b0; }
+  .hl  { color: #ffd66e; font-weight: bold; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+  blockquote.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    margin: 18px 0; padding: 12px 18px;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote.callout.tip { border-color: var(--ok); background: #eaf5ee; }
+  blockquote.callout.warn { border-color: var(--warn); background: #fdf3e3; }
+  blockquote.callout.danger { border-color: var(--danger); background: #fbeaea; }
+  blockquote.callout p:first-child { margin-top: 0; }
+  blockquote.callout p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  details { margin: 12px 0; padding: 10px 14px; background: #f1efea; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+  .footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  .footer a { color: var(--muted); }
+  .next { margin-top: 48px; padding: 20px 22px; background: #1a1a1a; color: #f0f0f0; border-radius: 8px; }
+  .next h3 { margin-top: 0; color: #ffd66e; }
+  .next code { background: #333; color: #ffd66e; }
+  .timeline { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12px; background: #1e1e1e; color: #e6e6e6; padding: 14px 16px; border-radius: 6px; overflow-x: auto; line-height: 1.6; white-space: pre; }
+  .timeline .key { color: #ffd66e; }
+  .timeline .frame { color: #4ec9b0; }
+  .timeline .arrow { color: #c586c0; }
+</style>
+</head>
+<body>
+<article>
+
+<header class="lesson-head">
+  <div class="crumbs">Lesson 0019 · React 内部</div>
+  <h1>Scheduler 调度循环 + 优先级策略</h1>
+  <p class="sub">5ms 时间片、shouldYield、Heap 优先级队列 —— React 怎么决定"现在跑哪个、跑多久"。</p>
+</header>
+
+<blockquote class="callout">
+<p>前置:<a href="0018-fiber-reconciliation.html">0018</a> Fiber + Lane、<a href="0012-concurrent-react.html">0012</a> useTransition、<a href="0015-memo-usememo-usecallback.html">0015</a> memo 三件套。</p>
+</blockquote>
+
+<h2>0. 问题域</h2>
+
+<p><a href="0018-fiber-reconciliation.html">0018</a> 讲了 Fiber 把工作切成了可中断的"片",并用 Lane 标记了优先级。本节讲<strong>怎么调度这些片</strong>:</p>
+<ul>
+  <li>浏览器一帧里(约 16.67ms),哪些时间归 React?</li>
+  <li>跑完一片后,是接着跑下一片还是 yield?</li>
+  <li>用户输入来了,正在跑的低优先级任务怎么打断?</li>
+  <li>React 怎么知道"现在该让出主线程了"?</li>
+</ul>
+
+<h2>1. Scheduler 独立包:scheduler</h2>
+
+<p>React 把调度器抽成独立 npm 包 <code>scheduler</code>,核心约 1000 行。它的设计目标:</p>
+<ol>
+  <li><strong>可中断</strong>:任何 task 都能在中途 yield,等下一帧继续。</li>
+  <li><strong>有优先级</strong>:5 个固定优先级,数值越小越高。</li>
+  <li><strong>不依赖 DOM</strong>:能在 Worker / Node 跑(虽然主要在浏览器跑)。</li>
+  <li><strong>不依赖 React</strong>:可以被任何库用(Redux DevTools 早期就借用了)。</li>
+</ol>
+
+<h3>5 个固定优先级</h3>
+
+<table>
+  <thead><tr><th>优先级</th><th>数值</th><th>典型场景</th><th>超时</th></tr></thead>
+  <tbody>
+    <tr><td>ImmediatePriority</td><td>1</td><td>已过期任务、input 同步事件</td><td>-1ms(必须立即跑)</td></tr>
+    <tr><td>UserBlockingPriority</td><td>2</td><td>点击、键盘事件、focus</td><td>250ms</td></tr>
+    <tr><td>NormalPriority</td><td>3</td><td>默认 setState、网络回调</td><td>5000ms</td></tr>
+    <tr><td>LowPriority</td><td>4</td><td>分析上报、预取</td><td>10000ms</td></tr>
+    <tr><td>IdlePriority</td><td>5</td><td>空闲时才做</td><td>1073741823ms(永不过期)</td></tr>
+  </tbody>
+</table>
+
+<p>React 内部把 Lane 反向映射到这 5 个优先级:</p>
+
+<pre><code><span class="cmt">// React 19 内部(简化)</span>
+<span class="kw">export function</span> <span class="fn">lanePriorityToSchedulerPriority</span>(lanePriority) {
+  <span class="kw">switch</span> (lanePriority) {
+    <span class="kw">case</span> <span class="ty">SyncLanePriority</span>:        <span class="kw">return</span> <span class="ty">ImmediatePriority</span>;
+    <span class="kw">case</span> <span class="ty">InputContinuousLanePriority</span>: <span class="kw">return</span> <span class="ty">UserBlockingPriority</span>;
+    <span class="kw">case</span> <span class="ty">DefaultLanePriority</span>:    <span class="kw">return</span> <span class="ty">NormalPriority</span>;
+    <span class="kw">case</span> <span class="ty">TransitionPriority</span>:     <span class="kw">return</span> <span class="ty">NormalPriority</span>;
+    <span class="kw">case</span> <span class="ty">RetryLanePriority</span>:      <span class="kw">return</span> <span class="ty">NormalPriority</span>;
+  }
+}</code></pre>
+
+<blockquote class="callout tip">
+<p><strong>React 19 的改变</strong>:<code>useTransition</code> 的优先级以前是 <code>LowPriority</code>(会被 input 打断),<strong>19 改成了 <code>NormalPriority</code></strong>。这意味着 transition 不会那么轻易被中断,过滤更流畅。代价是 input 框到列表的"延迟"略大,设计取舍。</p>
+</blockquote>
+
+<h2>2. 任务队列:Min-Heap</h2>
+
+<p>所有 task 进一个<strong>小顶堆</strong>。堆顶始终是<strong>优先级最高 + 过期时间最早</strong>的任务:</p>
+
+<pre><code><span class="cmt">// scheduler 内部(简化)</span>
+<span class="kw">type</span> Task = {
+  id: <span class="kw">number</span>;
+  callback: <span class="ty">TaskCallback</span> | <span class="kw">null</span>;  <span class="cmt">// null = 任务取消</span>
+  priorityLevel: <span class="kw">number</span>;
+  <span class="hl">startTime: number</span>;          <span class="cmt">// 何时入队</span>
+  <span class="hl">expirationTime: number</span>;      <span class="cmt">// 何时必须跑完</span>
+  sortIndex: <span class="kw">number</span>;          <span class="cmt">// = expirationTime - startTime(越小越靠前)</span>
+};
+
+<span class="kw">const</span> taskQueue: <span class="ty">Task</span>[] = [];
+
+<span class="cmt">// Heap 的 pop 永远 O(log n)</span>
+<span class="kw">function</span> <span class="fn">peek</span>(queue: <span class="ty">Task</span>[]): <span class="ty">Task</span> | <span class="kw">null</span> {
+  <span class="kw">return</span> queue.length === <span class="num">0</span> ? <span class="kw">null</span> : queue[<span class="num">0</span>];
+}
+
+<span class="cmt">// 按 sortIndex 比较的 Min-Heap(React 实际有 push/pop 完整实现)</span>
+<span class="kw">function</span> <span class="fn">push</span>(queue: <span class="ty">Task</span>[], task: <span class="ty">Task</span>) {
+  queue.<span class="fn">push</span>(task);
+  <span class="fn">siftUp</span>(queue, queue.length - <span class="num">1</span>);
+}
+
+<span class="kw">function</span> <span class="fn">pop</span>(queue: <span class="ty">Task</span>[]): <span class="ty">Task</span> | <span class="kw">null</span> {
+  <span class="kw">if</span> (queue.length === <span class="num">0</span>) <span class="kw">return null</span>;
+  <span class="kw">const</span> first = queue[<span class="num">0</span>];
+  <span class="kw">const</span> last = queue.<span class="fn">pop</span>()!;
+  <span class="kw">if</span> (queue.length &gt; <span class="num">0</span>) {
+    queue[<span class="num">0</span>] = last;
+    <span class="fn">siftDown</span>(queue, <span class="num">0</span>);
+  }
+  <span class="kw">return</span> first;
+}</code></pre>
+
+<p>Heap 让 Scheduler 始终 O(1) 拿到"下一个该跑的任务",无需遍历全队列。</p>
+
+<h2>3. workLoop 与 shouldYield</h2>
+
+<p>核心循环长这样:</p>
+
+<pre><code><span class="cmt">// scheduler 内部(简化)</span>
+<span class="kw">const</span> frameYieldMs = <span class="num">5</span>;   <span class="cmt">// 单帧最多 5ms</span>
+<span class="kw">let</span> startTime = -<span class="num">1</span>;
+
+<span class="kw">function</span> <span class="fn">workLoop</span>(hasTimeRemaining: <span class="kw">boolean</span>) {
+  <span class="kw">let</span> currentTask = <span class="fn">peek</span>(taskQueue);
+  <span class="kw">while</span> (currentTask !== <span class="kw">null</span>) {
+    <span class="cmt">// ★ 关键判断:跑当前任务还是让出?</span>
+    <span class="kw">if</span> (
+      currentTask.<span class="hl">expirationTime</span> &gt; <span class="ty">performance.now</span>() &amp;&amp;
+      (!hasTimeRemaining || <span class="fn">shouldYieldToHost</span>())
+    ) {
+      <span class="kw">break</span>;
+    }
+    <span class="kw">const</span> callback = currentTask.callback;
+    <span class="kw">if</span> (<span class="kw">typeof</span> callback === <span class="str">"function"</span>) {
+      currentTask.callback = <span class="kw">null</span>;
+      <span class="kw">const</span> continuation = <span class="fn">callback</span>(currentTask);
+      <span class="kw">if</span> (<span class="kw">typeof</span> continuation === <span class="str">"function"</span>) {
+        <span class="cmt">// 任务说"我还没做完,我还有 continuation 函数"</span>
+        currentTask.callback = continuation;
+      } <span class="kw">else</span> {
+        <span class="cmt">// 任务做完了,pop 出去</span>
+        <span class="fn">pop</span>(taskQueue);
+      }
+    } <span class="kw">else</span> {
+      <span class="fn">pop</span>(taskQueue);
+    }
+    currentTask = <span class="fn">peek</span>(taskQueue);
+  }
+  <span class="kw">return</span> currentTask !== <span class="kw">null</span>; <span class="cmt">// true = 还有任务,需要继续 schedule</span>
+}
+
+<span class="kw">function</span> <span class="fn">shouldYieldToHost</span>(): <span class="kw">boolean</span> {
+  <span class="cmt">// ★ 核心:5ms 阈值</span>
+  <span class="kw">return</span> <span class="ty">performance.now</span>() - startTime &gt;= frameYieldMs;
+}</code></pre>
+
+<p>两个关键点:</p>
+<ol>
+  <li><strong>Continuation 模式</strong>:task 的 callback 返回函数,说明"还没做完"。React 不会 pop,等下一帧继续 call 它。这正是 Fiber 的 work loop 和 Scheduler 的 work loop 衔接的方式 —— React.render 的 callback 内部有"5ms 检查,未完就返回 continuation"。</li>
+  <li><strong>5ms 不是绝对的</strong>:浏览器告诉 React"这帧还有时间"(<code>hasTimeRemaining</code>),就继续;否则立刻让。React 用 <code>MessageChannel</code> postMessage 启动,默认 <code>hasTimeRemaining: true</code>。</li>
+</ol>
+
+<h2>4. 一帧的完整时序图</h2>
+
+<div class="timeline"><span class="frame">[0ms]</span>  浏览器开始一帧
+<span class="frame">[0–2ms]</span>  <span class="key">Style &amp; Layout</span>(layout 重排)
+<span class="frame">[2–4ms]</span>  <span class="key">Paint</span>(栅格化)
+<span class="frame">[4ms]</span>    浏览器 <span class="key">postMessage</span> 到 MessageChannel port
+<span class="frame">[4–9ms]</span>  React 跑 work loop(workInProgress 渲染)  <span class="arrow">← ★ 5ms 窗口</span>
+<span class="frame">[9ms]</span>    <span class="key">shouldYield()</span> 返回 true
+             React 把 work 暂停,记录当前 fiber 位置
+             <span class="key">postMessage(null)</span> 通知浏览器下次再叫它
+<span class="frame">[9–14ms]</span> <span class="key">Idle period</span>(浏览器空闲)
+             用户输入 / scroll / paint 后续
+<span class="frame">[16.67ms]</span> 浏览器开始下一帧
+             重复...</div>
+
+<p>React 实际上<strong>每帧能跑 5ms 渲染 + 等待下一帧</strong>。如果一帧只有 1ms 的 JS 预算(其他页面复杂),React 也会让出。</p>
+
+<blockquote class="callout warn">
+<p><strong>误区</strong>:React 不是"一直跑直到 16.67ms 用完"。它是"能跑就跑,5ms 到点就走"。这避免了"React 渲染时恰好卡住 input"的边界 case。</p>
+</blockquote>
+
+<h2>5. 优先级与时间预算</h2>
+
+<p>expirationTime 的计算公式:</p>
+
+<pre><code>expirationTime = startTime + timeout
+
+<span class="cmt">// React Scheduler</span>
+ImmediatePriority:     timeout = <span class="num">-1</span>          <span class="cmt">// 立即过期</span>
+UserBlockingPriority:  timeout = <span class="num">250</span>         <span class="cmt">// 必须 250ms 内跑完</span>
+NormalPriority:        timeout = <span class="num">5000</span>        <span class="cmt">// 5s 内</span>
+LowPriority:           timeout = <span class="num">10000</span>       <span class="cmt">// 10s 内</span>
+IdlePriority:          timeout = maxSigned31BitInt <span class="cmt">// 永不过期</span></code></pre>
+
+<p>在 workLoop 里,即使优先级低,如果 <code>expirationTime &lt; performance.now()</code>(已过期),<strong>强制跑完不中断</strong>。这避免低优先级任务"饿死"。</p>
+
+<h2>6. React 19 的新调度:CPU 边界</h2>
+
+<p>React 19 之前,如果你的 render 中有同步计算(如 5000 项排序),会阻塞 fiber 树遍历,无法切分。React 19 提供了一个新机制 —— <strong>yield to browser between fibers</strong>(已经在主分支的 React Canary 实现):</p>
+
+<pre><code><span class="cmt">// 实验性 API</span>
+<span class="kw">import</span> { <span class="hl">unstable_avoidThisFallback</span> } <span class="kw">from</span> <span class="str">"react"</span>;
+
+<span class="kw">function</span> <span class="fn">ExpensiveList</span>({ items }) {
+  <span class="cmt">// React 19 在每个 fiber 渲染后自动检查 shouldYield</span>
+  <span class="cmt">// 如果时间片到了,中断 work,让浏览器处理 input,下一帧继续</span>
+  <span class="kw">return</span> items.<span class="fn">map</span>((item) =&gt; &lt;<span class="ty">Item</span> key={item.id} data={item} /&gt;);
+}</code></pre>
+
+<p>这意味着即使你不写 <code>useTransition</code>,React 19 也会在长 render 中主动让出。<strong>前提是</strong>:你的 render 是 concurrent 触发的(否则仍是同步模式,无 yield)。</p>
+
+<h3>实战意义:Shelf 的 BookList</h3>
+
+<p>5000 本书的列表,<code>useDeferredValue(filteredBooks)</code> 后,React 19:</p>
+<ol>
+  <li>从 startTransition 收到 TransitionLane2。</li>
+  <li>开始渲染 workInProgress。</li>
+  <li>每渲染 100 个 BookCard,自动检查 shouldYield(累计 5ms 到点就停)。</li>
+  <li>yield,浏览器跑 input / paint。</li>
+  <li>下一帧,继续从上次中断的 fiber 节点往下。</li>
+</ol>
+<p>用户视角:输入框丝滑,列表"分批淡入"。</p>
+
+<h2>7. Batch 批处理:React 18+ 的 automatic batching</h2>
+
+<p>React 17 之前,只有 React 事件回调里的 setState 会被批处理。Promise / setTimeout / native event 里的多次 setState 会触发多次 render。</p>
+<p>React 18+ 用 <code>unstable_batchedUpdates</code>(已稳定为 <code>automatic batching</code>)统一所有来源:</p>
+
+<pre><code><span class="cmt">// React 18+: 全部批处理</span>
+<span class="fn">setTimeout</span>(() =&gt; {
+  <span class="fn">setQuery</span>(<span class="str">"react"</span>);
+  <span class="fn">setFilter</span>(<span class="str">"title"</span>);
+  <span class="fn">setSort</span>(<span class="str">"asc"</span>);
+  <span class="cmt">// ✅ 只 1 次 render</span>
+}, <span class="num">1000</span>);
+
+<span class="fn">fetch</span>(...).<span class="fn">then</span>(() =&gt; {
+  <span class="fn">setBooks</span>(...);
+  <span class="fn">setLoading</span>(<span class="kw">false</span>);
+  <span class="cmt">// ✅ 只 1 次 render</span>
+});
+
+<span class="cmt">// Promise.all 里也是 1 次</span>
+<span class="kw">await</span> <span class="ty">Promise</span>.<span class="fn">all</span>([fetchA, fetchB]);  <span class="cmt">// 1 次 render</span></code></pre>
+
+<p>想主动<strong>分多次</strong> render?用 <code>flushSync</code>:</p>
+
+<pre><code><span class="kw">import</span> { flushSync } <span class="kw">from</span> <span class="str">"react-dom"</span>;
+
+<span class="cmt">// 跳过批处理,立即同步 render</span>
+<span class="fn">flushSync</span>(() =&gt; {
+  <span class="fn">setShowModal</span>(<span class="kw">true</span>);
+});</code></pre>
+
+<p>用得上的场景:把 DOM 改动同步到浏览器,以便下一个语句 <code>document.querySelector</code> 拿得到新元素。Shelf 里几乎用不到。</p>
+
+<h2>8. useTransition 的时序</h2>
+
+<p>看一个具体的 useTransition 流程:</p>
+
+<div class="timeline"><span class="frame">T0</span>     用户在 BookSearch 输入 "react"
+             onChange 触发
+<span class="frame">T0+0ms</span>  <span class="key">setQuery("react")</span> 入队
+             Lane = SyncLane
+<span class="frame">T0+0ms</span>  <span class="key">startTransition(() =&gt; setBooks(filter(books, "react")))</span>
+             Lane = TransitionLane2
+<span class="frame">T0+1ms</span>  React 调度 1 个 work:SyncLane + TransitionLane2
+             <span class="key">workInProgress</span> 构建开始
+<span class="frame">T0+2ms</span>  BookSearch 渲染完(query 更新)
+<span class="frame">T0+3ms</span>  ★ <span class="key">commit</span>:input.value 立刻更新为 "react"  <span class="arrow">← 用户立刻看到字符</span>
+             TransitionLane2 部分继续在 workInProgress 上构建
+<span class="frame">T0+4ms</span>  shouldYield?时间片到点
+             yield,记录 BookCard index 1234 的位置
+<span class="frame">T0+8ms</span>  浏览器 paint(input 新值)
+<span class="frame">T0+10ms</span> 用户输入 "r" 修正
+             <span class="key">setQuery("r")</span> 入队 SyncLane
+             <span class="hl">★ 打断 TransitionLane2 的 workInProgress</span>
+             丢弃当前 workInProgress,基于最新 props 重来
+<span class="frame">T0+11ms</span> 渲染 SyncLane,commit input.value = "r"
+<span class="frame">T0+12ms</span> 继续 startTransition(setBooks(filter(books, "r")))
+<span class="frame">T0+15ms</span> transition 完成,commit BookList
+             <span class="arrow">← 用户看到列表更新</span></div>
+
+<p>关键观察:</p>
+<ul>
+  <li><strong>SyncLane 永远先 commit</strong>。</li>
+  <li><strong>TransitionLane 可以被打断、重来</strong>。</li>
+  <li><strong>用户输入到列表更新有 ~10ms 延迟</strong> —— 这是可感知的"略卡",但换来"输入不丢字、列表不抖"。</li>
+</ul>
+
+<h2>9. CPU 密集型任务的处理</h2>
+
+<p>如果某个 filter 函数本身就耗时 50ms(比如 50000 本书 fuzzy search),即使 React 让出 5ms 也救不了你:</p>
+
+<pre><code><span class="cmt">// ❌ 同步计算,阻塞主线程 50ms</span>
+<span class="kw">const</span> filtered = books.<span class="fn">filter</span>((b) =&gt;
+  <span class="fn">fuzzyMatch</span>(b.title, query)      <span class="cmt">// 50ms</span>
+);
+
+<span class="cmt">// ✅ 拆成可中断(用 generator 或 Web Worker)</span>
+<span class="cmt">// 方案 A:useDeferredValue + memoization 缓存命中</span>
+<span class="kw">const</span> deferredQuery = <span class="fn">useDeferredValue</span>(query);
+<span class="kw">const</span> filtered = <span class="fn">useMemo</span>(
+  () =&gt; books.<span class="fn">filter</span>((b) =&gt; <span class="fn">fuzzyMatch</span>(b.title, deferredQuery)),
+  [books, deferredQuery]
+);
+
+<span class="cmt">// 方案 B:Web Worker + Comlink(见 Lesson 0017 提到的方向)</span>
+<span class="kw">import</span> { wrap } <span class="kw">from</span> <span class="str">"comlink"</span>;
+<span class="kw">const</span> api = <span class="fn">wrap</span>(<span class="kw">new</span> <span class="ty">Worker</span>(<span class="str">"worker.ts"</span>, { type: <span class="str">"module"</span> }));
+<span class="kw">const</span> filtered = <span class="kw">await</span> api.<span class="fn">fuzzyFilter</span>(books, query);</code></pre>
+
+<p>useDeferredValue 方案适合 200ms 以内的计算,Worker 方案适合 200ms+ 的。</p>
+
+<h2>10. DevTools 看调度:Performance 标签</h2>
+
+<p>打开 Chrome DevTools → Performance → 录制一次输入框输入:</p>
+
+<ol>
+  <li>主线程火焰图里能看到 <strong>"Scripting"</strong> 区段,被 <strong>"Rendering" / "Painting"</strong> 隔开。</li>
+  <li>每段 Scripting &lt; 5ms = Scheduler 正常 yield。</li>
+  <li>任何 &gt; 50ms 的 Scripting 段都会标黄(长任务警告)。</li>
+</ol>
+
+<p>看 React 19 的 fiber 工作:</p>
+<ul>
+  <li>React DevTools Profiler(见 <a href="0016-profiler-rendering.html">0016</a>)的"Scheduler" 列可以看到 task 优先级。</li>
+  <li>点开 commit 详情,能看到每个 fiber 节点的 lanes。</li>
+</ul>
+
+<h2>11. 性能预算清单(Shelf 适用)</h2>
+
+<p>一份给 Shelf 的具体目标值:</p>
+<table>
+  <thead><tr><th>指标</th><th>目标</th><th>检测方法</th></tr></thead>
+  <tbody>
+    <tr><td>首屏 FCP</td><td>&lt; 1.0s</td><td>Lighthouse</td></tr>
+    <tr><td>LCP</td><td>&lt; 1.5s</td><td>web-vitals 库</td></tr>
+    <tr><td>输入到 React 响应(到 input 字符更新)</td><td>&lt; 50ms</td><td>Performance 火焰图</td></tr>
+    <tr><td>输入到 BookList 更新(transition 完)</td><td>&lt; 200ms</td><td>自定义 hook 测</td></tr>
+    <tr><td>滚 BookList 帧率</td><td>≥ 55fps</td><td>DevTools FPS meter</td></tr>
+    <tr><td>主线程长任务(&gt; 50ms)</td><td>0 个</td><td>Performance Observer</td></tr>
+  </tbody>
+</table>
+
+<h2>12. 自测题</h2>
+
+<ol>
+  <li>
+    <details><summary>React 19 把 useTransition 的优先级从 LowPriority 改成 NormalPriority,为什么?设计取舍是什么?</summary>
+    <p>改前 transition 太容易被打断,频繁输入时 filter 经常被打断-重做,体感卡。改后 transition 更稳定,但代价是 input 框到列表的"延迟"略大(用户输入完到看到列表更新的时间略长)。这是 ux 取舍:稳定 vs 灵敏。React 19 选"稳定"侧。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>workLoop 里 continuation 函数是干什么的?</summary>
+    <p>如果一个 task 的 callback 返回了函数,Scheduler 不会 pop 它,而是把这个函数存为新的 callback,下一帧 workLoop 会再次 call 它。这是"任务可中断"的核心机制 —— Fiber 树遍历每跑 5ms,render 函数就返回一个 continuation 告诉 Scheduler"我还没完,这是我的下一步",Scheduler 安排下一帧继续。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>5ms 这个数怎么来的?能不能改成 10ms?</summary>
+    <p>5ms 是经验值:16.67ms(60fps 帧预算) - 6ms(留给浏览器 layout/paint) - 5ms(给其他 JS 任务) ≈ 5ms 留给 React。改成 10ms 风险:长任务警告(&gt; 50ms 才标,但 10ms × 4 = 40ms 也算吃满),导致 input 响应延迟体感增加。React 19 内部有 <code>frameYieldMs</code> 常量,但不建议业务改。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>为什么 React 用 Min-Heap 而不是数组 + sortIndex?</summary>
+    <p>Heap 插入 O(log n),堆顶 O(1)。数组 + sortIndex 排序 O(n log n)。Scheduler 每帧 pop 一次,长时间累积下来差异巨大。Heap 还让"取消任务"和"调整优先级"操作局部化,无需移动全部元素。</p>
+    </details>
+  </li>
+  <li>
+    <details><summary>React 18 的 automatic batching 和 React 17 比,业务代码要不要改?</summary>
+    <p>几乎不用。React 18 自动批处理所有来源。如果之前写了 <code>unstable_batchedUpdates(() =&gt; {...})</code> 兼容代码,可以直接删,React 18 已经统一。但有一种情况要小心:以前依赖"多次 setState 触发多次 render"的代码(比如基于 ref 的 imperative DOM 操作),需要改用 <code>flushSync</code> 显式分开。Shelf 没必要。</p>
+    </details>
+  </li>
+</ol>
+
+<h2>13. 完成清单</h2>
+
+<ul>
+  <li><input type="checkbox" disabled> 知道 Scheduler 5 个固定优先级 + React Lane 映射</li>
+  <li><input type="checkbox" disabled> 理解 Min-Heap 任务队列 + sortIndex 排序</li>
+  <li><input type="checkbox" disabled> 掌握 workLoop + shouldYieldToHost 5ms 阈值</li>
+  <li><input type="checkbox" disabled> 理解 continuation 函数是"任务可中断"的核心</li>
+  <li><input type="checkbox" disabled> 能画出一帧的完整时序</li>
+  <li><input type="checkbox" disabled> 知道 React 19 transition 优先级改变 + 自动 yield 改进</li>
+  <li><input type="checkbox" disabled> 知道 automatic batching 的统一机制</li>
+  <li><input type="checkbox" disabled> 能在 DevTools 里识别 5ms 让出节奏</li>
+  <li><input type="checkbox" disabled> 知道 CPU 密集任务的 3 个解决方案</li>
+</ul>
+
+<div class="next">
+<h3>下一步</h3>
+<p>Renderer 把"做好的 work"提交到屏幕的过程 —— commit phase、Mutation Effects、Layout Effects、Passive Effects(useEffect 调度)、commit 阶段的同步性与 flushSync 的关系。</p>
+<p>三个分支:</p>
+<ul>
+  <li><code>"继续"</code> —— Lesson 0020(Commit 阶段 + 三种 Effects 的执行时机 + flushSync 同步提交 + 副作用清理的时序)</li>
+  <li><code>"我想看 React 19 新变化"</code> —— React 19 的自动 yield、<code>use</code>、<code>useFormStatus</code> 之外的"新东西":Actions ref 作 prop、Owner Stack 变化、Activity 实验组件</li>
+  <li><code>"我想看 Worker 实战"</code> —— Comlink + Worker 在 Shelf 全局搜索的真实实现,主线程零阻塞</li>
+  <li><code>"我想换方向"</code> —— 转向 React Router v7 高级特性 / Zustand 持久化进阶 / Vitest + Testing Library / a11y</li>
+</ul>
+<p>有任何不清楚的随时问我,我会用 Shelf 的真实代码片段帮你解释。</p>
+</div>
+
+<div class="footer">
+<a href="0018-fiber-reconciliation.html">← Lesson 0018 · Fiber 架构</a>
+·
+<a href="0020-commit-phase.html">Lesson 0020 · Commit 阶段 →</a>
+</div>
+
+</article>
+</body>
+</html>

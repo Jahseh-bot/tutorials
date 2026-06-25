@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L9 · 状态管理、网络层、持久化</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0009 · 技能 · 预计 13 分钟</p>
+
+<h1>状态管理、网络层、持久化</h1>
+<p class="lede">把 uniapp 看作"装在小程序容器里的 Vue 项目"——状态管理直接用 Pinia;网络层自己包一层;持久化有 <code>uni.storage</code>。本节给可投产的方案。</p>
+
+<h2>1. 状态管理:Pinia 是默认选项</h2>
+
+<p>uniapp + Vue3 的标准组合是 <strong>Pinia</strong>。它在小程序/App/H5 三端行为一致——因为它是纯 JS,没碰任何平台 API。</p>
+
+<pre><code>// stores/user.ts
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+
+export const useUserStore = defineStore('user', () =&gt; {
+  const token = ref(uni.getStorageSync('token') || '')
+  const profile = ref&lt;any&gt;(null)
+
+  const isLoggedIn = computed(() =&gt; !!token.value)
+
+  async function login() {
+    // #ifdef MP-WEIXIN
+    const { code } = await uni.loginAsync()
+    // #endif
+    // 调后端换 token,存 store + storage
+    const res = await uni.request({
+      url: '/api/login',
+      method: 'POST',
+      data: { code: code || '' }
+    })
+    token.value = res.data.token
+    uni.setStorageSync('token', token.value)
+  }
+
+  return { token, profile, isLoggedIn, login }
+})</code></pre>
+
+<p>关键:store 里调 <code>uni.*</code> API 是允许的(它们就是 JS),不需要条件编译。除非 API 在某端真不存在——这时候再 <code>#ifdef</code>。</p>
+
+<h2>2. 备选方案</h2>
+
+<table>
+  <tr><th>方案</th><th>什么时候用</th><th>坑</th></tr>
+  <tr><td><strong>Pinia</strong></td><td>90% 项目默认选</td><td>—</td></tr>
+  <tr><td><strong>Vuex 4</strong></td><td>Vue2 老项目迁移</td><td>API 繁琐,新项目不要用</td></tr>
+  <tr><td><strong>App.vue globalData</strong></td><td>App 端极少数据、跨多页面</td><td>不好调试、不持久化</td></tr>
+  <tr><td><strong>provide/inject</strong></td><td>父子链路短的小程序</td><td>深层传递麻烦</td></tr>
+  <tr><td><strong>uni.storage + 事件总线</strong></td><td>最简 demo</td><td>不要在生产用</td></tr>
+</table>
+
+<h2>3. 网络层:自己包一层,顺手做拦截器</h2>
+
+<p><code>uni.request</code> 原始 API 是 callback 风格,用起来繁琐。生产项目都包一层:</p>
+
+<pre><code>// utils/request.ts
+import { useUserStore } from '@/stores/user'
+
+interface Options {
+  url: string
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  data?: any
+  header?: Record&lt;string, string&gt;
+}
+
+const BASE = import.meta.env.VITE_API_BASE || '/api'
+
+export async function request&lt;T = any&gt;(opts: Options): Promise&lt;T&gt; {
+  const user = useUserStore()
+
+  return new Promise((resolve, reject) =&gt; {
+    uni.request({
+      url: BASE + opts.url,
+      method: opts.method || 'GET',
+      data: opts.data,
+      header: {
+        'Authorization': user.token ? `Bearer ${user.token}` : '',
+        ...opts.header
+      },
+      success: (res) =&gt; {
+        if (res.statusCode &gt;= 200 &amp;&amp; res.statusCode &lt; 300) {
+          resolve(res.data as T)
+        } else if (res.statusCode === 401) {
+          // 统一跳登录
+          uni.reLaunch({ url: '/pages/login/login' })
+          reject(res)
+        } else {
+          uni.showToast({ title: (res.data as any).message || '请求失败', icon: 'none' })
+          reject(res)
+        }
+      },
+      fail: (err) =&gt; {
+        uni.showToast({ title: '网络错误', icon: 'none' })
+        reject(err)
+      }
+    })
+  })
+}</code></pre>
+
+<blockquote>不推荐用 axios 的原因是:它在 App/H5 端没问题,但在小程序端不能用 (L11 会展开)。如果只在 H5/App 端用,axios 完全可以。</blockquote>
+
+<p>更激进的方案:用 <a href="https://github.com/uni-helper/uni-network">uni-helper/uni-network</a>,是社区维护的、基于 <code>uni.request</code> 的 axios-like 库。</p>
+
+<h2>4. 持久化:uni.storage</h2>
+
+<p>跨端 KV 存储,API 一致,各端实现不同:</p>
+
+<table>
+  <tr><th>端</th><th>底层</th><th>限制</th></tr>
+  <tr><td>小程序</td><td>StorageManager(各小程序自带)</td><td>单 key 1MB,总 10MB</td></tr>
+  <tr><td>H5</td><td>localStorage</td><td>5-10MB</td></tr>
+  <tr><td>App</td><td>SQLite / 文件</td><td>无硬限(实际看设备)</td></tr>
+</table>
+
+<p>同步 vs 异步:小数据用 <code>Sync</code>(更简单),大量数据用异步避免阻塞。</p>
+
+<h2>5. 加密存储</h2>
+
+<p><code>uni.setStorage</code> 是<strong>明文</strong>。存 token 还行,存敏感信息(身份证、密码)需要加密:</p>
+
+<pre><code>// 简单方案:用 uni-app 提供的 crypto 模块,或自己 AES
+// #ifdef APP-PLUS
+import { Crypto } from '@/utils/crypto.aes'
+const encrypted = Crypto.encrypt(data, key)
+uni.setStorageSync('secret', encrypted)
+// #endif
+
+// 小程序/H5 用 crypto-js
+import CryptoJS from 'crypto-js'
+const ct = CryptoJS.AES.encrypt(data, key).toString()</code></pre>
+
+<p>跨端加密是个麻烦事,实际项目常直接走后端鉴权、不在客户端存敏感数据。</p>
+
+<h2>6. 全局事件(轻量 pubsub)</h2>
+
+<p>跨页面通知(改头像后"我的"页要更新)用 <code>uni.$emit</code> / <code>uni.$on</code> / <code>uni.$off</code>:</p>
+
+<pre><code>// 头像修改页
+uni.$emit('user:avatar-updated', newUrl)
+
+// "我的"页
+onShow(() =&gt; {
+  uni.$on('user:avatar-updated', (url) =&gt; { avatar.value = url })
+})
+onUnload(() =&gt; {
+  uni.$off('user:avatar-updated')
+})</code></pre>
+
+<blockquote><span class="warn">⚠</span> 一定要在 <code>onUnload</code> 里 <code>$off</code>,否则会内存泄漏,切几次页面就 OOM。</blockquote>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>uniapp 项目默认推荐什么状态管理库?</li>
+  <li><code>uni.request</code> 是 Promise 风格吗?生产怎么用?</li>
+  <li><code>uni.setStorageSync</code> 存的数据是明文吗?</li>
+  <li>用 <code>uni.$on</code> 后忘了 <code>$off</code> 会怎样?</li>
+</ol>
+<p class="answer">1. Pinia;2. 不是,原始是 callback,自己包 Promise,或者用 uni-network;3. 是,明文;4. 内存泄漏,切几次页面就崩。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>store 怎么分模块?token 刷新策略?多 tab 共享数据?——把场景说给我,我帮你设计 store 结构。</div>
+
+<p class="nav"><a href="0008-app-platform-nvue.html">← L8 App 端</a> · 下一节:<a href="0010-ui-library-decision-tree.html">L10 UI 库选型决策树</a></p>
+
+</body></html>

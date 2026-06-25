@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L7 · H5 端差异与坑</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --ink:#1a1a1a; --ink-soft:#555; --rule:#d8d8d8; --bg:#fdfdfb; --accent:#b04a2e; --accent-soft:#f4e1d8; --code-bg:#f6f2ec; --quote-bg:#f7f5f0; --ok:#2c6e3f; --warn:#b8860b; --font:"Source Serif Pro","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box} body{font-family:var(--font);font-size:17px;line-height:1.65;max-width:720px;margin:0 auto;padding:56px 32px 96px;background:var(--bg);color:var(--ink)} h1{font-size:34px;margin:0 0 8px} h2{font-size:24px;margin:56px 0 16px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:18px;margin:32px 0 8px;color:var(--accent)} .lede{font-size:19px;color:var(--ink-soft);margin-bottom:32px;font-style:italic} .meta{font-size:13px;color:var(--ink-soft);font-family:var(--mono);margin-bottom:40px} code{font-family:var(--mono);font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px} pre{font-family:var(--mono);font-size:13.5px;background:var(--code-bg);padding:14px 16px;border-radius:4px;overflow-x:auto;line-height:1.55;margin:12px 0 20px;border-left:3px solid var(--accent)} pre code{background:none;padding:0;font-size:inherit} blockquote{background:var(--quote-bg);border-left:3px solid var(--accent);margin:16px 0;padding:12px 18px;color:var(--ink-soft)} table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:15px} th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top} th{font-weight:600;color:var(--accent)} ul,ol{padding-left:22px} li{margin-bottom:4px} a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)} .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600} .ask{background:#fff7e6;border:1px solid #e8c97a;border-radius:4px;padding:14px 18px;margin:40px 0 0;font-size:15px} .ask strong{color:var(--accent)} .nav{font-size:14px;color:var(--ink-soft);margin-top:56px;padding-top:16px;border-top:1px solid var(--rule)} .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:2px 8px;background:var(--code-bg);border-radius:10px;color:var(--ink-soft)} .quiz{background:var(--accent-soft);border-radius:4px;padding:18px 22px;margin:32px 0 12px} .quiz h3{margin-top:0;color:var(--ink)} .answer{font-family:var(--mono);font-size:13.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+
+<p class="meta">Lesson 0007 · 知识 · 预计 11 分钟</p>
+
+<h1>H5 端差异与坑</h1>
+<p class="lede">H5 是 uniapp 最"自由"的端——你能用任何 npm 包,任何浏览器 API。代价是:它跟其他端差别最大,坑也最隐晦。</p>
+
+<h2>1. H5 是"被模拟"的小程序</h2>
+
+<p>关键认知:H5 不是 uniapp 的"主端",它更像是"为了让你也能跑起来而存在的退化方案"。这决定了它的很多行为是模拟小程序的,而不是反过来:</p>
+
+<ul>
+  <li>页面栈是模拟的(底层是 <code>history.pushState</code>)</li>
+  <li><code>uni.*</code> API 多数是 <code>fetch</code>、<code>localStorage</code>、浏览器 Geolocation 的包装</li>
+  <li>组件虽然编译成 <code>div</code> + <code>span</code>,但样式空间是 rpx,需要 rem/vw 转换</li>
+</ul>
+
+<h2>2. 路由模式:history vs hash</h2>
+
+<p>默认是 <code>hash</code> 模式(URL 带 <code>#/</code>)。生产建议改 <code>history</code>(更干净,但需要服务端配合):</p>
+
+<pre><code>// manifest.json
+{
+  "h5": {
+    "router": { "mode": "history", "base": "/" },
+    "publicPath": "/"
+  }
+}</code></pre>
+
+<blockquote><span class="warn">⚠</span> 用了 history 模式后,服务端必须把<strong>所有未匹配的 URL</strong> fallback 到 <code>index.html</code>。Nginx 配法:<code>try_files $uri $uri/ /index.html;</code>。直接刷新页面 404 是这个没配。</blockquote>
+
+<h2>3. rpx 适配:不是白嫖的</h2>
+
+<p><code>rpx</code> 在 H5 端默认按 750 设计稿转 <code>rem</code>,屏幕宽度 750rpx 满屏。改设计稿宽度:</p>
+
+<pre><code>// manifest.json
+{
+  "h5": {
+    "rpxCalcMaxDeviceWidth": 960,   // 大于此宽度不再放大
+    "rpxCalcBaseDeviceWidth": 375,  // 基准宽度
+    "rpxCalcIncludeWidth": 750      // 自定义适配区间
+  }
+}</code></pre>
+
+<p>或者干脆关掉 rpx 用 vw/rem 写:<code>"rpx": false</code>(写在 vue.config.js 或 vite 配置里)。</p>
+
+<h2>4. 第三方 npm 包:几乎全可用</h2>
+
+<p>这是 H5 端最大优势——它本质就是个 SPA Vite 项目。axios、lodash、dayjs、echarts、three.js ……能装就能用。</p>
+
+<blockquote>但要小心:有副作用的库(比如直接操作 <code>document.body</code>)在小程序端会爆。包一层条件编译或平台分叉文件。</blockquote>
+
+<h2>5. SEO:SPA 的天生痛</h2>
+
+<p>uniapp H5 默认是纯 SPA——首屏 HTML 几乎空壳,搜索引擎抓不到内容。生产场景的方案:</p>
+
+<table>
+  <tr><th>方案</th><th>代价</th><th>适用</td></tr>
+  <tr><td>预渲染(prerender)</td><td>构建时生成静态 HTML</td><td>页面少、内容不常变</td></tr>
+  <tr><td>SSR</td><td>需要服务端渲染</td><td>seo 要求高</td></tr>
+  <tr><td>配合 sitemap / 主动推送</td><td>—</td><td>百度/Google 兼顾</td></tr>
+  <tr><td>不优化</td><td>—</td><td>工具型/登录后内容</td></tr>
+</table>
+
+<p>uniapp 官方支持 <code>prerender-spa-plugin</code> 或 vite-plugin-ssr,需要单独配。SCO 需求严重时,直接走 Next.js / Nuxt 反而更省事。</p>
+
+<h2>6. 跨域:dev 时的老朋友</h2>
+
+<p>Vite 配置代理:</p>
+
+<pre><code>// vite.config.ts
+import { defineConfig } from 'vite'
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://api.example.com',
+        changeOrigin: true,
+        rewrite: (p) =&gt; p.replace(/^\/api/, '')
+      }
+    }
+  }
+})</code></pre>
+
+<p>生产环境的跨域走服务端 CORS,不是前端的事。</p>
+
+<h2>7. 性能与体积</h2>
+
+<ul>
+  <li>用 <code>uni-app</code> 默认分包</li>
+  <li>图片走 CDN,组件内 <code>image</code> 标签会按需转 webp</li>
+  <li>CDN 配置:<code>manifest.json</code> 的 <code>h5.staticServer</code></li>
+  <li>vite 自带 <code>build.rollupOptions.output.manualChunks</code> 拆 chunk</li>
+</ul>
+
+<h2>8. 那些"以为是 web 思维,其实 uniapp 思维"的事</h2>
+
+<table>
+  <tr><th>Web 思维</th><th>uniapp 思维</th></tr>
+  <tr><td>点 a 标签跳转</td><td><code>uni.navigateTo</code>(<code>navigator</code> 组件也可)</td></tr>
+  <tr><td>读 url 参数用 <code>URLSearchParams</code></td><td>页面 <code>onLoad(query)</code> 拿</td></tr>
+  <tr><td>用 <code>document.title = '新标题'</code></td><td><code>uni.setNavigationBarTitle</code>(统一,App 也吃这套)</td></tr>
+  <tr><td>history 模式直连 URL</td><td>必须配 fallback to index.html</td></tr>
+  <tr><td>读 query string 用 <code>location.search</code></td><td>页面 <code>onLoad</code> 拿 query 对象</td></tr>
+</table>
+
+<div class="quiz">
+<h3>自测</h3>
+<ol>
+  <li>H5 端能直接用 axios 吗?为什么?</li>
+  <li>为什么 H5 用了 history 模式,直接刷新页面会 404?</li>
+  <li>为什么 SEO 在 uniapp H5 上是痛点?</li>
+  <li>想改设计稿宽度从 750 到 375,改哪里?</li>
+</ol>
+<p class="answer">1. 能,H5 就是普通 Vite SPA,axios 是纯 JS 库,无副作用;2. history 模式把路径推到真正的 URL,服务端没配 fallback 会去磁盘找文件,找不到就 404;3. 默认 SPA 首屏 HTML 是空壳,搜索引擎只看到 &lt;div id="app"&gt;&lt;/div&gt;;4. manifest.json 的 h5.rpxCalcBaseDeviceWidth。</p>
+</div>
+
+<div class="ask"><strong>🗣 跟你的 AI 老师对话</strong><br>遇到 H5 端"只在生产环境出问题的 bug"(刷新 404、白屏、CSS 没加载),直接贴 nginx 配置 + manifest.json 的 h5 段 + 路由代码,我帮你定位。</div>
+
+<p class="nav"><a href="0006-wechat-mini-program-mental-model.html">← L6 小程序端</a> · 下一节:<a href="0008-app-platform-nvue.html">L8 App 端 vue / nvue / 原生</a></p>
+
+</body></html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 34 课：推动跨团队协作 — RFC 流程</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.1rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.4rem;margin:2.5rem 0 .8rem;font-weight:600}
+  p{margin:.9rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.6rem}
+  .quiz-opt{display:block;margin:.3rem 0;padding-left:1.4rem;text-indent:-1.4rem;font-size:.95rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.5rem}
+  details{margin-top:.6rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.85rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.5rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.2rem 1.4rem;border-radius:4px;margin:1.5rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .source{background:#f3ede1;padding:1rem 1.3rem;border-radius:4px;font-size:.9rem;margin:1.2rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:1.5rem;margin-top:2.5rem;font-size:.9rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.88em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+  pre{background:#1a1a1a;color:#e6e0d2;padding:1rem 1.2rem;border-radius:4px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:1rem 0}
+  pre code{background:transparent;padding:0;color:#e6e0d2}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 34 课 · Phase 5 决策与领导力</div>
+  <h1>推动跨团队协作<br>RFC 流程实战</h1>
+  <div class="subtitle">"为什么我推动的事没人响应"</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 6 分钟 · 行动 ≈ 25 分钟</div>
+</header>
+
+<p>架构师经常要做<em>跨团队推动</em>：推动升级基础库、推动统一组件库、推动性能优化。<em>靠"我说了算"推动 = 反作用</em>。正确方式是<em>RFC（Request For Comments）</em>。</p>
+
+<h2>一、什么是 RFC</h2>
+
+<p>RFC = <em>在动手前先写文档征求意见</em>。起源是 IETF（互联网工程任务组）的协议制定流程，被 Google/Shopify 等公司用于内部技术决策。</p>
+
+<p>RFC 的核心机制：</p>
+<ol>
+  <li><em>把想法写下来</em> —— 强迫自己想清楚</li>
+  <li><em>公开征求意见</em> —— 找到盲点</li>
+  <li><em>集体决策</em> —— 推动更顺</li>
+  <li><em>留下记录</em> —— 后人可查</li>
+</ol>
+
+<h2>二、RFC vs ADR 的区别</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem">
+<thead><tr style="background:#f3ede1"><th style="text-align:left;padding:.5rem .7rem">RFC</th><th style="text-align:left;padding:.5rem .7rem">ADR</th></tr></thead>
+<tbody>
+<tr><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">决策<em>前</em>写，征求意见</td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">决策<em>后</em>写，记录决策</td></tr>
+<tr><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">开放讨论，可能改</td><td style="padding:.5rem .7rem;border-bottom:1px solid #d4cdbf">决策后不可改，只能新 ADR 推翻</td></tr>
+<tr><td style="padding:.5rem .7rem">讨论期 1-2 周</td><td style="padding:.5rem .7rem">决策当天写</td></tr>
+</tbody>
+</table>
+
+<h2>三、RFC 模板</h2>
+
+<pre><code># RFC-001: 统一前端监控 SDK
+
+## 摘要
+统一使用 Sentry 替代分散的 4 个日志库。
+影响 8 个团队，预计 4 周完成。
+
+## 动机
+- 错误重复上报，告警噪音大
+- 不同团队的错误格式不一，难以聚合
+- 维护 4 个 SDK 的人力浪费
+
+## 详细设计
+- 主包：@company/monitor，基于 Sentry 封装
+- 业务包：保留 @sentry/react 用法
+- 迁移：每个团队 1-2 周灰度
+
+## 备选方案
+1. 维持现状（否决：成本持续累积）
+2. 完全自研（否决：投入过大）
+3. Sentry 统一（推荐：成熟、生态完整）
+
+## 风险
+- Sentry 服务不可用时降级方案
+- 团队学习成本（约 1 周）
+- 旧 SDK 兼容期管理
+
+## 开放问题
+- 自托管 vs SaaS？
+- 采样率统一 vs 业务自定义？
+
+## 时间线
+Week 1: RFC 评审
+Week 2-3: SDK 开发
+Week 4-7: 团队灰度迁移</code></pre>
+
+<h2>四、RFC 评审机制</h2>
+
+<p>关键：<em>评审期 = 1-2 周</em>，必须有<em>明确的反馈渠道</em>。</p>
+
+<ul>
+  <li>异步为主（评论、PR 形式）</li>
+  <li>1-2 次同步会议讨论核心争议</li>
+  <li>设<em>明确的决策者</em>（架构师 / TL）</li>
+  <li>决策后<em>公开结论</em>，不藏</li>
+</ul>
+
+<h2>五、3 个推动技巧</h2>
+
+<div class="callout">
+<div class="callout-label">技巧 1 · 先拉"盟友"</div>
+<p>RFC 发布前先和 1-2 个关键团队 TL 私下对齐，<em>获得早期支持</em>。再公开发布，盟友会主动声援。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">技巧 2 · 利益陈述</div>
+<p>不要只讲"技术更好"，要讲<em>"对你团队有什么好处"</em>。比如"迁移后错误排查时间减少 50%"。</p>
+</div>
+
+<div class="callout">
+<div class="callout-label">技巧 3 · 小步推进</div>
+<p>不要追求"一次迁移所有团队"。先和 1 个团队<em>做试点</em>，用结果说服其他人。</p>
+</div>
+
+<h2>记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：RFC 的核心价值是？</div>
+<label class="quiz-opt">A. 留文档</label>
+<label class="quiz-opt">B. 决策前集思广益，降低推不动风险</label>
+<label class="quiz-opt">C. 显示权威</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。RFC 的核心不是"留文档"，而是"决策前征求意见"。避免一个人闭门造车，也避免推动时大家不买账。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：RFC 推不动时最常见的原因是？</div>
+<label class="quiz-opt">A. 技术不够好</label>
+<label class="quiz-opt">B. 没让利益相关方看到"对我有什么好处"</label>
+<label class="quiz-opt">C. 文档太长</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。RFC 失败 80% 是"利益陈述"问题——团队看不到对自己有什么好处。光讲"全局最优"无法推动。</p>
+</details>
+</div>
+
+<h2>今日行动（25 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 25 分钟可执行</div>
+<ol>
+  <li>找 1 个你正在推动（或想推动）的跨团队事项。</li>
+  <li>用 RFC 模板写 1 份精简版（30 分钟内的"说服版"）。</li>
+  <li>列出 3 个<em>关键利益相关方</em>和"对他们的好处"。</li>
+  <li>私下找 1 个"潜在盟友"对齐，得到 1 个早期支持者。</li>
+</ol>
+</div>
+
+<h2>推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《How to Write a Good RFC》</strong> Keavy McMinn（<a href="https://benjamincongdon.me/blog/2021/08/19/How-to-Write-a-Good-RFC/">benjamincongdon.me</a>）—— RFC 写作指南。</p>
+<p>实战：<em>Shopify RFC 仓库</em>（<a href="https://github.com/Shopify/shopify/blob/main/handbooks/Engineering.md">github.com/Shopify</a>）—— 真实 RFC 范例。</p>
+</div>
+
+<div class="next">
+<strong>下一课</strong>：<em>第 35 课 · 团队工程文化 — Code Review / Code Ownership</em>
+</div>
+<p style="margin-top:2rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

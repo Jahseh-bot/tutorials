@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0003 — Pipe 与 DTO 校验</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0003 · Phase 1 · Core Framework</div>
+  <h1>Pipe 与 DTO 校验：class-validator、ValidationPipe、Mass Assignment 防护</h1>
+  <p class="subtitle">让"脏数据死在 Controller 门口"，而不是埋雷进数据库</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>DTO、class-validator、class-transformer 三件套</li>
+    <li>全局 ValidationPipe 的正确配置</li>
+    <li>嵌套、数组、条件校验</li>
+    <li>分组校验：同一 DTO 复用 Create / Update</li>
+    <li>自定义校验器：跨字段、查数据库</li>
+    <li>Mass Assignment 防护</li>
+    <li>错误响应格式统一</li>
+  </ol>
+</div>
+
+<h2>1. 三件套</h2>
+
+<p>NestJS 的 DTO 校验生态由三个库组成：</p>
+
+<ul>
+  <li><strong>class-validator</strong>：声明式装饰器（<code>@IsString</code>、<code>@IsEmail</code>、<code>@MinLength</code>）</li>
+  <li><strong>class-transformer</strong>：把普通对象（<code>{ }</code>）转成 class 实例，并把字符串/数字转换</li>
+  <li><strong>ValidationPipe</strong>：NestJS 内置，把前两者串起来</li>
+</ul>
+
+<pre><code>import { IsEmail, IsString, MinLength } from 'class-validator';
+
+export class CreateUserDto {
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  @MinLength(8)
+  password: string;
+}</code></pre>
+
+<blockquote>注意 DTO 必须是 <strong>class</strong>，不能是 type/interface —— <code>ValidationPipe</code> 依赖运行时的 class 引用来取 metadata。type 在编译后被擦除，无法触发装饰器。</blockquote>
+
+<h2>2. 全局 ValidationPipe 的正确配置</h2>
+
+<p>在 <code>main.ts</code> 里：</p>
+
+<pre><code>app.useGlobalPipes(new ValidationPipe({
+  whitelist: true,            // 剥掉 DTO 没声明的字段
+  forbidNonWhitelisted: true, // 遇到未声明字段直接 400
+  transform: true,            // 把 plain object 转为 class 实例（@Type 生效）
+  transformOptions: {
+    enableImplicitConversion: true, // 隐式转换（谨慎开启）
+  },
+}));</code></pre>
+
+<p><strong>逐条解释</strong>：</p>
+
+<table>
+  <thead><tr><th>选项</th><th>作用</th><th>不开的后果</th></tr></thead>
+  <tbody>
+    <tr><td><code>whitelist</code></td><td>剥掉不在 DTO 里的字段</td><td>多余字段会写进数据库</td></tr>
+    <tr><td><code>forbidNonWhitelisted</code></td><td>多余字段返回 400</td><td>多余字段被静默丢弃，调试痛苦</td></tr>
+    <tr><td><code>transform</code></td><td>启用类型转换</td><td><code>@Type</code> 装饰器无效；嵌套 DTO 不会被实例化</td></tr>
+    <tr><td><code>enableImplicitConversion</code></td><td>根据 TS 类型隐式转换</td><td>严格场景下可能误转（<code>"true"</code> → <code>true</code>）</td></tr>
+  </tbody>
+</table>
+
+<h2>3. 嵌套与数组</h2>
+
+<p>嵌套对象 / 数组需要 <code>@ValidateNested()</code> + <code>@Type(() =&gt; ...)</code>。后者是 class-transformer 的，不是 class-validator 的。</p>
+
+<pre><code>import { Type } from 'class-transformer';
+import { ValidateNested, IsArray, ArrayMinSize } from 'class-validator';
+
+class AddressDto {
+  @IsString() city: string;
+  @IsString() country: string;
+}
+
+export class CreateOrderDto {
+  @ValidateNested()
+  @Type(() =&gt; AddressDto)
+  shippingAddress: AddressDto;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() =&gt; OrderItemDto)
+  items: OrderItemDto[];
+}</code></pre>
+
+<p class="sidenote">常见 bug：忘了写 <code>@Type</code>，导致嵌套对象校验静默失效 —— 因为 class-transformer 不知道要把 plain object 转成哪个 class。生产中开 <code>forbidNonWhitelisted</code> 能帮你暴露这个问题。</p>
+
+<h2>4. 分组：同一 DTO 复用 Create / Update</h2>
+
+<p>Update 场景字段都是可选。用分组：</p>
+
+<pre><code>import { IsOptional, IsEmail } from 'class-validator';
+
+export class UpdateUserDto {
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @MinLength(8)
+  password?: string;
+}</code></pre>
+
+<p>更复杂场景用分组：</p>
+
+<pre><code>export class CreateUserDto {
+  @IsEmail({}, { groups: [UserGroup.CREATE] })
+  email: string;
+
+  @IsString()
+  @MinLength(2, { groups: [UserGroup.CREATE, UserGroup.UPDATE] })
+  name: string;
+}</code></pre>
+
+<p>在 Controller 显式指定：</p>
+
+<pre><code>@Patch(':id')
+update(
+  @Param('id') id: string,
+  @Body(new ValidationPipe({ groups: [UserGroup.UPDATE] })) dto: UpdateUserDto,
+) { /* ... */ }</code></pre>
+
+<h2>5. 自定义校验器</h2>
+
+<h3>5.1 跨字段校验</h3>
+
+<pre><code>@ValidatorConstraint()
+class IsPasswordMatch implements ValidatorConstraintInterface {
+  validate(value: any, args: ValidationArguments) {
+    const obj = args.object as { password: string };
+    return value === obj.password;
+  }
+}
+
+export class RegisterDto {
+  @IsString() @MinLength(8) password: string;
+  @IsString() @Validate(IsPasswordMatch) confirmPassword: string;
+}</code></pre>
+
+<h3>5.2 查数据库的"唯一性"校验</h3>
+
+<p>经典场景：<code>email</code> 不能重复。生产中<strong>不要</strong>只在 DTO 校验时查 —— 应该依赖数据库 <code>UNIQUE</code> 约束 + 友好的错误映射。DTO 校验里的"唯一性"只能作为<strong>早期反馈</strong>，最终一致性靠 DB。</p>
+
+<pre><code>@ValidatorConstraint({ async: true })
+class IsEmailUnique implements ValidatorConstraintInterface {
+  constructor(private readonly users: UsersService) {}
+  async validate(email: string) {
+    return !(await this.users.findByEmail(email));
+  }
+}</code></pre>
+
+<p class="sidenote">要注入 Service，ValidatorConstraint 要写成 <code>async: true</code>，并且通过 module 的 <code>useContainer(app.select(AppModule), { fallbackOnErrors: true })</code> 才能拿到 DI 容器。详见 <a href="https://github.com/typestack/class-validator#using-dependency-injection">class-validator 文档</a>。</p>
+
+<h2>6. Mass Assignment 防护</h2>
+
+<p>经典漏洞：用户 POST <code>{ "name": "x", "isAdmin": true }</code>，DTO 里有 <code>name</code> 没 <code>isAdmin</code>，但 Service 写成 <code>userRepo.save(dto)</code> 直接全字段写入。</p>
+
+<p>三层防御：</p>
+
+<ol>
+  <li><strong>DTO + whitelist</strong>：<code>whitelist: true</code> 把 <code>isAdmin</code> 直接剥掉</li>
+  <li><strong>Service 显式字段赋值</strong>：<code>userRepo.save({ name: dto.name, email: dto.email })</code>，不展开 dto</li>
+  <li><strong>数据库默认值 / 列权限</strong>：敏感列（如 <code>is_admin</code>）<strong>不要</strong>有 setter 入口</li>
+</ol>
+
+<blockquote><strong>生产铁律</strong>：永远不要 <code>save(dto)</code>。永远 <code>save({ field1: dto.field1, field2: dto.field2 })</code>。代码 review 时把这条当 hard rule。</blockquote>
+
+<h2>7. 错误响应格式统一</h2>
+
+<p><code>ValidationPipe</code> 默认抛 <code>BadRequestException</code>，错误体形如：</p>
+
+<pre><code>{
+  "statusCode": 400,
+  "message": ["email must be an email", "password must be longer..."],
+  "error": "Bad Request"
+}</code></pre>
+
+<p>前端常需要结构化的字段错误。改用自定义 ExceptionFilter（详见 [[0004]]）转成：</p>
+
+<pre><code>{
+  "statusCode": 400,
+  "error": "VALIDATION_ERROR",
+  "details": [
+    { "field": "email", "message": "must be an email" },
+    { "field": "password", "message": "must be longer than 8" }
+  ]
+}</code></pre>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 嵌套 DTO 校验必须同时加哪两个装饰器？给两个英文词（首字母大写）。</p>
+  <p><strong>Q2</strong>. 防止 mass assignment 的 ValidationPipe 选项是哪个英文词？</p>
+  <p><strong>Q3</strong>. <code>save(dto)</code> 违反哪条生产铁律？用两个英文词回答。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>ValidateNested、Type</li>
+      <li>whitelist</li>
+      <li>Mass assignment（或者"implicit save"）</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：在你项目里把 <code>ValidationPipe</code> 改成推荐配置（whitelist + forbidNonWhitelisted + transform），跑一下 e2e 或单测看看哪些接口炸了 —— 通常会暴露"多余字段被静默吞掉"的历史 bug。</p>
+  <p><strong>动手 2</strong>：把一个 Controller 的 <code>save(dto)</code> 改成显式字段赋值。补一个测试：POST 一个含 <code>isAdmin: true</code> 的 payload，验证返回的用户 <code>isAdmin</code> 仍是 <code>false</code>。</p>
+  <p><strong>动手 3</strong>：写一个嵌套 DTO（订单 + 多个商品 + 地址），用 <code>@ValidateNested</code> + <code>@Type</code> + 数组校验 + 分组校验，再用 cURL / Supertest 验证 4xx 响应体结构。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/techniques/validation">官方 · Validation</a></li>
+  <li><a href="https://github.com/typestack/class-validator">class-validator</a></li>
+  <li><a href="https://github.com/typestack/class-transformer">class-transformer</a></li>
+  <li><a href="https://owasp.org/www-community/attacks/Mass_Assignment_Cheat_Sheet">OWASP · Mass Assignment</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0004-interceptors-and-filters.html"><strong>0004</strong> · Interceptor 与 Exception Filter</a>，把"响应包装、缓存拦截、异常标准化"讲透，并给出生产可用的统一错误响应实现。</p>
+<p class="nav">
+  <a href="0002-request-lifecycle.html">← 0002 · 请求生命周期</a>
+  <a href="0004-interceptors-and-filters.html">0004 · Interceptors →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>

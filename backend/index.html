@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从前端到企业级全栈 · 学习路径</title>
+<style>
+  :root {
+    --ink: #1a1a1a; --ink-soft: #4a4a4a; --paper: #fafaf7;
+    --accent: #8b3a3a; --accent-soft: #c08585;
+    --rule: #e0ddd5; --bg-soft: #f3f0e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Charter", "Georgia", "Source Han Serif SC", serif;
+    line-height: 1.75; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 80px 32px 96px; }
+  .eyebrow {
+    display: inline-block; font-family: -apple-system, sans-serif;
+    font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 24px;
+  }
+  h1 { font-size: 2.8rem; font-weight: 600; line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.015em; }
+  .lede { font-size: 1.2rem; color: var(--ink-soft); font-style: italic; margin: 0 0 64px; max-width: 580px; }
+  h2 {
+    font-size: 1.3rem; font-weight: 600; margin: 48px 0 20px;
+    font-family: -apple-system, sans-serif; letter-spacing: 0.02em;
+  }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 20px 0 32px; }
+  .card {
+    display: block; padding: 20px 22px;
+    background: #fff; border: 1px solid var(--rule);
+    border-radius: 4px; text-decoration: none; color: inherit;
+    transition: all 0.15s ease;
+  }
+  .card:hover {
+    border-color: var(--accent-soft);
+    transform: translateY(-2px);
+    background: #fffcf7;
+  }
+  .card .id {
+    font-family: -apple-system, sans-serif; font-size: 0.72rem;
+    letter-spacing: 0.12em; color: var(--accent); font-weight: 600;
+  }
+  .card .title { font-size: 1.05rem; font-weight: 600; margin: 4px 0 6px; line-height: 1.3; }
+  .card .layer {
+    font-family: -apple-system, sans-serif; font-size: 0.75rem;
+    color: var(--ink-soft); letter-spacing: 0.05em;
+  }
+  .card .desc {
+    font-size: 0.9rem; color: var(--ink-soft); margin-top: 8px;
+    line-height: 1.5;
+  }
+  .meta {
+    margin-top: 64px; padding: 24px;
+    background: var(--bg-soft); border-radius: 4px;
+    font-family: -apple-system, sans-serif; font-size: 0.88rem;
+    color: var(--ink-soft);
+  }
+  .meta strong { color: var(--ink); }
+  .meta-row { display: flex; justify-content: space-between; padding: 6px 0; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="eyebrow">学习路径 · Frontend → Enterprise Full-Stack</span>
+<h1>从 Node.js CRUD 到企业级全栈</h1>
+<p class="lede">8 节课、6 层能力差距、1 张地图。从这里开始，按顺序读完，你就具备了在企业里独立承担后端职责的能力。</p>
+
+<h2>课程列表</h2>
+<div class="grid">
+  <a href="lessons/0001-the-enterprise-gap-map.html" class="card">
+    <div class="id">Lesson 0001</div>
+    <div class="title">差距地图</div>
+    <div class="layer">Overview · 起点</div>
+    <div class="desc">看清 6 层鸿沟，知道自己站在哪、要往哪走。10 分钟读完。</div>
+  </a>
+  <a href="lessons/0002-nestjs-architecture.html" class="card">
+    <div class="id">Lesson 0002</div>
+    <div class="title">NestJS 架构基础</div>
+    <div class="layer">L1 + L2</div>
+    <div class="desc">依赖注入、模块边界、四层分层。复用 Vue/Nuxt 心智模型。</div>
+  </a>
+  <a href="lessons/0003-prisma-data-layer.html" class="card">
+    <div class="id">Lesson 0003</div>
+    <div class="title">Prisma 数据层</div>
+    <div class="layer">L3</div>
+    <div class="desc">Schema as Code、迁移策略、事务边界、索引、N+1。</div>
+  </a>
+  <a href="lessons/0004-api-design.html" class="card">
+    <div class="id">Lesson 0004</div>
+    <div class="title">API 设计规范</div>
+    <div class="layer">L4</div>
+    <div class="desc">状态码语义、错误模型、分页契约、OpenAPI 文档生成。</div>
+  </a>
+  <a href="lessons/0005-auth-security.html" class="card">
+    <div class="id">Lesson 0005</div>
+    <div class="title">认证与安全</div>
+    <div class="layer">L5 上</div>
+    <div class="desc">JWT 双 token、RBAC、helmet、OWASP Top 10 在 Node.js 的体现。</div>
+  </a>
+  <a href="lessons/0006-observability.html" class="card">
+    <div class="id">Lesson 0006</div>
+    <div class="title">可观测性</div>
+    <div class="layer">L5 下</div>
+    <div class="desc">结构化日志、traceId、Prometheus 指标、健康检查。5 分钟定位线上问题。</div>
+  </a>
+  <a href="lessons/0007-cache-queue.html" class="card">
+    <div class="id">Lesson 0007</div>
+    <div class="title">缓存与队列</div>
+    <div class="layer">L5 深</div>
+    <div class="desc">Cache Aside 模式、缓存三大陷阱、BullMQ 异步任务、幂等性。</div>
+  </a>
+  <a href="lessons/0008-production.html" class="card">
+    <div class="id">Lesson 0008</div>
+    <div class="title">生产交付</div>
+    <div class="layer">L6</div>
+    <div class="desc">多阶段 Dockerfile、SIGTERM 优雅停机、12-Factor 配置、CI/CD 流水线。</div>
+  </a>
+  <a href="lessons/0009-modular-monolith-ddd.html" class="card">
+    <div class="id">Lesson 0009</div>
+    <div class="title">模块化单体与 DDD</div>
+    <div class="layer">进阶 · 架构</div>
+    <div class="desc">为什么不要从微服务开始；模块化单体；限界上下文 5 分钟入门；何时真正拆分；Saga 简述。</div>
+  </a>
+</div>
+
+<h2>参考资料</h2>
+<div class="grid">
+  <a href="reference/glossary.html" class="card">
+    <div class="id">Reference</div>
+    <div class="title">术语表 (Glossary)</div>
+    <div class="layer">速查</div>
+    <div class="desc">8 节课中出现的所有关键术语速查。可打印。</div>
+  </a>
+</div>
+
+<div class="meta">
+  <div class="meta-row"><strong>技术栈</strong><span>NestJS · Prisma · PostgreSQL · Redis · Docker</span></div>
+  <div class="meta-row"><strong>语言</strong><span>TypeScript (strict mode)</span></div>
+  <div class="meta-row"><strong>课程数</strong><span>8 节主线 + 1 节进阶（DDD）</span></div>
+  <div class="meta-row"><strong>配套项目</strong><span><a href="shop-api/" style="border-bottom:none">shop-api/</a> —— 可运行的项目骨架，覆盖所有模式</span></div>
+</div>
+
+</div>
+</body>
+</html>

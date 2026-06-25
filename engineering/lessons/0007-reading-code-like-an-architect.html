@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 7 课：像架构师一样读代码 — 三层阅读法</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.7;color:var(--ink);background:var(--paper);max-width:680px;margin:0 auto;padding:4rem 1.5rem 6rem;-webkit-font-smoothing:antialiased}
+  header{border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:3rem}
+  .eyebrow{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:2.2rem;line-height:1.2;font-weight:600;margin:.5rem 0 .5rem;letter-spacing:-.01em}
+  .subtitle{color:var(--soft);font-style:italic;font-size:1.05rem}
+  h2{font-size:1.5rem;margin:3rem 0 1rem;font-weight:600;letter-spacing:-.01em}
+  h3{font-size:1.15rem;margin:1.8rem 0 .5rem;font-weight:600}
+  p{margin:1rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  strong{color:var(--ink)}
+  blockquote{border-left:3px solid var(--accent);padding:.5rem 1.2rem;margin:1.5rem 0;color:var(--soft);font-style:italic;background:#f3ede1}
+  ul,ol{margin:1rem 0 1rem 1.5rem}
+  li{margin:.4rem 0}
+  hr{border:none;border-top:1px solid var(--rule);margin:3rem 0}
+  .pull{font-size:1.25rem;line-height:1.5;text-align:center;margin:2.5rem 0}
+  .callout{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1.2rem 1.4rem;margin:1.5rem 0}
+  .callout-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.5rem}
+  .quiz{background:#fef9e7;border:1px solid #e6dbb0;border-radius:4px;padding:1.4rem 1.6rem;margin:2rem 0}
+  .quiz-q{font-weight:600;margin-bottom:.8rem}
+  .quiz-opt{display:block;margin:.4rem 0;padding-left:1.4rem;text-indent:-1.4rem}
+  .quiz-opt::before{content:"○";color:var(--accent);margin-right:.6rem}
+  details{margin-top:.8rem}
+  summary{cursor:pointer;color:var(--accent);font-size:.9rem;font-family:-apple-system,sans-serif}
+  details[open] summary{margin-bottom:.6rem}
+  .action{background:#1a1a1a;color:var(--paper);padding:1.4rem 1.6rem;border-radius:4px;margin:2rem 0}
+  .action-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#d4cdbf;font-family:-apple-system,sans-serif;margin-bottom:.6rem}
+  .source{background:#f3ede1;padding:1rem 1.4rem;border-radius:4px;font-size:.95rem;margin:1.5rem 0}
+  .source-label{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  .next{border-top:1px solid var(--rule);padding-top:2rem;margin-top:3rem;font-size:.95rem;color:var(--soft)}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+  a:hover{background:var(--hi)}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.9em;background:#f3ede1;padding:.1em .3em;border-radius:2px}
+  .meta{color:var(--soft);font-size:.85rem;font-family:-apple-system,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">第 7 课 · Phase 1 地基</div>
+  <h1>像架构师一样读代码<br>三层阅读法</h1>
+  <div class="subtitle">架构师花 70% 时间读代码，30% 写代码</div>
+  <div class="meta" style="margin-top:.8rem">阅读 ≈ 8 分钟 · 行动 ≈ 30 分钟</div>
+</header>
+
+<p>一个反直觉的事实：</p>
+<blockquote>
+架构师的<em>阅读量</em>远大于<em>书写量</em>。
+</blockquote>
+
+<p>这不是偷懒——读代码的能力直接决定你的架构视野。你能看到的"好"和"坏"越多，你能设计出的东西越好。本课给你一个<em>可训练</em>的读代码方法。</p>
+
+<p class="pull">新手读代码：<em>"这段代码在做什么？"</em><br>架构师读代码：<em>"这段代码<strong>向谁承诺</strong>什么？"</em></p>
+
+<h2>一、三层阅读法</h2>
+
+<p>把读代码分成三个层次，每层问不同的问题：</p>
+
+<h3>第 1 层 · 函数层：这段代码在做什么？</h3>
+<p><strong>关注</strong>：输入、输出、副作用、关键逻辑分支。</p>
+<p><strong>适用</strong>：阅读陌生代码的起点。</p>
+<p><strong>方法</strong>：用 30 秒扫一遍函数签名和注释，1 分钟读控制流，2 分钟找 1-2 个关键边界情况。</p>
+
+<h3>第 2 层 · 模块层：这段代码<em>向谁承诺</em>什么？</h3>
+<p><strong>关注</strong>：导出什么 API、调用方是谁、调用方需要知道哪些细节、调用方可以忽略哪些细节。</p>
+<p><strong>适用</strong>：评估模块设计质量、判断能否替换。</p>
+<p><strong>方法</strong>：只看模块的 export，跳过实现细节，问"如果我重写这个模块，调用方要改什么？"</p>
+<div class="callout">
+<div class="callout-label">判断问题</div>
+<p>如果答案是"调用方完全不用改"——<em>深模块</em>（好）。<br>
+如果答案是"调用方要改 5 处"——<em>浅模块</em>（差）。<br>
+这是评估模块设计的最快方法。</p>
+</div>
+
+<h3>第 3 层 · 系统层：这段代码<em>为什么</em>存在？</h3>
+<p><strong>关注</strong>：解决什么业务问题、依赖哪些上游、影响哪些下游、跟其他模块的关系是"调用"还是"事件"还是"共享状态"。</p>
+<p><strong>适用</strong>：理解架构决策的动机、评估改动的影响半径。</p>
+<p><strong>方法</strong>：读 commit message、读 ADR、读相关 issue、问"如果把这个模块拆掉，会发生什么？"</p>
+
+<h2>二、阅读速度的真正决定因素</h2>
+
+<p>读代码快不快不取决于"打字多快"，而取决于<em>心智模型是否清晰</em>。</p>
+
+<ul>
+  <li>看到 <code>useState(0)</code> —— 需要 1 秒：知道是状态管理。</li>
+  <li>看到 <code>useEffect(fn, [a, b])</code> —— 需要 5 秒：知道是依赖数组语义。</li>
+  <li>看到一个陌生的领域词汇（如 "covenant", "lifecycle", "epoch"）—— 需要 30 秒：需要查文档。</li>
+</ul>
+<p>心智模型越多越准，读得越快。<strong>读代码 = 训练心智模型</strong>。这就是为什么读源码是大补：源码里全是别人已经建立的"心智模型"模板。</p>
+
+<h2>三、读代码的 3 个反模式</h2>
+
+<p>常见错误读法：</p>
+
+<ol>
+  <li><strong>逐行精读</strong>：从第 1 行读到第 100 行——80% 是噪音。先扫，再决定哪里要精读。</li>
+  <li><strong>只看实现不看 API</strong>：实现细节千变万化，API 才决定模块的"外部身份"。</li>
+  <li><strong>读懂就开始"优化"</strong>：读懂 ≠ 理解全貌。先看 ADR / 设计文档，再动手。</li>
+</ol>
+
+<h2>四、3 个日常训练</h2>
+
+<p>读代码是技能，可以练。三个方法：</p>
+
+<ol>
+  <li><strong>每天 5 分钟读开源项目</strong>：选一个跟你用同技术栈的项目（如：React 用的状态管理库、Ant Design 某个组件），只看 export 和 README，不读实现。</li>
+  <li><strong>每月读一个"陌生"项目</strong>：选一个你完全没用过的库（lodash？dayjs？），看 30 分钟，问自己"它解决了什么问题？API 设计好不好？为什么这样设计？"</li>
+  <li><strong>读自己 6 个月前的代码</strong>：这是最有价值的训练。如果看不懂，说明 6 个月前写的代码有异味（参考上一课）。</li>
+</ol>
+
+<h2>五、记忆检查</h2>
+<div class="quiz">
+<div class="quiz-q">问题 1：架构师读代码的核心问题是？</div>
+<label class="quiz-opt">A. 这段代码在做什么</label>
+<label class="quiz-opt">B. 这段代码向谁承诺什么</label>
+<label class="quiz-opt">C. 这段代码有多少行</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。问"承诺什么"是问"它的边界、责任、依赖"，这才是架构视角。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 2：判断"模块设计好坏"的最快方法是？</div>
+<label class="quiz-opt">A. 读完整实现</label>
+<label class="quiz-opt">B. 重写这个模块看调用方要改多少</label>
+<label class="quiz-opt">C. 看代码行数</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。"如果重写这个模块，调用方要改多少？"——改得少 = 深模块 = 好设计；改得多 = 浅模块 = 差设计。</p>
+</details>
+</div>
+
+<div class="quiz">
+<div class="quiz-q">问题 3：读代码快慢的决定因素是？</div>
+<label class="quiz-opt">A. 打字速度</label>
+<label class="quiz-opt">B. 心智模型数量与准确性</label>
+<label class="quiz-opt">C. 屏幕大小</label>
+<details><summary>显示答案</summary>
+<p><strong>答案 B</strong>。心智模型越丰富、越准确，对新代码的"识别速度"越快。所以读源码本质是"用别人的心智模型训练自己"。</p>
+</details>
+</div>
+
+<h2>六、今日行动（30 分钟）</h2>
+<div class="action">
+<div class="action-label">今晚 30 分钟可执行</div>
+<ol>
+  <li>选一个你日常用的开源库（如：axios、lodash、date-fns、antd 的某个组件）。</li>
+  <li>用 10 分钟读它的 README + 主入口文件（<code>index.js</code> / <code>index.ts</code>）。</li>
+  <li>用 10 分钟只看 export 部分，写下"它向调用方承诺了什么"。</li>
+  <li>用 10 分钟回到你自己的项目，看 1 个自己写的组件，对比写下"我的组件向调用方承诺了什么"。</li>
+</ol>
+<p style="margin-top:1rem;color:#d4cdbf">这个练习会让你第一次意识到"我以为我设计的 API 和实际别人看到的 API"之间的差距。差距 = 异味。</p>
+</div>
+
+<h2>七、推荐资料</h2>
+<div class="source">
+<div class="source-label">必读</div>
+<p><strong>《A Philosophy of Software Design》</strong> 第 7 章 "Different Layer, Different Abstraction"——教你怎么"分层看代码"。</p>
+<p>进阶：<em>《Code Reading》Diomidis Spinellis</em>——专门讲读代码的"开山之作"，20 年了仍然有借鉴意义。可以跳读选章节。</p>
+<p>实践：选 1 个你在用的库（推荐 <a href="https://github.com/pmndrs/zustand">Zustand</a> 或 <a href="https://github.com/TanStack/query">TanStack Query</a>），用本课的三层阅读法过一遍。</p>
+</div>
+
+<div class="next">
+<strong>下一课预告</strong>：<br>
+<em>第 8 课 · 构建工具景观 — Webpack / Vite / Rspack 何时选谁</em><br>
+我们终于从"思维层"过渡到"工具层"。这一课你将学到：选构建工具不是"选最火的"，而是看 4 个具体指标。
+</div>
+
+<p style="margin-top:2.5rem;text-align:center;color:var(--soft);font-size:.9rem">— 完 —</p>
+</body>
+</html>

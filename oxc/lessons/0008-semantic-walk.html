@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第 8 课 · semantic 源码导读</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#fbf8f3;--accent:#8b1a1a;--rule:#d6cfc2;--code-bg:#efece4;--note-bg:#f4ecd8;--muted:#6b6b6b;}
+  html,body{background:var(--paper);color:var(--ink);}
+  body{font-family:"Iowan Old Style","Source Serif Pro",Georgia,"Songti SC",serif;max-width:38rem;margin:3rem auto;padding:0 1.5rem;line-height:1.65;font-size:17px;}
+  h1{font-size:1.6rem;margin-bottom:0.2rem;letter-spacing:-0.01em;}
+  h2{font-size:1.15rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:0.2rem;}
+  h3{font-size:1rem;margin-top:1.5rem;color:var(--accent);}
+  .meta{color:var(--muted);font-size:0.85rem;margin-bottom:2rem;}
+  .lede{font-size:1.05rem;color:#333;}
+  pre,code{font-family:"JetBrains Mono","SF Mono",Menlo,monospace;font-size:0.86rem;}
+  pre{background:var(--code-bg);padding:0.9rem 1.1rem;overflow-x:auto;border-left:3px solid var(--accent);line-height:1.5;}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:2px;}
+  pre code{background:none;padding:0;}
+  blockquote{background:var(--note-bg);border-left:3px solid var(--accent);margin:1.2rem 0;padding:0.8rem 1.1rem;font-size:0.95rem;}
+  table{border-collapse:collapse;margin:1.2rem 0;width:100%;font-size:0.9rem;}
+  th,td{border-bottom:1px solid var(--rule);padding:0.5rem 0.6rem;text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:normal;font-style:italic;}
+  .task{background:#fff;border:1px solid var(--accent);padding:1rem 1.2rem;margin:1.5rem 0;}
+  .task::before{content:"▶ 任务";display:block;color:var(--accent);font-weight:bold;font-size:0.85rem;letter-spacing:0.1em;margin-bottom:0.5rem;}
+  a{color:var(--accent);}
+  hr{border:0;border-top:1px solid var(--rule);margin:2rem 0;}
+  footer{color:var(--muted);font-size:0.8rem;margin-top:3rem;}
+  nav.crumbs{color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;}
+</style>
+</head>
+<body>
+
+<nav class="crumbs"><a href="0007-parser-walk.html">第 7 课</a> · 第 8 课 · <a href="0009-transformer-codegen.html">第 9 课</a></nav>
+<p class="meta">第 8 课 · 10 分钟</p>
+
+<h1>semantic 源码导读</h1>
+<p class="lede">parser 跑完,你拿到的是一棵"语法形态对"的树——但还不知道 <code>x</code> 是谁、是不是真的用了、有没有 shadow。oxc-semantic 在 parser 之后跑,把这些事做完。这一课看它怎么做的。</p>
+
+<h2>semantic 解决什么问题</h2>
+<p>看这段代码:</p>
+<pre><code>function f() {
+  let x = 1;
+  {
+    let x = 2;     // shadow 外层 x
+    console.log(x);
+  }
+  console.log(x);  // 1
+}
+f();</code></pre>
+
+<p>parser 只知道"这里有一个 <code>let x</code>"。但下面的问题是 parser 答不了的:</p>
+<ul>
+<li>内层 <code>console.log(x)</code> 里的 <code>x</code> 引用的是哪个 <code>x</code>?</li>
+<li>外层 <code>let x = 1</code> 是不是"被读过一次"?</li>
+<li>这个函数有没有用过的本地变量?哪些?</li>
+</ul>
+
+<p>这些都靠 semantic。</p>
+
+<h2>三件事,三个 crate 模块</h2>
+
+<h3>1. 作用域链(scopes)</h3>
+<p>oxc-semantic 把代码组织成嵌套 scope:Program → Function → Block。Bind(声明)和 Reference(读)按规则匹配:</p>
+
+<pre><code>// crates/oxc_semantic/src/scope.rs  (简化)
+pub struct Scope {
+    pub id: ScopeId,
+    pub kind: ScopeKind,            // Program / Function / Block / ...
+    pub parent: Option&lt;ScopeId&gt;,
+    pub bindings: FxHashMap&lt;CompactString, SymbolId&gt;,
+}
+
+pub enum ScopeKind {
+    Global,
+    Function,
+    Block,
+    Catch,
+    For,
+    // ...
+}</code></pre>
+
+<p><strong>白话翻译</strong>:Scope 是"作用域节点",里面一张哈希表(变量名 → SymbolId)。读 <code>x</code> 时,从当前 scope 一路向 parent 找,直到找到声明它的那个 scope。</p>
+
+<h3>2. 符号表(symbols)</h3>
+<p>每个"声明"对应一个 Symbol。Symbol 记着:声明位置、类型(变量/函数/类/import)、被引用了几次。</p>
+
+<pre><code>// crates/oxc_semantic/src/symbol.rs  (简化)
+pub struct Symbol {
+    pub id: SymbolId,
+    pub name: CompactString,
+    pub span: Span,
+    pub kind: SymbolKind,    // Variable, Function, Class, ...
+    pub flags: SymbolFlags,  // Const, Read, Export, ...
+    pub references: u32,
+}</code></pre>
+
+<p><strong>白话翻译</strong>:Symbol 是"名字的实体"。遍历时每遇到一个 <code>BindingIdentifier</code> 就建一个 Symbol;每遇到一个 <code>IdentifierReference</code> 就 <code>references += 1</code>。最后 <code>references == 0</code> 的 Symbol 就是 <code>no-unused-vars</code> 的目标。</p>
+
+<h3>3. CFG(控制流图)</h3>
+<p><code>oxc_cfg</code> 把 AST 翻译成基本块 + 跳转图。用来:</p>
+<ul>
+<li>检测"return 之后的代码"(死代码)</li>
+<li>检测"throw 之后的代码"</li>
+<li>支持 <code>no-unreachable</code> / <code>no-fallthrough</code> 这类规则</li>
+</ul>
+
+<pre><code>// crates/oxc_cfg/src/lib.rs  (简化)
+pub struct ControlFlowGraph {
+    pub basic_blocks: Vec&lt;BasicBlock&gt;,
+    pub edges: Vec&lt;(BasicBlockId, BasicBlockId)&gt;,
+}
+
+pub struct BasicBlock {
+    pub instructions: Vec&lt;Instruction&gt;,
+    // ...
+}</code></pre>
+
+<h2>semantic 的入口</h2>
+<p>看 <code>crates/oxc_semantic/src/builder.rs</code>:</p>
+
+<pre><code>// 简化
+pub struct SemanticBuilder&lt;'a&gt; {
+    scopes: ScopeTree,
+    symbols: SymbolTable,
+    current_scope_id: ScopeId,
+    // ...
+}
+
+impl&lt;'a&gt; SemanticBuilder&lt;'a&gt; {
+    pub fn new() -&gt; Self { ... }
+
+    pub fn build(&amp;mut self, program: &amp;Program&lt;'a&gt;) -&gt; Semantic {
+        self.visit_program(program);   // 走 visitor
+        Semantic {
+            scopes: self.scopes,
+            symbols: self.symbols,
+            // ...
+        }
+    }
+}</code></pre>
+
+<p>用法:</p>
+<pre><code>let parser = Parser::new(source, source_type);
+let program = parser.parse().unwrap();
+let semantic = SemanticBuilder::new().build(&amp;program).semantic;
+// 现在可以问:semantic.symbols.get_id(name) 是谁?
+//            semantic.scopes.get_parent_id(current) 是哪个 scope?</code></pre>
+
+<h2>为什么 parser 拆出来做 semantic</h2>
+<p>其它 JS 工具(parser-babel, swc)往往在 parse 时同时做 scope 分析。oxc <strong>故意分开</strong>:</p>
+<blockquote>
+<p><strong>理由</strong>:scope 分析需要遍历整个 AST,知道所有声明之后才能解析引用。放在 parse 里会让 parser 慢 2–3×(需要 backtrack 和 pass)。拆出来让 parse 极快,只在需要时跑 semantic(lint / transform 才需要,单纯 parse 给 IDE hover 不需要)。</p>
+</blockquote>
+
+<p>Rolldown 跑流程:parse → (只在 bundler 阶段)semantic → transform → codegen。Hover 场景只跑 parse。</p>
+
+<h2>几个具体规则怎么写</h2>
+<p>看 <code>crates/oxc_linter/src/rules/no_unused_vars.rs</code> 怎么用 semantic:</p>
+<pre><code>impl&lt;'a&gt; Rule for NoUnusedVars {
+    fn run(&amp;self, ctx: &amp;LintContext&lt;'_&gt;) {
+        for symbol_id in ctx.symbols().symbol_ids() {
+            let symbol = ctx.symbols().get_symbol(symbol_id);
+            if symbol.references == 0
+                &amp;&amp; !symbol.flags.contains(SymbolFlags::Export)
+            {
+                ctx.diagnostic(no_unused_diagnostic(symbol.span));
+            }
+        }
+    }
+}</code></pre>
+
+<p><strong>白话翻译</strong>:遍历所有 Symbol,谁 <code>references == 0</code> 而且不是 export,谁就是 unused。这条规则<strong>完全不需要懂 AST 形态</strong>,只看 semantic 算好的引用次数。</p>
+
+<div class="task">
+<p><strong>做这件事,跟着走 20 分钟:</strong></p>
+<ol>
+<li>在 <code>crates/oxc_semantic/src/builder.rs</code> 搜索 <code>fn enter_scope</code> 和 <code>fn leave_scope</code>。看 scope 怎么 push / pop。</li>
+<li>搜索 <code>fn declare_symbol</code>。看 Symbol 怎么建。</li>
+<li>搜索 <code>fn reference_identifier</code>。看引用计数怎么 +1。</li>
+<li>打开 <code>crates/oxc_linter/src/rules/no_unused_vars.rs</code>。这是用 semantic 写规则的"最短例子"。</li>
+<li>试着想:你项目里如果想加一条"私有方法必须被使用",按同样套路怎么写?</li>
+</ol>
+<p>做完你就理解 oxc-semantic 的数据模型——它本质上是<strong>遍历 AST 三次</strong>,第一遍建 scope,第二遍建 symbol,第三遍做引用计数。错位一次也能跑,但分 pass 性能更稳。</p>
+</div>
+
+<h2>这一节课你需要带走的三件事</h2>
+<ol>
+<li>oxc-semantic 是 <strong>三个数据结构</strong>:ScopeTree(嵌套作用域)、SymbolTable(名字实体)、CFG(控制流图)。</li>
+<li>scope 解析<strong>故意从 parser 拆出来</strong>,让 parser 极快,只让需要语义的工具承担开销。</li>
+<li>写 lint 规则时,90% 时间你只调 <code>ctx.symbols().get_symbol(id)</code>——不直接碰 AST。</li>
+</ol>
+
+<hr>
+
+<h2>主源</h2>
+<p><a href="https://oxc.rs/docs/learn/parser_in_rust/semantic_analysis.html">oxc Learn: Semantic Analysis</a>。这一节配合 <a href="https://github.com/oxc-project/oxc/tree/main/crates/oxc_semantic">oxc_semantic 源码</a>读。</p>
+
+<h2>下一课</h2>
+<p>第 9 课:transformer + codegen——TS 怎么变成 JS、JSX 怎么变成 JS 函数调用。</p>
+
+<footer>
+<a href="0007-parser-walk.html">← 第 7 课</a> · <a href="0009-transformer-codegen.html">第 9 课 →</a>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 4 速查表 — 质量与稳定性</title>
+<style>
+  :root{--ink:#1a1a1a;--paper:#faf8f5;--rule:#d4cdbf;--accent:#8b3a3a;--soft:#5a5a5a;--hi:#fef3c7;--good:#5a7a4a;--bad:#a04040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:16px}
+  body{font-family:"Iowan Old Style","Source Han Serif SC","Songti SC",Georgia,serif;line-height:1.6;color:var(--ink);background:var(--paper);max-width:780px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+  header{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:1.5rem;margin-bottom:2rem}
+  .eyebrow{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);font-family:-apple-system,sans-serif}
+  h1{font-size:1.7rem;font-weight:600;margin:.4rem 0 .3rem}
+  h2{font-size:1.2rem;margin:2rem 0 .7rem;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+  p{margin:.6rem 0}
+  em{color:var(--accent);font-style:normal;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:#f3ede1;border:1px solid var(--rule);border-radius:4px;padding:1rem 1.2rem}
+  .card-label{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-family:-apple-system,sans-serif;margin-bottom:.4rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:#f3ede1;font-weight:600;font-family:-apple-system,sans-serif;font-size:.8rem;letter-spacing:.05em}
+  .ok{color:var(--good);font-weight:600}
+  .no{color:var(--bad);font-weight:600}
+  ul{margin:.5rem 0 .5rem 1.3rem}
+  li{margin:.25rem 0}
+  code{font-family:"SF Mono",Menlo,monospace;font-size:.85em;background:#f3ede1;padding:.05em .3em;border-radius:2px}
+  .footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:3rem;border-top:1px solid var(--rule);padding-top:1.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Reference · Phase 4 速查表</div>
+  <h1>质量与稳定性 · 8 节课核心</h1>
+</header>
+
+<h2>🎯 一句话主线</h2>
+<p>从"做出来"升级到"<em>让它不出事</em>"——监控、错误治理、灰度、性能、可观测性、预算。</p>
+
+<h2>📐 8 个核心工具</h2>
+
+<div class="grid">
+<div class="card">
+<div class="card-label">1 · RUM 监控</div>
+<p>性能（Web Vitals）/ 错误（JS+API）/ 行为（PV/UV）<br>
+→ Sentry + 自建性能上报是小公司起点</p>
+</div>
+
+<div class="card">
+<div class="card-label">2 · 错误治理</div>
+<p>SourceMap 上传到监控平台 / Breadcrumb 行为流<br>
+→ 错误分 P0/P1/P2，<em>不全报</em></p>
+</div>
+
+<div class="card">
+<div class="card-label">3 · 灰度发布</div>
+<p>Feature Flag + 金丝雀（1%→100%）<br>
+→ Kill Switch 一键关闭</p>
+</div>
+
+<div class="card">
+<div class="card-label">4 · 性能方法论</div>
+<p>加载 / 运行时 / 内存 / 网络 4 维度<br>
+→ 优先级 = 影响力 × 差距 / 成本</p>
+</div>
+
+<div class="card">
+<div class="card-label">5 · 虚拟列表</div>
+<p>1000+ 行用 react-window / virtua<br>
+→ 只渲染视口 + 缓冲</p>
+</div>
+
+<div class="card">
+<div class="card-label">6 · 内存排查</div>
+<p>5 大泄漏源：监听器/定时器/闭包/全局/第三方<br>
+→ Heap Snapshot 对比找增量</p>
+</div>
+
+<div class="card">
+<div class="card-label">7 · 可观测性</div>
+<p>Logs（事件）/ Metrics（指标）/ Traces（链路）<br>
+→ 5 条核心告警规则</p>
+</div>
+
+<div class="card">
+<div class="card-label">8 · 性能预算</div>
+<p>Lighthouse CI + size-limit<br>
+→ 基线 + 20% 起步，逐步收紧</p>
+</div>
+</div>
+
+<h2>🚦 决策红线</h2>
+
+<table>
+<thead><tr><th style="width:50%">做这件事 ✅</th><th>不这样做 ❌</th></tr></thead>
+<tbody>
+<tr><td>SourceMap 上传到监控平台（不发 CDN）</td><td class="no">SourceMap 跟代码一起发</td></tr>
+<tr><td>错误分 P0/P1/P2 级</td><td class="no">所有错误都报警</td></tr>
+<tr><td>Feature Flag 100% 推全后清理</td><td class="no">Flag 永远保留</td></tr>
+<tr><td>1000+ 行用虚拟滚动</td><td class="no">渲染 1 万个 DOM 节点</td></tr>
+<tr><td>useEffect 写 cleanup</td><td class="no">以为 useEffect 不需要 cleanup</td></tr>
+<tr><td>第三方 SDK 写 destroy</td><td class="no">漏 dispose()</td></tr>
+<tr><td>性能预算纳入 CI</td><td class="no">性能靠"自觉"</td></tr>
+</tbody>
+</table>
+
+<h2>🧠 关键反直觉</h2>
+<ul>
+<li>监控 <em>不仅看错误</em>，要看性能/错误/行为三源
+<li>SourceMap <em>不能和代码一起发</em>，是反编译工具
+<li>Feature Flag <em>100% 后必须清理</em>，否则死代码堆积
+<li>Web Worker <em>不适合小任务</em>（启动开销 &gt; 收益）
+<li>Lighthouse 分数 <em>不等于真实性能</em>，要 RUM 验证
+</ul>
+
+<h2>🧰 工具命令清单</h2>
+<ul>
+<li><code>npm install @sentry/react</code> — Sentry 接入
+<li><code>npm install web-vitals</code> — Web Vitals 收集
+<li><code>npx lhci autorun</code> — Lighthouse CI
+<li><code>npx size-limit</code> — Bundle 预算检查
+<li>DevTools → Memory → Heap Snapshot — 内存排查
+<li>DevTools → Performance → Memory — 内存曲线
+</ul>
+
+<div class="footer">
+<p>Phase 4 共 8 课 / 当前进度 100%<br>
+完整内容：<code>../lessons/0025-0032</code><br>
+下一阶段：Phase 5 · 决策与领导力 · 6 课</p>
+</div>
+</body>
+</html>

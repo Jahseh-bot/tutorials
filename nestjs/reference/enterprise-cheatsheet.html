@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>企业级组件速查（Cache / Queue / Microservices）</title>
+<style>
+  body { font-family: "ETBembo", Georgia, serif; max-width: 720px; margin: 0 auto; padding: 48px 24px; color: #111; line-height: 1.55; background: #fdfcf9; font-size: 16px; }
+  h1 { font-size: 28px; border-bottom: 1px solid #d8d8d8; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-family: -apple-system, sans-serif; }
+  pre { background: #faf7f2; border-left: 3px solid #b04848; padding: 12px 16px; overflow-x: auto; border-radius: 0 4px 4px 0; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  code { font-family: "JetBrains Mono", monospace; background: #faf7f2; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  pre code { background: transparent; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 12px 0; }
+  th, td { border: 1px solid #d8d8d8; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #faf7f2; }
+  .nav { font-size: 13px; color: #777; margin-top: 48px; border-top: 1px solid #d8d8d8; padding-top: 16px; }
+  a { color: #b04848; text-decoration: none; }
+  blockquote { border-left: 3px solid #d8d8d8; padding: 4px 16px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>企业级组件速查</h1>
+<p>对应 <a href="../lessons/0013-caching-redis.html">0013</a> · <a href="../lessons/0014-queues-bullmq.html">0014</a> · <a href="../lessons/0015-microservices.html">0015</a>。</p>
+
+<h2>Redis 缓存</h2>
+<pre><code>// 读
+const cached = await this.cache.get(`user:${id}`);
+if (cached) return cached;
+const u = await this.userRepo.findOne(id);
+await this.cache.set(`user:${id}`, u, 60_000);
+
+// 写时失效（推荐）
+await this.userRepo.save({ id, ...dto });
+await this.cache.del(`user:${id}`);</code></pre>
+
+<p>常见问题：</p>
+<table>
+<tr><th>问题</th><th>原因</th><th>解决</th></tr>
+<tr><td>击穿（Stampede）</td><td>热点 key 过期瞬间 N 请求同时打 DB</td><td>分布式锁 / 逻辑过期 / 请求合并</td></tr>
+<tr><td>雪崩</td><td>大量 key 同时过期</td><td>TTL 加随机抖动 / 多级缓存</td></tr>
+<tr><td>一致性</td><td>缓存与 DB 不一致</td><td>写时失效 + 最终一致</td></tr>
+</table>
+
+<h2>BullMQ</h2>
+<pre><code>// Producer
+@InjectQueue('email') private readonly emailQueue: Queue;
+
+await this.emailQueue.add('welcome', { orderId, userId }, {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 1000 },
+  removeOnComplete: { age: 86400 },
+  removeOnFail: false,
+});
+
+// Consumer
+@Processor('email')
+export class EmailProcessor {
+  @Process('welcome')
+  async send(job: Job) { /* ... */ }
+}
+
+// 延迟
+await this.emailQueue.add('reminder', data, { delay: 30 * 60 * 1000 });</code></pre>
+
+<h2>Transport 选型</h2>
+<table>
+<tr><th>Transport</th><th>适用</th></tr>
+<tr><td>TCP</td><td>内部 NestJS 服务（性能最高）</td></tr>
+<tr><td>Redis</td><td>轻量、已有 Redis</td></tr>
+<tr><td>NATS</td><td>多语言、Subject 路由</td></tr>
+<tr><td>Kafka</td><td>事件溯源、高吞吐</td></tr>
+<tr><td>gRPC</td><td>强类型契约、多语言</td></tr>
+<tr><td>RabbitMQ</td><td>复杂路由、事务消息</td></tr>
+</table>
+
+<h2>Message vs Event Pattern</h2>
+<table>
+<tr><th>Pattern</th><th>语义</th><th>返回</th></tr>
+<tr><td>MessagePattern({ cmd: 'create' })</td><td>请求 / 响应</td><td>有</td></tr>
+<tr><td>EventPattern('created')</td><td>发布 / 订阅</td><td>无（fire-and-forget）</td></tr>
+</table>
+
+<h2>微服务拆分原则</h2>
+<blockquote>团队 &lt; 10 人、QPS &lt; 1000、业务未稳 —— <strong>永远不拆</strong>。模块化单体就够。</blockquote>
+
+<div class="nav">
+  <a href="../lessons/0013-caching-redis.html">← 0013</a> · <a href="../lessons/0015-microservices.html">0015 →</a>
+</div>
+
+</body>
+</html>

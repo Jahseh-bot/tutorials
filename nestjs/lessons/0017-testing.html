@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lesson 0017 — 测试</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#d8d8d8; --accent:#b04848; --code-bg:#faf7f2; --side-note:#777; --max:720px; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fdfcf9}
+  body{color:var(--ink);font-family:"ETBembo","Source Serif Pro",Georgia,serif;font-size:17px;line-height:1.55}
+  .wrap{max-width:var(--max);margin:0 auto;padding:56px 24px 120px}
+  header{border-bottom:1px solid var(--rule);padding-bottom:24px;margin-bottom:40px}
+  .eyebrow{font-family:-apple-system,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--side-note);margin-bottom:6px}
+  h1{font-size:32px;line-height:1.2;margin:0 0 12px;font-weight:600}
+  .subtitle{color:var(--muted);font-style:italic;font-size:17px}
+  h2{font-size:22px;margin-top:48px;margin-bottom:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  h3{font-size:17px;margin-top:28px;margin-bottom:8px;font-weight:600}
+  p{margin:12px 0}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(176,72,72,0.3)}
+  code{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:14.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+  pre{background:var(--code-bg);border-left:3px solid var(--accent);padding:14px 16px;overflow-x:auto;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.5}
+  pre code{background:transparent;padding:0;font-size:13.5px}
+  blockquote{border-left:3px solid var(--rule);margin:20px 0;padding:4px 16px;color:var(--muted);font-style:italic}
+  ul,ol{padding-left:22px} li{margin:6px 0}
+  .sidenote{font-size:14px;color:var(--side-note);margin:16px 0;padding-left:12px;border-left:2px solid var(--rule)}
+  .toc{background:#fff;border:1px solid var(--rule);padding:16px 20px;border-radius:4px;margin:20px 0 32px;font-size:14.5px}
+  .toc ol{margin:8px 0 0;padding-left:22px}
+  .exercise{background:#fbf5ed;border:1px dashed #d4b88a;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .exercise::before{content:"练习";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a87a3a;margin-bottom:8px}
+  .quiz{background:#f4f0e6;border:1px solid #d8cfb4;padding:18px 20px;border-radius:4px;margin:24px 0}
+  .quiz::before{content:"随堂测验";display:block;font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b5a2a;margin-bottom:8px}
+  .key{font-family:-apple-system,sans-serif;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#2a7a2a}
+  hr{border:0;border-top:1px solid var(--rule);margin:40px 0}
+  footer{color:var(--side-note);font-size:13px;margin-top:56px;border-top:1px solid var(--rule);padding-top:20px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+  th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code-bg);font-weight:600}
+  .nav{display:flex;justify-content:space-between;font-family:-apple-system,sans-serif;font-size:13px;color:var(--side-note);margin-top:40px;padding-top:16px;border-top:1px solid var(--rule)}
+  .nav a{border:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Lesson 0017 · Phase 6 · Quality & Ops</div>
+  <h1>测试：Unit、Integration、E2E、Testcontainers、Mocking</h1>
+  <p class="subtitle">让"上线"是确认动作，而不是赌博</p>
+</header>
+
+<div class="toc">
+  <strong>本课提纲</strong>
+  <ol>
+    <li>测试金字塔：Unit / Integration / E2E 的比例</li>
+    <li>Unit Test：Service + Mock 依赖</li>
+    <li>Integration Test：真实 DB（Testcontainers）</li>
+    <li>E2E Test：Supertest 跑全栈</li>
+    <li>Mock vs Spy vs Stub</li>
+    <li>CI 里跑什么、什么时候跑什么</li>
+  </ol>
+</div>
+
+<h2>1. 测试金字塔</h2>
+
+<table>
+  <thead><tr><th>层级</th><th>范围</th><th>速度</th><th>数量</th></tr></thead>
+  <tbody>
+    <tr><td>Unit</td><td>单个类 / 函数</td><td>毫秒</td><td>多（80%）</td></tr>
+    <tr><td>Integration</td><td>类 + 真实依赖（DB、Redis）</td><td>秒</td><td>中（15%）</td></tr>
+    <tr><td>E2E</td><td>整个 HTTP / 微服务链路</td><td>十秒+</td><td>少（5%）</td></tr>
+  </tbody>
+</table>
+
+<p>反模式（"冰淇淋蛋筒"）：E2E 多、Unit 少 → 慢 + 脆 + 难定位。</p>
+
+<h2>2. Unit Test：Service + Mock</h2>
+
+<pre><code>// orders.service.spec.ts
+describe('OrdersService', () =&gt; {
+  let service: OrdersService;
+  let users: jest.Mocked&lt;UsersService&gt;;
+  let orders: jest.Mocked&lt;Repository&lt;Order&gt;&gt;;
+
+  beforeEach(async () =&gt; {
+    users = { findById: jest.fn() } as any;
+    orders = { save: jest.fn() } as any;
+    service = new OrdersService(users, orders);
+  });
+
+  it('throws when balance is insufficient', async () =&gt; {
+    users.findById.mockResolvedValue({ id: 'u1', balance: 50 } as any);
+    await expect(service.create('u1', { amount: 100 })).rejects.toThrow(InsufficientBalance);
+  });
+});</code></pre>
+
+<p>关键点：<strong>手工 new 依赖</strong>，不走 NestJS TestingModule。这让单测 <em>真正</em> 只测这一段逻辑。</p>
+
+<h2>3. Integration Test：Testcontainers</h2>
+
+<p>真 DB 比 mock DB 测出的 bug 多 10 倍。Testcontainers 在 Docker 里跑一次性 Postgres：</p>
+
+<pre><code>// test/setup.ts
+import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+
+export const setupDatabase = async () =&gt; {
+  const container = await new PostgreSqlContainer('postgres:16').start();
+  process.env.DATABASE_URL = container.getConnectionUri();
+  return container;
+};
+
+afterAll(async () =&gt; {
+  await container.stop();
+});</code></pre>
+
+<p>集成测试：</p>
+
+<pre><code>describe('OrdersService (integration)', () =&gt; {
+  let app: TestingModule;
+  let service: OrdersService;
+
+  beforeAll(async () =&gt; {
+    await setupDatabase();
+    app = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    service = app.get(OrdersService);
+  });
+
+  it('saves order and updates balance', async () =&gt; {
+    const order = await service.create('u1', { amount: 100 });
+    expect(order.id).toBeDefined();
+    // 验证 DB 真的写入
+  });
+});</code></pre>
+
+<p class="sidenote">Testcontainers 的开销：每个测试套件启动 5-15 秒（拉镜像 + 启容器）。生产做法：<strong>全局共享一个容器</strong>，每个测试用 transaction rollback 隔离。详见 <a href="https://node.testcontainers.org/">Testcontainers Node 文档</a>。</p>
+
+<h2>4. E2E Test</h2>
+
+<pre><code>// test/orders.e2e-spec.ts
+describe('Orders (e2e)', () =&gt; {
+  let app: INestApplication;
+  let token: string;
+
+  beforeAll(async () =&gt; {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    token = await signInTestUser('e2e@test.com');
+  });
+
+  it('POST /orders creates order', async () =&gt; {
+    return request(app.getHttpServer())
+      .post('/orders')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ items: [...] })
+      .expect(201)
+      .expect((res) =&gt; {
+        expect(res.body.data.id).toBeDefined();
+      });
+  });
+});</code></pre>
+
+<h2>5. Mock vs Spy vs Stub</h2>
+
+<table>
+  <thead><tr><th>类型</th><th>作用</th><th>Jest 用法</th></tr></thead>
+  <tbody>
+    <tr><td>Mock</td><td>替代整个对象</td><td><code>jest.fn()</code> / <code>jest.mock()</code></td></tr>
+    <tr><td>Stub</td><td>替换部分方法</td><td><code>jest.spyOn(obj, 'method').mockReturnValue(...)</code></td></tr>
+    <tr><td>Spy</td><td>观察真实调用</td><td><code>jest.spyOn(obj, 'method')</code>（不 mockImplementation）</td></tr>
+  </tbody>
+</table>
+
+<h2>6. CI 配置建议</h2>
+
+<table>
+  <thead><tr><th>阶段</th><th>跑什么</th><th>何时</th></tr></thead>
+  <tbody>
+    <tr><td>Pre-commit</td><td>lint + 受影响单测（jest --findRelatedTests）</td><td>commit 时</td></tr>
+    <tr><td>PR 检查</td><td>全部单测 + 集成测试</td><td>每次 PR</td></tr>
+    <tr><td>合并后</td><td>全部单测 + 集成 + E2E + 契约测试</td><td>main 合并后</td></tr>
+    <tr><td>部署前</td><td>迁移 dry-run + smoke test</td><td>deploy 前</td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<div class="quiz">
+  <p class="key">随堂测验（3 题）</p>
+  <p><strong>Q1</strong>. 单测里 Service 依赖应该手工 new 还是走 TestingModule？给一个英文词。</p>
+  <p><strong>Q2</strong>. 想要"真 DB 但不污染本机"，用哪个工具？给一个英文词（驼峰式）。</p>
+  <p><strong>Q3</strong>. E2E 测试用哪个 HTTP 库发起请求？给一个英文词。</p>
+  <details>
+    <summary>参考答案</summary>
+    <ol>
+      <li>New（手工 new）</li>
+      <li>Testcontainers</li>
+      <li>Supertest</li>
+    </ol>
+  </details>
+</div>
+
+<div class="exercise">
+  <p><strong>动手 1</strong>：给 OrdersService 写单测覆盖三个分支：余额足、余额不足、用户不存在。手工 new 依赖。</p>
+  <p><strong>动手 2</strong>：用 Testcontainers 起一个 Postgres 容器，写一个集成测试验证"创建订单 + 扣余额"的真实 SQL 行为。</p>
+  <p><strong>动手 3</strong>：写一个 E2E 测试，从登录 → 创建订单 → 查询订单 全链路跑通。</p>
+</div>
+
+<hr>
+
+<h2>主资源</h2>
+<ul>
+  <li><a href="https://docs.nestjs.com/testing">官方 · Testing</a></li>
+  <li><a href="https://node.testcontainers.org/">Testcontainers · Node</a></li>
+  <li><a href="https://github.com/ladjs/supertest">Supertest</a></li>
+</ul>
+
+<footer>
+<p>下一课 <a href="0018-observability-deployment.html"><strong>0018</strong> · 可观测性 + 部署</a>，是本路线的最后一课 —— 把"日志、指标、追踪、健康检查、Docker、Graceful Shutdown"整合到一起。</p>
+<p class="nav">
+  <a href="0016-api-docs.html">← 0016 · API Docs</a>
+  <a href="0018-observability-deployment.html">0018 · Observability & Deployment →</a>
+</p>
+</footer>
+</div>
+</body>
+</html>
